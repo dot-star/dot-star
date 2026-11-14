@@ -29,6 +29,12 @@ repos:
         files: \.md$
         pass_filenames: false
 
+      - id: lua-undefined-constants
+        name: lua undefined constants
+        language: system
+        entry: bash script/check_lua_undefined_constants.sh
+        files: \.lua$
+
       - id: remind-style-guide-tests
         name: remind style guide tests
         language: system
