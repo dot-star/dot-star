@@ -408,6 +408,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - **Align the open-parens:** whenever stacked options carry a parenthetical, line every `(` up in one column, on any menu (worktree, loose-end, standalone). The reader compares options by scanning the parentheticals top to bottom, and a ragged left edge makes them hunt each one's start.
     - Pad with plain spaces after the closing `**`, never between the emoji and the bracket: the longest bracket label gets one space, each shorter one gets one plus the difference in rendered characters (`[i]terate` 1, `[c]ommit` 2, `[n]ow` 5).
     - Count only the rendered label; the `**` and backticks don't render, so they never enter the count.
+    - Pad an unbracketed label row (the split ⚡ now) by its rendered word so its `(` joins the column; the `[nN]` rows beneath it line up their `(` among themselves.
     - Leave the 🧨🧨 row's two-cell offset alone, per the worktree menu examples.
   - **No competing label scheme:** the bracket letter is the option's *only* label. Don't also enumerate options with `A.`/`B.` or `1.`/`2.` (e.g. `A. ... [s]pine-only` + `B. ... [a]bsorb`): the `A.` label reads as the accept token for the `[a]`-prefixed option even when that's the *second* entry. For block-layout options (directory trees, diagrams, code), lead each block with its bracketed name on its own line, no enumeration.
   - **Pre-send checklist**, run on every message before sending, not only on ones shaped as a question:

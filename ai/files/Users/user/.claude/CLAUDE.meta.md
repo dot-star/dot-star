@@ -408,6 +408,7 @@
   -
     -
     -
+    - The label row is still a row the eye scans down the parenthetical column, so it pads like the rest; its tree rows sit one indent deeper, where the parent column can't reach them.
     -
   -
   -

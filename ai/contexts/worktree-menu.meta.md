@@ -24,7 +24,7 @@
        -
        -
        -
-    3. The loose-end rule's cause-fix slot shares iterate's letter, so both extend whenever it joins.
+    3. The loose-end rule's cause-fix slot shares iterate's letter, so both extend whenever it joins. The split now row is the same slot with its variants spelled out, so it sits where `[n]ow` would.
     4.
        -
        -

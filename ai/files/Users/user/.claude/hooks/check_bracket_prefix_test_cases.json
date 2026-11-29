@@ -124,5 +124,11 @@
     "msg": "1. Wrong shape:\n\n   ```\n   **`[d]`**rier tone\n   ```\n\nDid you mean that one?",
     "stop": false,
     "expected": "pass"
+  },
+  {
+    "name": "unbracketed now label row over [nN] variant rows",
+    "msg": "👉 What next?\n  ⚡ now           (ship the build)\n　　 ├─ **`[n1]`** (ship the build to staging)\n　　 └─ **`[n2]`** (ship the build to prod)\n  ☕ **`[d]iscuss`** (talk it through first)",
+    "stop": false,
+    "expected": "pass"
   }
 ]
