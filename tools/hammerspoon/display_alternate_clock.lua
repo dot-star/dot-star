@@ -314,9 +314,24 @@ update_clock_position()
 update_clock_time()
 showClockOnFocusedSpace()
 
+-- Wait out a closing full-screen Space, which macOS still lists in allSpaces() when the switch away from it fires.
+local CLOSED_SPACE_SETTLE_SECONDS = 1
+
+-- Hold the pending re-check, so a burst of switches runs it once.
+local clockSettleTimer = nil
+
 -- Hold the watcher in a global so garbage collection can't stop it.
 spacesWatcher = hs.spaces.watcher.new(function()
     showClockOnFocusedSpace()
+
+    -- Check again once macOS settles, so a Space that closed during the switch loses its pair.
+    if clockSettleTimer ~= nil then
+        clockSettleTimer:stop()
+    end
+    clockSettleTimer = hs.timer.doAfter(CLOSED_SPACE_SETTLE_SECONDS, function()
+        clockSettleTimer = nil
+        showClockOnFocusedSpace()
+    end)
 end):start()
 
 -- Land each tick a beat past the minute's start, so the read never catches the minute that's ending.
