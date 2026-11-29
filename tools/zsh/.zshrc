@@ -198,8 +198,6 @@ zsh_startup_mark "dot-star bootstrap"
 # Clear claude session variables inherited from a session that has exited.
 # An app launched from inside a session (Hammerspoon, a relaunched terminal) hands them to every shell it opens.
 clear_stale_claude_marker() {
-    local holders
-
     if [[ -z "${CLAUDE_PID}" ]]; then
         # Skip; this shell inherited no session.
         return 0
@@ -208,8 +206,8 @@ clear_stale_claude_marker() {
         return 0
     fi
 
-    holders="$(claude_stale_marker_log "cleared at shell start")"
-    print -u2 -- $'\e[2m'"Cleared variables leaked from exited claude session ${CLAUDE_PID}; still held by: ${holders}"$'\e[0m'
+    # Log the holders without printing them; this shell is clean once the variables go, so there's nothing to act on.
+    claude_stale_marker_log "cleared at shell start" >/dev/null
     unset -m 'CLAUDE*'
 }
 clear_stale_claude_marker
