@@ -1,0 +1,37 @@
+[
+  {
+    "expected": "inject",
+    "name": "another session",
+    "prompt": "there's another session working on the menu, go find it"
+  },
+  {
+    "expected": "inject",
+    "name": "other session, capitalized by dictation",
+    "prompt": "Ask the Other Session what it changed"
+  },
+  {
+    "expected": "inject",
+    "name": "other sessions, plural",
+    "prompt": "do any other sessions touch this file?"
+  },
+  {
+    "expected": "inject",
+    "name": "peer session",
+    "prompt": "hand this to the peer session in dot-star"
+  },
+  {
+    "expected": "inject",
+    "name": "another claude",
+    "prompt": "another claude is fixing the hook, check with it"
+  },
+  {
+    "expected": "pass-through",
+    "name": "this session only",
+    "prompt": "summarize this session so far"
+  },
+  {
+    "expected": "pass-through",
+    "name": "no session mentioned",
+    "prompt": "fix the chart label"
+  }
+]

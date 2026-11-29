@@ -324,6 +324,10 @@
             "type": "command"
           },
           {
+            "command": "${HOME}/.claude/hooks/inject_peer_sessions_when_mentioned.sh",
+            "type": "command"
+          },
+          {
             "command": "${HOME}/.claude/hooks/inject_shorthand_meaning.py",
             "type": "command"
           },
