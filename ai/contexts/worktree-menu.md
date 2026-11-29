@@ -112,7 +112,7 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
 
   **Applicability is a fact about the tree, not a guess.** Before sending, run `git status --porcelain` and branch on the result:
 
-  - **Non-empty** (something is actually uncommitted): offer `[c]ommit`, plus `[f]old` when both of these hold:
+  - **Non-empty** (something is actually uncommitted): offer `[c]ommit`, plus `[f]old` when every one of these holds:
 
     - **The pending change belongs to an existing commit on the branch**, finishing or fixing that one intent rather than standing on its own (atomic commits). That commit is the fold target: usually HEAD, but an earlier commit when the change finishes that one instead (a line the earlier commit added, now removed). A change that deserves its own subject gets `[c]ommit`, not `[f]old`.
       - Never swap the fold row for a one-off row (an `[ab]sorb` or `[fx]up`) when the target sits below HEAD; fold is the user's word for banking a change into the commit it belongs to, wherever that commit sits.
@@ -121,6 +121,9 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
       - Run the check, don't assume: `git merge-base --is-ancestor <target> <remote>/<default>` exits nonzero, taking `<remote>` from `git remote` rather than assuming `origin`.
       - Published history means the remote default branch's, so an unpushed commit on local `<default>` (main-checkout work) still folds; a target already there gets no fold slot, since rewriting it rewrites commits everyone else builds on.
       - A pushed PR branch is fair game: keep the fold row and name the cost in its parenthetical (`amend into HEAD + force-with-lease push`, plus any stacked PR that then needs a rebase).
+    - **Every commit between the fold target and the tip is this session's own.**
+      - Run the check, don't assume: `git log --format='%h %s' <target>..HEAD` lists only commits this session made, and `git for-each-ref --contains <target> refs/heads` lists only the branch being rewritten.
+      - A HEAD target passes on its own, since nothing sits above it.
 
   - **Empty** (clean tree): drop `[c]ommit`, `[f]old` and `[xx]`, reframe `[i]terate` from "defer the commit" to "keep tuning", and narrow the menu to `[i]terate`/`[p]romote`/`[L]and`/`[x]` (they act on the already-committed work, or leave it where it is). `[xx]` goes because the work it guards is already in a commit, per the close rows above.
 

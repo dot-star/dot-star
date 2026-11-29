@@ -121,6 +121,9 @@
       -
       -
       -
+    - An autosquash replays every commit above the target under a new hash, so a commit another session landed there (a promote, a direct commit) comes back rewritten and strands any branch built on the old copy: that branch's next promote can't fast-forward.
+      - Both halves matter: the log catches a direct commit from another session, the ref check catches a worktree branch built on one.
+      -
 
   -
 
