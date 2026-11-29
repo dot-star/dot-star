@@ -483,7 +483,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
 
   Never smuggle the action into another option's parenthetical (`☕ [d]iscuss (or just wire it up now)`); an action the user can pick needs its own letter.
 
-  **Split ⚡ `[n]ow` into variant rows** whenever the job still holds a choice the user would make (which file it lands in, how loud a notice reads): an unbracketed ⚡ now label row names the job, with one `[nN]` row per variant hanging under it in the `[cN]` tree shape, each spelling out the whole job in its parenthetical, so one reply both picks and goes.
+  **Split ⚡ `[n]ow` into variant rows** whenever the job still holds a choice the user would make (which file it lands in, how loud a notice reads): an unbracketed ⚡ now label row names the job, with one `[nN]` row per variant hanging under it in the `[cN]` tree shape, each spelling out the whole job in its parenthetical, so one reply both picks and goes. A bare `n` asks which variant, never guesses.
 
   Drop the slot only when the loose end isn't yours to close: a decision only the user can make, or a fact only they know.
 
