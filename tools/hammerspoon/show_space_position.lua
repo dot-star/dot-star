@@ -54,7 +54,7 @@ local STYLE_CHOICES = {
     decision_style = { 'blink', 'flash', 'heartbeat', 'nudge' },
     desktop_dots_size = { 'full', 'small' },
     desktop_dots_style = { 'center', 'corner' },
-    focus_marker = { 'center', 'underline' },
+    focus_marker = { 'center', 'frame', 'underline' },
     page_dots_side = { 'left', 'right' },
     pending_style = { 'dashed', 'dot', 'pulse' },
     swipe_hint_style = { 'block', 'chevron', 'double', 'large', 'tab' },
@@ -182,7 +182,10 @@ local FOCUS_MARK_COLOR = { white = 1, alpha = 1 }
 -- Group the dot frame's sizes and color in one table, keeping the chunk under Lua's limit of 200 locals.
 local DOT_FRAME = {
     -- Frame the dot under the pointer, so a click's target shows before you commit to it.
-    HOVER_COLOR = { white = 1, alpha = 0.8 },
+    -- Tint it apart from the focus frame, so the pointer's target never reads as the Space you're on.
+    HOVER_COLOR = { red = 0.35, green = 0.65, blue = 1, alpha = 1 },
+    -- Frame the focused Space's dot in the frame focus_marker style.
+    FOCUS_COLOR = { white = 1, alpha = 0.8 },
     WIDTH = 2.5,
     -- Keep the frame off the title bar's edges, tall enough to take in the focus underline and follow-order letter.
     MARGIN = 2,
@@ -1008,6 +1011,9 @@ local function addFocusMarker(elements, center)
             local y = center.y + DOT_SIZE / 2 + FOLLOW_ORDER.MIDLINE
             elements[#elements + 1] = line({ { x = center.x - 9, y = y }, { x = center.x + 9, y = y } }, FOCUS_MARK_COLOR, 2.5)
         end
+    elseif marker == 'frame' then
+        -- Leave the dot as is; layoutHoverFrame draws this frame on the hover canvas, which already trims a frame to the row.
+        return
     else
         error('unknown focus marker: ' .. marker)
     end
@@ -1852,16 +1858,25 @@ local function canvasDotFrameElement(
     return element
 end
 
--- Frame the dot at `hoverSlot` on the hover canvas drawn at `scale`, or clear the canvas when nil.
+-- Frame the dots at `focusSlot` and `hoverSlot` on the hover canvas drawn at `scale`, skipping each one that's nil.
 local function layoutHoverFrame(
     hover,
     hoverSlot,
+    focusSlot,
     scale
 )
-    if hoverSlot == nil then
+    local elements = {}
+    if focusSlot ~= nil then
+        elements[#elements + 1] = canvasDotFrameElement(hover, focusSlot, DOT_FRAME.FOCUS_COLOR, scale)
+    end
+    -- Draw the hover frame last, so it lands on top while the pointer sits on the focused dot.
+    if hoverSlot ~= nil then
+        elements[#elements + 1] = canvasDotFrameElement(hover, hoverSlot, DOT_FRAME.HOVER_COLOR, scale)
+    end
+    if #elements == 0 then
         clearCanvas(hover)
     else
-        hover:replaceElements({ canvasDotFrameElement(hover, hoverSlot, DOT_FRAME.HOVER_COLOR, scale) })
+        hover:replaceElements(elements)
     end
 end
 
@@ -2102,9 +2117,15 @@ local function placeEdgeBars(
     pair.dots:frame(dotsFrame)
     pair.dotsMotion:frame(dotsFrame)
     pair.dotsHover:frame(dotsFrame)
-    -- Redraw the frame when the column toggles or the row resizes, which move every slot's center or the end slots' trim.
-    if pair.hoverVertical ~= vertical or pair.hoverCount ~= dotsCount or pair.hoverScale ~= scale then
-        layoutHoverFrame(pair.dotsHover, pair.hoverSlot, scale)
+    -- Frame the focused dot only in the frame focus_marker style; both rows put it at slot `index`, the session row's home triangle being slot 1.
+    local focusSlot = nil
+    if styleOf('focus_marker') == 'frame' then
+        focusSlot = index
+    end
+    -- Redraw the frames when the column toggles, the row resizes or the focus moves, which move a frame's slot center or the end slots' trim.
+    if pair.hoverVertical ~= vertical or pair.hoverCount ~= dotsCount or pair.hoverScale ~= scale or pair.focusSlot ~= focusSlot then
+        pair.focusSlot = focusSlot
+        layoutHoverFrame(pair.dotsHover, pair.hoverSlot, pair.focusSlot, scale)
         pair.hoverVertical = vertical
         pair.hoverCount = dotsCount
         pair.hoverScale = scale
@@ -2142,7 +2163,7 @@ local function hoverPageDot(
         return
     end
     pair.hoverSlot = slot
-    layoutHoverFrame(pair.dotsHover, slot, pair.dotsScale)
+    layoutHoverFrame(pair.dotsHover, slot, pair.focusSlot, pair.dotsScale)
 end
 
 -- Return the dot slot under the pointer, or nil when the pointer is off the row.
