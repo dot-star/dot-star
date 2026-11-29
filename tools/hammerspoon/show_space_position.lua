@@ -179,16 +179,16 @@ local HOP_STATE_PRIORITY = {
     busy = 4,
 }
 local FOCUS_MARK_COLOR = { white = 1, alpha = 1 }
--- Group the hover frame's sizes and color in one table, keeping the chunk under Lua's limit of 200 locals.
-local HOVER_FRAME = {
+-- Group the dot frame's sizes and color in one table, keeping the chunk under Lua's limit of 200 locals.
+local DOT_FRAME = {
     -- Frame the dot under the pointer, so a click's target shows before you commit to it.
-    COLOR = { white = 1, alpha = 0.8 },
+    HOVER_COLOR = { white = 1, alpha = 0.8 },
     WIDTH = 2.5,
     -- Keep the frame off the title bar's edges, tall enough to take in the focus underline and follow-order letter.
     MARGIN = 2,
 }
 -- Reach the stroke's outer edge to the dot's click zone, half the gap on each side, so the frame shows exactly what a click hits.
-HOVER_FRAME.SIDE_PADDING = DOT_GAP / 2 - HOVER_FRAME.WIDTH / 2
+DOT_FRAME.SIDE_PADDING = DOT_GAP / 2 - DOT_FRAME.WIDTH / 2
 local FOLLOW_ORDER = {
     -- Size the follow-order letter to read at a glance under its dot.
     TEXT_SIZE = 13,
@@ -607,21 +607,24 @@ local function dotSlotAt(
     return slot
 end
 
-local function hoverFrameElement(center)
+local function dotFrameElement(
+    center,
+    color
+)
     local frame
     if isEnabled('vertical_dots') then
         -- Take in the strip beneath the dot, where its underline and follow-order letter sit.
         frame = {
-            x = HOVER_FRAME.MARGIN,
-            y = center.y - DOT_SIZE / 2 - HOVER_FRAME.MARGIN,
-            w = TITLE_BAR_HEIGHT - 2 * HOVER_FRAME.MARGIN,
+            x = DOT_FRAME.MARGIN,
+            y = center.y - DOT_SIZE / 2 - DOT_FRAME.MARGIN,
+            w = TITLE_BAR_HEIGHT - 2 * DOT_FRAME.MARGIN,
             h = DOT_SIZE + DOT_GAP,
         }
     else
-        local halfWidth = DOT_SIZE / 2 + HOVER_FRAME.SIDE_PADDING
+        local halfWidth = DOT_SIZE / 2 + DOT_FRAME.SIDE_PADDING
         -- Run the frame from the screen's top to the row's bottom, since the dots already touch the top and leave no room above them.
         -- Inset each edge by half the stroke, which straddles its line.
-        local inset = HOVER_FRAME.WIDTH / 2
+        local inset = DOT_FRAME.WIDTH / 2
         frame = {
             x = center.x - halfWidth,
             y = inset,
@@ -632,8 +635,8 @@ local function hoverFrameElement(center)
     return {
         type = 'rectangle',
         action = 'stroke',
-        strokeColor = HOVER_FRAME.COLOR,
-        strokeWidth = HOVER_FRAME.WIDTH,
+        strokeColor = color,
+        strokeWidth = DOT_FRAME.WIDTH,
         frame = frame,
     }
 end
@@ -1830,6 +1833,25 @@ local function deleteEdgeBarPair(pair)
     pair.countdown:delete()
 end
 
+-- Return a `color` frame around the dot at `slot` on `canvas` drawn at `scale`.
+local function canvasDotFrameElement(
+    canvas,
+    slot,
+    color,
+    scale
+)
+    local element = dotFrameElement(pageDotCenter(slot), color)
+    -- Trim an end slot's frame to the canvas, so the stroke stays inside the clickable row like a CSS border; the stroke straddles its line, so inset by half of it.
+    local inset = DOT_FRAME.WIDTH / 2
+    local size = canvas:frame()
+    local left = math.max(element.frame.x, inset)
+    local top = math.max(element.frame.y, inset)
+    local right = math.min(element.frame.x + element.frame.w, size.w / scale - inset)
+    local bottom = math.min(element.frame.y + element.frame.h, size.h / scale - inset)
+    element.frame = { x = left, y = top, w = right - left, h = bottom - top }
+    return element
+end
+
 -- Frame the dot at `hoverSlot` on the hover canvas drawn at `scale`, or clear the canvas when nil.
 local function layoutHoverFrame(
     hover,
@@ -1839,16 +1861,7 @@ local function layoutHoverFrame(
     if hoverSlot == nil then
         clearCanvas(hover)
     else
-        local element = hoverFrameElement(pageDotCenter(hoverSlot))
-        -- Trim an end slot's frame to the canvas, so the stroke stays inside the clickable row like a CSS border; the stroke straddles its line, so inset by half of it.
-        local inset = HOVER_FRAME.WIDTH / 2
-        local size = hover:frame()
-        local left = math.max(element.frame.x, inset)
-        local top = math.max(element.frame.y, inset)
-        local right = math.min(element.frame.x + element.frame.w, size.w / scale - inset)
-        local bottom = math.min(element.frame.y + element.frame.h, size.h / scale - inset)
-        element.frame = { x = left, y = top, w = right - left, h = bottom - top }
-        hover:replaceElements({ element })
+        hover:replaceElements({ canvasDotFrameElement(hover, hoverSlot, DOT_FRAME.HOVER_COLOR, scale) })
     end
 end
 
