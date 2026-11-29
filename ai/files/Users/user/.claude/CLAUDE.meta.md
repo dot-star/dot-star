@@ -285,6 +285,9 @@
 -
   - A list of six decisions holding options numbered 1-13 made `6` mean two things and the suggested reply `1 4 6 8 10 12` mixed both levels.
 -
+  - A parent row counts as much as a sibling: a variant row that names only its delta still sends the reader up the tree to rebuild the option.
+  - Matching text costs nothing to skip while scanning down, since the eye passes over a repeated prefix and lands on the part that differs. A shortcut moves that work into the reader's head.
+  -
   -
   -
   -

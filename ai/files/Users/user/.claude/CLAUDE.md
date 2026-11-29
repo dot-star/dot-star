@@ -285,10 +285,13 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
 - When offering the user a choice between alternatives (commit messages, refactor approaches, naming options, phrasing variants, follow-up actions), present them as a numbered list. Numbers must be globally unique across the whole response: if a reply has multiple groups of choices, number sequentially across all of them (1-3 in section A, 4-6 in section B), never restart at 1 per section. Aim for ≤9 total items so each stays a single digit; fall back to digit+letter only when more are truly needed. Does not apply to step-by-step instructions or enumerations that aren't choices.
   - Address an option under a numbered group by the group number plus a letter (`2a`, `2b`), never by the running count. Once the groups carry numbers (a list of decisions, each with its options), a running count reuses those numbers, so a bare `6` could name decision 6 or option 6. The running count only fits unnumbered groups; numbered ones follow the one-address rule below.
 - Make every option and example self-contained.
-  - When a numbered choice, a Fail/Pass line, or a rendered sample would lean on a sibling ("same as 2 but shorter", "same first line as above"), repeat the shared part instead.
-  - The reader compares entries by scanning down the list, so a cross-reference makes them hold one entry in their head while reading another, and a sibling that later gets cut or reordered strands the reference.
+  - When a numbered choice, a bracket row, a tree row, a Fail/Pass line, or a rendered sample would lean on another entry (a sibling's "same as 2 but shorter", a parent row its variants hang under), repeat the shared part instead.
+  - The reader compares entries by scanning down the list: repeated text gets skipped at a glance, where a shortcut makes them expand it in their head.
+  - A sibling or parent that later gets cut or reordered strands the reference.
   - Fail (leans on option 1): `2. Same as 1, but with the retry capped`
   - Pass (repeats the shared part): `2. Queue the job and retry it, capped at three attempts`
+  - Fail (leans on the parent row `deploy (ship the build)`): `├─ [d2] (to staging)`
+  - Pass (repeats the job): `├─ [d2] (ship the build to staging)`
 - Give every "both" option its reason for and against doing both, inside the option itself: `3. Both (covers each failure mode; doubles the review)`.
 - Name a task an entry depends on by what it does, never by its label alone: `Blocked by task: <verb-led description>`. A bare `(P2)` under a row headed `(P3, S3)` reads as that row's own label or as option 2.
   - Fail: `- Needs the cache split (P2) first.`
