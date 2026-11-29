@@ -243,6 +243,10 @@
           {
             "command": "${HOME}/.claude/hooks/open_status_on_commit_menu.py SessionStart",
             "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/inject_open_todos.py",
+            "type": "command"
           }
         ]
       }
