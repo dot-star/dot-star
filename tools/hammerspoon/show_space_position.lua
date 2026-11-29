@@ -117,7 +117,7 @@ local DOT_GAP = 14
 local MENU_BAR_DOTS_MARGIN = 2
 -- Fill the native title bar Ghostty keeps for its tabs with the dots' pill.
 local TITLE_BAR_HEIGHT = require('ghostty_title_bar').HEIGHT
--- Run each dot from the screen's top edge down to the bottom of the tab strip centered in the title bar, pushing the underline, letters and hotkeys below it.
+-- Run each dot from the screen's top edge down to the bottom of the tab strip centered in the title bar, pushing the underline and hotkeys below it.
 local DOT_SIZE = (TITLE_BAR_HEIGHT + require('ghostty_title_bar').TAB_STRIP_HEIGHT) / 2
 -- Pad a column's ends as much as its sides, so the first and last dots sit evenly in it.
 local DOTS_PADDING = (TITLE_BAR_HEIGHT - DOT_SIZE) / 2
@@ -181,6 +181,8 @@ local HOP_STATE_PRIORITY = {
     busy = 4,
 }
 local FOCUS_MARK_COLOR = { white = 1, alpha = 1 }
+-- Back the dots band and each follow-order badge in one black, so a badge reads as a notch cut from its ring.
+local BAND_COLOR = { red = 0, green = 0, blue = 0, alpha = 1 }
 -- Group the dot frame's sizes and color in one table, keeping the chunk under Lua's limit of 200 locals.
 local DOT_FRAME = {
     -- Frame the dot under the pointer, so a click's target shows before you commit to it.
@@ -189,29 +191,45 @@ local DOT_FRAME = {
     -- Frame the focused Space's dot in the frame focus_marker style.
     FOCUS_COLOR = { white = 1, alpha = 0.8 },
     WIDTH = 2.5,
-    -- Keep the frame off the title bar's edges, tall enough to take in the focus underline and follow-order letter.
+    -- Keep the frame off the title bar's edges, tall enough to take in the focus underline.
     MARGIN = 2,
 }
 -- Reach the stroke's outer edge to the dot's click zone, half the gap on each side, so the frame shows exactly what a click hits.
 DOT_FRAME.SIDE_PADDING = DOT_GAP / 2 - DOT_FRAME.WIDTH / 2
 local FOLLOW_ORDER = {
-    -- Size the follow-order letter to read at a glance under its dot.
+    -- Size the follow-order letter to read at a glance on its ring's corner.
     TEXT_SIZE = 13,
     FONT = 'Menlo-Bold',
     -- Mark only the first few picks in the follow order, so the row shows where a close lands next without badging every dot.
     LIMIT = 3,
+    -- Clear a badge's backing past its letter on every side, so the ring it notches never touches the letter.
+    BADGE_PAD = 2,
 }
 local BADGE_TEXT_HEIGHT = FOLLOW_ORDER.TEXT_SIZE + 2
--- Find the follow-order letters' cap midline below their frame's top, so the focus underline lines up with them; text hangs from the frame's top by the font's ascender.
+-- Find the follow-order letters' cap midline below their frame's top, to center a badge's letter on its point and seat the focus underline in the strip under the dot; text hangs from the frame's top by the font's ascender.
 local followOrderFontInfo = hs.styledtext.fontInfo({ name = FOLLOW_ORDER.FONT, size = FOLLOW_ORDER.TEXT_SIZE })
 FOLLOW_ORDER.MIDLINE = followOrderFontInfo.ascender - followOrderFontInfo.capHeight / 2
+-- Return the letter marking `rank` in the follow order.
+function FOLLOW_ORDER.letterOf(rank)
+    return string.char(string.byte('A') + rank - 1)
+end
+-- Fit each badge's backing to the widest letter the follow order shows, plus the pad; capitals carry no descender, so the cap height bounds every letter.
+do
+    local widest = 0
+    for rank = 1, FOLLOW_ORDER.LIMIT do
+        local letter = hs.styledtext.new(FOLLOW_ORDER.letterOf(rank), { font = { name = FOLLOW_ORDER.FONT, size = FOLLOW_ORDER.TEXT_SIZE } })
+        widest = math.max(widest, hs.drawing.getTextDrawingSize(letter).w)
+    end
+    FOLLOW_ORDER.BADGE_WIDTH = widest + 2 * FOLLOW_ORDER.BADGE_PAD
+    FOLLOW_ORDER.BADGE_HEIGHT = followOrderFontInfo.capHeight + 2 * FOLLOW_ORDER.BADGE_PAD
+end
 local HOTKEY = {
     -- Size the Ctrl+N digits to read at a glance inside a dot without touching its ring.
     TEXT_SIZE = 14,
     COLOR = { white = 1, alpha = 1 },
 }
 HOTKEY.TEXT_HEIGHT = HOTKEY.TEXT_SIZE + 2
--- Write how long each dot has held its state a line under the follow-order letters, smaller and dimmer so it reads as a footnote to them.
+-- Write how long each dot has held its state a line under the focus underline's strip, smaller and dimmer so it reads as a footnote to the dot.
 local STATE_AGE = {
     TEXT_SIZE = 12,
     FONT = 'Menlo',
@@ -220,7 +238,7 @@ local STATE_AGE = {
     HOURS_ONLY_SECONDS = 10 * 3600,
 }
 STATE_AGE.TEXT_HEIGHT = STATE_AGE.TEXT_SIZE + 2
--- Grow a row of dots below the title bar to fit the follow-order letters and state ages, overlapping the window's top edge there.
+-- Grow a row of dots below the title bar to fit the focus underline and state ages, overlapping the window's top edge there.
 local HORIZONTAL_DOTS_HEIGHT = DOT_SIZE + BADGE_TEXT_HEIGHT + STATE_AGE.TEXT_HEIGHT
 -- Group the fork bracket's sizes and color in one table, keeping the chunk under Lua's limit of 200 locals.
 local LINEAGE = {
@@ -476,7 +494,7 @@ local function dotsEndPadding()
     return DOT_GAP / 2
 end
 
--- Return the dots canvas's size; a column gives each slot the strip beneath its dot too, so the last dot's follow-order letter isn't clipped.
+-- Return the dots canvas's size; a column gives each slot the strip beneath its dot too, so the last dot's focus underline isn't clipped.
 -- Grow a row by `growth`, the room anything hung beneath its labels takes.
 local function pageDotsSize(
     count,
@@ -527,7 +545,7 @@ local function pageDotsBandFrame(count)
     }
 end
 
--- Return the frame of the dots' band plus the strip under it, where the focus underline, follow-order letters and, in a row, state ages and anything in its `growth` sit.
+-- Return the frame of the dots' band plus the strip under it, where the focus underline and, in a row, state ages and anything in its `growth` sit.
 local function pageDotsBadgeFrame(
     count,
     growth
@@ -548,7 +566,7 @@ local function pageDotsBand(
     return {
         type = 'rectangle',
         action = 'fill',
-        fillColor = { red = 0, green = 0, blue = 0, alpha = 1 },
+        fillColor = BAND_COLOR,
         frame = pageDotsBadgeFrame(count, growth),
     }
 end
@@ -626,7 +644,7 @@ local function dotSlotAt(
 )
     local slot
     if isEnabled('vertical_dots') then
-        -- Count the strip beneath a dot as its own, where its underline and follow-order letter sit.
+        -- Count the strip beneath a dot as its own, where its underline sits.
         slot = math.floor((y - DOTS_PADDING) / (DOT_SIZE + DOT_GAP)) + 1
     else
         -- Count half the gap on each side of a dot as its own.
@@ -648,7 +666,7 @@ local function dotFrameElement(
 )
     local frame
     if isEnabled('vertical_dots') then
-        -- Take in the strip beneath the dot, where its underline and follow-order letter sit.
+        -- Take in the strip beneath the dot, where its underline sits.
         frame = {
             x = DOT_FRAME.MARGIN,
             y = center.y - DOT_SIZE / 2 - DOT_FRAME.MARGIN,
@@ -1205,17 +1223,35 @@ local function homeElements(center)
     return { triangle }
 end
 
--- Write a dot's place in the follow order centered beneath it, in the slot the focus underline uses; the focused dot is never ranked, so the two never meet.
-local function followOrderElement(center, rank)
-    local textHeight = BADGE_TEXT_HEIGHT
+-- Pin a dot's place in the follow order to its ring's upper right, on a backing that notches the ring so the letter reads clear of it.
+-- Hold the badge inside the canvas's top edge, which the ring touches.
+local function followOrderElements(center, rank)
+    local reach = RING_RADIUS * math.sqrt(0.5)
+    local badge = {
+        x = center.x + reach,
+        y = math.max(FOLLOW_ORDER.BADGE_HEIGHT / 2, center.y - reach),
+    }
     return {
-        type = 'text',
-        text = string.char(string.byte('A') + rank - 1),
-        textColor = FOCUS_MARK_COLOR,
-        textFont = FOLLOW_ORDER.FONT,
-        textSize = FOLLOW_ORDER.TEXT_SIZE,
-        textAlignment = 'center',
-        frame = { x = center.x - DOT_SIZE / 2, y = center.y + DOT_SIZE / 2, w = DOT_SIZE, h = textHeight },
+        {
+            type = 'rectangle',
+            action = 'fill',
+            fillColor = BAND_COLOR,
+            frame = {
+                x = badge.x - FOLLOW_ORDER.BADGE_WIDTH / 2,
+                y = badge.y - FOLLOW_ORDER.BADGE_HEIGHT / 2,
+                w = FOLLOW_ORDER.BADGE_WIDTH,
+                h = FOLLOW_ORDER.BADGE_HEIGHT,
+            },
+        },
+        {
+            type = 'text',
+            text = FOLLOW_ORDER.letterOf(rank),
+            textColor = FOCUS_MARK_COLOR,
+            textFont = FOLLOW_ORDER.FONT,
+            textSize = FOLLOW_ORDER.TEXT_SIZE,
+            textAlignment = 'center',
+            frame = { x = badge.x - DOT_SIZE / 2, y = badge.y - FOLLOW_ORDER.MIDLINE, w = DOT_SIZE, h = BADGE_TEXT_HEIGHT },
+        },
     }
 end
 
@@ -1438,13 +1474,14 @@ local function updateElements(
     end
 end
 
--- Draw each moving ring in `moving` with its hotkey label on the row's motion canvas, so an animation frame repaints only those.
+-- Draw each moving ring in `moving` with its hotkey label and its badge from `followOrder` on the row's motion canvas, so an animation frame repaints only those.
 -- Return the elements drawn, for the next frame to update from `previous`.
 local function layoutSessionDotsMotion(
     motion,
     previous,
     index,
     spaces,
+    followOrder,
     seconds,
     moving,
     slotHotkeys,
@@ -1463,6 +1500,16 @@ local function layoutSessionDotsMotion(
             end
             -- Label the ring here rather than on the still row, so the digit stays on top of it.
             appendHotkey(elements, position + 1, sessionLineage.center(position, parentOf), slotHotkeys)
+        end
+        if not moving[position + 1] then
+            -- Skip a still dot, whose badge the still row draws.
+        elseif followOrder[space] == nil then
+            -- Leave an unranked dot unbadged.
+        else
+            -- Badge the ring here rather than on the still row, so the moving ring never paints over the letter.
+            for _, element in ipairs(followOrderElements(sessionLineage.center(position, parentOf), followOrder[space])) do
+                elements[#elements + 1] = element
+            end
         end
     end
     if #elements == 0 then
@@ -1528,8 +1575,14 @@ local function layoutSessionDots(
                 elements[#elements + 1] = element
             end
         end
-        if followOrder[space] ~= nil then
-            elements[#elements + 1] = followOrderElement(center, followOrder[space])
+        if followOrder[space] == nil then
+            -- Leave an unranked dot unbadged.
+        elseif moves then
+            -- Leave a moving dot's badge to the motion canvas, which draws it over the ring.
+        else
+            for _, element in ipairs(followOrderElements(center, followOrder[space])) do
+                elements[#elements + 1] = element
+            end
         end
         local ageText = stateAgeLabelOf(space, seconds)
         if ageText ~= nil then
@@ -1610,6 +1663,7 @@ local function drawSessionDots(
         pair.motionElements,
         pair.sessionIndex,
         pair.sessionSpaces,
+        pair.followOrder,
         seconds,
         moving,
         pair.slotHotkeys,
