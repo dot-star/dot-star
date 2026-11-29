@@ -35,6 +35,35 @@ mentions_peer_session() {
         ;;
     esac
 
+    if names_live_session "${lowered}"; then
+        return 0
+    fi
+
+    return 1
+}
+
+# Return success when the lowercased prompt carries a registered session's name (e.g. foo-12).
+names_live_session() {
+    local lowered="$1"
+    local name
+    local registries=()
+
+    shopt -s nullglob
+    registries=("${HOME}/.claude/sessions/"*".json")
+    shopt -u nullglob
+
+    if [[ "${#registries[@]}" -eq 0 ]]; then
+        return 1
+    fi
+
+    while IFS= read -r name; do
+        if [[ -z "${name}" ]]; then
+            continue
+        elif [[ "${lowered}" == *"${name}"* ]]; then
+            return 0
+        fi
+    done < <(command jq --raw-output '.name // "" | ascii_downcase' "${registries[@]}")
+
     return 1
 }
 

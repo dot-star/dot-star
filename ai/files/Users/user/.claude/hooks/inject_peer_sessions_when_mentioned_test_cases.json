@@ -25,6 +25,21 @@
     "prompt": "another claude is fixing the hook, check with it"
   },
   {
+    "expected": "inject",
+    "name": "bare session name",
+    "prompt": "send this to foo-12"
+  },
+  {
+    "expected": "inject",
+    "name": "bare session name, capitalized by dictation",
+    "prompt": "what is FOO-12 doing?"
+  },
+  {
+    "expected": "pass-through",
+    "name": "name of a session that isn't registered",
+    "prompt": "send this to foo-99"
+  },
+  {
     "expected": "pass-through",
     "name": "this session only",
     "prompt": "summarize this session so far"
