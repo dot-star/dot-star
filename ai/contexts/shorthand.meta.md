@@ -73,6 +73,7 @@ Generated from this file, so the index can't drift from it; one parse per sessio
   -
 -
 -
+- Asking whether anything is left is a common close-out question, so two letters save typing it; the menu at the end lets the answer turn straight into action.
 -
 -
 -
