@@ -106,6 +106,18 @@ class FindMismatchesTest(unittest.TestCase):
         drifted = META.replace("  - A dead", "- A dead")
         self.assertEqual(find_mismatches(DOC, drifted), [4])
 
+    def test_reads_fenced_lines_as_code(self) -> None:
+        """Ensure find_mismatches accepts a blank meta line beside a fenced list marker."""
+        doc = "- Example:\n\n  ```\n  3. Nothing\n  - Beat\n  ```\n"
+        meta = "- Why.\n\n  ```\n\n\n  ```\n"
+        self.assertEqual(find_mismatches(doc_text=doc, meta_text=meta), [])
+
+    def test_checks_lines_after_fence_closes(self) -> None:
+        """Ensure find_mismatches flags a drifted line once the fence closes."""
+        doc = "  ````\n  ```\n  3. Nothing\n  ````\n- Rule\n"
+        meta = "  ````\n\n\n  ````\n\n"
+        self.assertEqual(find_mismatches(doc_text=doc, meta_text=meta), [5])
+
 
 class FindCreditsTest(unittest.TestCase):
     """Test the `find_credits` function."""

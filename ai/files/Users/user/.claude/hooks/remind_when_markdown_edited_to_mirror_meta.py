@@ -30,6 +30,9 @@ META_SUFFIX = ".meta.md"
 # line end follows it, so `**bold**` and `---` read as plain text.
 MARKER = re.compile(r"(?:>[ \t]?)*(?:(?:#{1,6}|[-*+]|\d+[.)])(?=\s|$)|`{3,}|~{3,})?")
 
+# Match a fence line under any quote depth, capturing its run of backticks or tildes.
+FENCE = re.compile(r"(?:>[ \t]?)*(`{3,}|~{3,})")
+
 # Name the most mismatched lines a reminder lists before it stops counting.
 MAX_REPORTED_LINES = 5
 
@@ -130,6 +133,64 @@ def lines_match(doc_line: str, meta_line: str) -> bool:
     return line_shape(doc_line) == line_shape(meta_line)
 
 
+def fence_run(line: str) -> str | None:
+    """
+    Returns the fence a line opens or closes.
+
+    :param line: One markdown line without its newline (e.g. `  ```python`).
+    :return: The run of backticks or tildes (e.g. ```` ``` ````), or None for a
+        line that isn't a fence.
+    """
+    match = FENCE.match(line.lstrip())
+    if match is None:
+        return None
+
+    return match.group(1)
+
+
+def closes_fence(
+    opening: str,
+    line: str,
+) -> bool:
+    """
+    Returns whether a line closes an open fence.
+
+    :param opening: Run that opened the fence (e.g. ```` ``` ````).
+    :param line: One markdown line without its newline (e.g. `  ````).
+    :return: True when the line is a fence of the same character at least as
+        long as the opening run.
+    """
+    run = fence_run(line=line)
+    if run is None:
+        return False
+    elif run[0] == opening[0]:
+        return len(run) >= len(opening)
+
+    return False
+
+
+def code_lines_match(
+    doc_line: str,
+    meta_line: str,
+) -> bool:
+    """
+    Returns whether a meta line fits a doc line inside a fenced code block.
+
+    A fenced line is literal text, so a leading `3.` or `-` there is no list
+    marker for the meta line to mirror.
+
+    :param doc_line: Line from the `.md` file, inside a fence.
+    :param meta_line: Line at the same number in the `.meta.md` file.
+    :return: True when the meta line is blank or keeps the doc line's indent.
+    """
+    if not meta_line.strip():
+        return True
+
+    doc_indent = doc_line[: len(doc_line) - len(doc_line.lstrip())]
+    meta_indent = meta_line[: len(meta_line) - len(meta_line.lstrip())]
+    return doc_indent == meta_indent
+
+
 def find_mismatches(doc_text: str, meta_text: str) -> list[int]:
     """
     Returns the 1-based numbers of the lines whose shapes disagree.
@@ -140,10 +201,20 @@ def find_mismatches(doc_text: str, meta_text: str) -> list[int]:
         doc line's format, in file order.
     """
     mismatches: list[int] = []
+    open_fence: str | None = None
     for number, (doc_line, meta_line) in enumerate(
         zip(doc_text.splitlines(), meta_text.splitlines(), strict=False), start=1
     ):
-        if not lines_match(doc_line, meta_line):
+        if open_fence is None:
+            matched = lines_match(doc_line=doc_line, meta_line=meta_line)
+            open_fence = fence_run(line=doc_line)
+        elif closes_fence(opening=open_fence, line=doc_line):
+            matched = lines_match(doc_line=doc_line, meta_line=meta_line)
+            open_fence = None
+        else:
+            matched = code_lines_match(doc_line=doc_line, meta_line=meta_line)
+
+        if not matched:
             mismatches.append(number)
 
     return mismatches
