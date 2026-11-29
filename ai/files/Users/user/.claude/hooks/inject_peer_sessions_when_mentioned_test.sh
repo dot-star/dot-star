@@ -20,9 +20,54 @@ if [[ ! -x "${HOOK}" ]]; then
     exit 1
 fi
 
+# Point HOME at fixture registry files, so the run never depends on which real sessions are live.
+fixture_home="$(mktemp -d)"
+trap 'rm -r "${fixture_home}"' EXIT
+mkdir -p "${fixture_home}/.claude/sessions"
+
+# Give the peer this test's own pid, so the hook's liveness check finds it running.
+command jq \
+    --null-input \
+    --arg pid "$$" \
+    '{pid: ($pid | tonumber), name: "foo-12", sessionId: "abcdef12-3456-7890-abcd-ef1234567890", cwd: "/tmp/foo", status: "idle"}' \
+    >"${fixture_home}/.claude/sessions/1.json"
+
+# Leave out the name, as a Claude Code upgrade renaming the field would.
+command jq \
+    --null-input \
+    --arg pid "$$" \
+    '{pid: ($pid | tonumber), sessionId: "bcdef123-4567-890a-bcde-f1234567890a", cwd: "/tmp/bar", status: "idle"}' \
+    >"${fixture_home}/.claude/sessions/2.json"
+
+export HOME="${fixture_home}"
+
 passes=0
 fails=0
 last_section=""
+
+# Feed the hook a prompt that mentions a peer and echo the context it injects.
+injected_context() {
+    command jq \
+        --null-input \
+        '{prompt: "go find the other session", session_id: "12345678-90ab-cdef-1234-567890abcdef", cwd: "/tmp"}' |
+        "${HOOK}" |
+        command jq --raw-output '.hookSpecificOutput.additionalContext'
+}
+
+# Report one fixture check by whether the injected context carries the expected text.
+check_context() {
+    local label="$1"
+    local expected_text="$2"
+    local context="$3"
+
+    if [[ "${context}" == *"${expected_text}"* ]]; then
+        passes=$((passes + 1))
+        printf "  PASS  %s\n" "${label}"
+    else
+        fails=$((fails + 1))
+        printf "  FAIL  %s: missing %s\n" "${label}" "${expected_text}"
+    fi
+}
 
 run_test() {
     local label="$1"
@@ -85,6 +130,12 @@ done < <(
         '.[] | .name, .prompt, .expected' \
         "${CASES}"
 )
+
+echo ""
+echo "== Should REPORT the fixture registry =="
+context="$(injected_context)"
+check_context "lists a live peer" "- foo-12 (idle) in /tmp/foo" "${context}"
+check_context "flags a registry file missing its name" "2.json lacks a name or sessionId field" "${context}"
 
 echo ""
 echo "== Summary: ${passes} passed, ${fails} failed =="
