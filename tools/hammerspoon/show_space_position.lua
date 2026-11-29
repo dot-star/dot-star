@@ -228,6 +228,8 @@ local LINEAGE = {
     DROP = 10,
     -- Clear the bracket off the ages above it and the band's bottom rule below it.
     BUS_GAP = 4,
+    -- Stack overlapping brackets' buses far enough apart to read as two lines rather than one thick one.
+    LANE_SPACING = 5,
     WIDTH = 1.5,
     -- Keep the bracket the gray of an empty ring, so it reads as structure rather than a state.
     COLOR = { white = 0.55, alpha = 1 },
@@ -1243,12 +1245,47 @@ function sessionLineage.ofRow(spaces)
     return parentOf
 end
 
--- Return how far a row with the forks in `parentOf` grows past a plain row.
+-- Return one family per parent in `parentOf`, in row order, each with its forks, the positions its bracket spans and the lane its bus runs in, and the number of lanes.
+-- Give a family the first lane no earlier family's span reaches, so brackets that overlap or meet at a shared ring never merge into one line.
+function sessionLineage.families(parentOf)
+    local familyOf = {}
+    local families = {}
+    for position, parentPosition in pairs(parentOf) do
+        local family = familyOf[parentPosition]
+        if family == nil then
+            family = { parent = parentPosition, forks = {}, left = parentPosition, right = parentPosition }
+            familyOf[parentPosition] = family
+            families[#families + 1] = family
+        end
+        table.insert(family.forks, position)
+        family.left = math.min(family.left, position)
+        family.right = math.max(family.right, position)
+    end
+    table.sort(families, function(a, b)
+        return a.left < b.left
+    end)
+    local laneRights = {}
+    for _, family in ipairs(families) do
+        local lane = #laneRights + 1
+        for candidate, laneRight in ipairs(laneRights) do
+            if laneRight < family.left then
+                lane = candidate
+                break
+            end
+        end
+        laneRights[lane] = family.right
+        family.lane = lane
+    end
+    return families, #laneRights
+end
+
+-- Return how far a row with the forks in `parentOf` grows past a plain row, a lane deeper for each bracket stacked under another.
 function sessionLineage.growth(parentOf)
-    if next(parentOf) == nil then
+    local _, laneCount = sessionLineage.families(parentOf)
+    if laneCount == 0 then
         return 0
     end
-    return LINEAGE.ROW_GROWTH
+    return LINEAGE.ROW_GROWTH + (laneCount - 1) * LINEAGE.LANE_SPACING
 end
 
 -- Return the center of the ring at `position` in the row, one slot past the home triangle and dropped when `parentOf` holds it as a fork.
@@ -1263,28 +1300,17 @@ function sessionLineage.center(
     return center
 end
 
--- Draw one bracket per parent in `parentOf`: a bus beneath the row, a riser down to it from under the parent's age and one up from it to under each fork's age.
+-- Draw one bracket per parent in `parentOf`: a bus beneath the row in the family's lane, a riser down to it from under the parent's age and one up from it to under each fork's age.
 function sessionLineage.elements(parentOf)
-    local forksOf = {}
-    for position, parentPosition in pairs(parentOf) do
-        if forksOf[parentPosition] == nil then
-            forksOf[parentPosition] = {}
-        end
-        table.insert(forksOf[parentPosition], position)
-    end
-    local busY = HORIZONTAL_DOTS_HEIGHT + LINEAGE.DROP + LINEAGE.BUS_GAP
     local elements = {}
-    for parentPosition, forks in pairs(forksOf) do
-        local parentX = sessionLineage.center(parentPosition, parentOf).x
-        local left = parentX
-        local right = parentX
-        elements[#elements + 1] = sessionLineage.riser(parentPosition, parentOf, busY)
-        for _, fork in ipairs(forks) do
-            local forkX = sessionLineage.center(fork, parentOf).x
-            left = math.min(left, forkX)
-            right = math.max(right, forkX)
+    for _, family in ipairs(sessionLineage.families(parentOf)) do
+        local busY = HORIZONTAL_DOTS_HEIGHT + LINEAGE.DROP + LINEAGE.BUS_GAP + (family.lane - 1) * LINEAGE.LANE_SPACING
+        elements[#elements + 1] = sessionLineage.riser(family.parent, parentOf, busY)
+        for _, fork in ipairs(family.forks) do
             elements[#elements + 1] = sessionLineage.riser(fork, parentOf, busY)
         end
+        local left = sessionLineage.center(family.left, parentOf).x
+        local right = sessionLineage.center(family.right, parentOf).x
         elements[#elements + 1] = line({ { x = left, y = busY }, { x = right, y = busY } }, LINEAGE.COLOR, LINEAGE.WIDTH)
     end
     return elements
