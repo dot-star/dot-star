@@ -224,6 +224,9 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - `X, Y, and Z` keeps its commas
   - Pre-send check: search the draft for the literal characters `, and`. Every hit is a fail unless the word before the comma is the second-or-later member of a three-plus list; a pause that "sounds right" is never a pass.
 - Write a negative imperative as the contraction `don't`/`DON'T`, not the spelled-out `do not`/`Do NOT`; preserve any emphasis casing (so `Do NOT repoint at prod` → `DON'T repoint at prod`).
+- Negate a list once: put the negation in the verb that introduces the list (`leave out`, `skip`, `stop at`) and write each item plainly, never as `no X` under a verb like `avoid` that already negates.
+  - Fail: `Avoid going past the summary: no tables, no links, no screenshots.`
+  - Pass: `Stop at the summary. Leave out any tables, links or screenshots.`
 - Write for the human who'll read it, not for yourself or an AI: PR titles/descriptions/comments, commit messages, and person-to-person comms all reach someone who may not share your context. Prefer the term that lands fastest for that reader (the common everyday word) over the technically-precise, formal, or insider one.
   - Never write "leak" (leaked, leaks, leaking); name what actually happens instead: a process "still holds" or "passes on" a value, a real id "ends up in" an example.
 - Name a commit by its subject in inline code, with the plain short hash trailing in parentheses (`` `Fix login redirect` (1234567) ``), wherever a person reads it: chat prose, menu parentheticals, checklists, commit bodies, PR text. A bare hash means nothing to a reader who hasn't memorized the log, so it sends them off to look it up; the trailing hash still hands them the handle for a `git` command.

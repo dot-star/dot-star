@@ -224,6 +224,9 @@
   -
   -
 -
+- Stacked negations (`avoid` over `no X`) cancel on a skim, so the reader can't tell whether each item is something to do or to leave out, and has to ask.
+  -
+  -
 -
   - The word sounds alarming and makes the event seem worse than it was; naming the mechanism tells the reader what happened without that alarm.
 - Scoping the rule to prose left menu rows outside it, so a trimmed menu parenthetical shrank a commit to its bare hash right where the reader decides what to do with it.
