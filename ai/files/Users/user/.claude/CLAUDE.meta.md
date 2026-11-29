@@ -477,6 +477,8 @@
 
 
 
+  A lone `[n]ow` beside a separate question, or a default the user has to override, costs a turn: they answer the question, then send `n`. The digit suffix follows the `[cN]` commit drafts, where a sub-option shares its parent's letter without counting as a collision. The label row drops its own `[n]`: a bare `n` would leave the choice unmade, so it's ambiguous, while the label still shows which action the variants belong to. Each variant row repeats the job rather than leaning on the label, so it reads whole when scanned alone.
+
 
 
 
