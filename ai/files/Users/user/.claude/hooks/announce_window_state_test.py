@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tests for announce_window_state: which Notification events get announced.
+Tests for announce_window_state: which Notification events get announced and the parent record a fork files.
 
 Stands in for the announcement itself (`on_waiting`) and the state records it
 writes, so the suite never bounces the Dock or posts a notification.
@@ -8,14 +8,20 @@ writes, so the suite never bounces the Dock or posts a notification.
 
 import io
 import json
+import os
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 from typing import Any
 from unittest import mock
 
 import announce_window_state
+import announce_window_state_models
+import announce_window_state_records
 
 SESSION_ID = "12345678-90ab-cdef-1234-567890abcdef"
+PARENT_SESSION_ID = "abcdef12-3456-7890-abcd-ef1234567890"
 
 
 class NotificationTest(unittest.TestCase):
@@ -61,6 +67,67 @@ class NotificationTest(unittest.TestCase):
         """Ensure main skips the announcement when the notification carries no type."""
         self.notify({"message": "Something happened"})
         self.on_waiting.assert_not_called()
+
+
+class ForkParentTest(unittest.TestCase):
+    """Test the parent record `main` files for a forked session."""
+
+    def setUp(self) -> None:
+        state_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(state_dir.cleanup)
+        self.state_dir = Path(state_dir.name)
+
+        for patcher in [
+            mock.patch.object(announce_window_state_models, "STATE_DIR", self.state_dir),
+            mock.patch.object(announce_window_state_records, "STATE_DIR", self.state_dir),
+            mock.patch.object(announce_window_state, "objective", return_value=""),
+            mock.patch.object(announce_window_state, "log"),
+            mock.patch.object(announce_window_state, "set_title"),
+            mock.patch.object(announce_window_state, "capture_window_id"),
+            mock.patch.object(announce_window_state, "record_session_state"),
+            mock.patch.object(announce_window_state_records, "withdraw_notification"),
+            mock.patch.object(announce_window_state_records, "flag_attention"),
+        ]:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_hook(
+        self,
+        event_name: str,
+        forked_from: str | None,
+    ) -> None:
+        """
+        Runs the hook on an event for `SESSION_ID`.
+
+        :param event_name: Hook event name (e.g. "SessionStart").
+        :param forked_from: Parent session id to set as `CLAUDE_FORKED_FROM`, or None to leave it unset.
+        """
+        environment = {key: value for key, value in os.environ.items() if key != "CLAUDE_FORKED_FROM"}
+        if forked_from is not None:
+            environment["CLAUDE_FORKED_FROM"] = forked_from
+        payload = json.dumps({"session_id": SESSION_ID, "source": "startup"})
+        with (
+            mock.patch.object(sys, "argv", ["announce_window_state.py", event_name]),
+            mock.patch.object(sys, "stdin", io.StringIO(payload)),
+            mock.patch.dict(os.environ, environment, clear=True),
+        ):
+            announce_window_state.main()
+
+    def test_records_the_parent_of_a_fork(self) -> None:
+        """Ensure main records the parent session id when the session was forked."""
+        self.run_hook(event_name="SessionStart", forked_from=PARENT_SESSION_ID)
+        self.assertEqual((self.state_dir / f"{SESSION_ID}.parent").read_text(), PARENT_SESSION_ID)
+
+    def test_skips_the_parent_record_without_a_fork(self) -> None:
+        """Ensure main records no parent when the session wasn't forked."""
+        self.run_hook(event_name="SessionStart", forked_from=None)
+        self.assertFalse((self.state_dir / f"{SESSION_ID}.parent").exists())
+
+    def test_deletes_the_parent_record_at_session_end(self) -> None:
+        """Ensure main deletes the parent record when the forked session ends."""
+        self.run_hook(event_name="SessionStart", forked_from=PARENT_SESSION_ID)
+        self.run_hook(event_name="SessionEnd", forked_from=PARENT_SESSION_ID)
+        self.assertFalse((self.state_dir / f"{SESSION_ID}.parent").exists())
 
 
 if __name__ == "__main__":

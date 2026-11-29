@@ -14,7 +14,9 @@ argv[1] and the event's JSON payload on stdin:
 
 Each event also records the session's state word (busy, decision or ready) to
 /tmp/claude-state-hook/<session_id>.state for Hammerspoon's page dots, which
-watch that folder; SessionEnd deletes it along with the window record. Once the
+watch that folder; SessionEnd deletes it along with the window record. A session
+forked by `fork_session_on_prompt.sh` also records the session it came from to
+<session_id>.parent, so the dots can bracket the fork to its parent. Once the
 state moves off "decision" (a prompt answered, a new turn, the turn ending),
 nothing waits on the user anymore, so the Hammerspoon notification is withdrawn.
 
@@ -48,6 +50,7 @@ than a machine without Hammerspoon. Tail the log while debugging "nothing happen
 """
 
 import json
+import os
 import sys
 from typing import Any
 
@@ -55,6 +58,7 @@ from announce_window_state_models import Session
 from announce_window_state_notifications import notify
 from announce_window_state_records import NOTIFICATION_STATES
 from announce_window_state_records import forget_session
+from announce_window_state_records import record_fork_parent
 from announce_window_state_records import record_notification_state
 from announce_window_state_records import record_session_state
 from announce_window_state_records import record_stop
@@ -107,6 +111,8 @@ def main() -> None:
         # still busy and another window has focus.
         if event.get("source") != "compact":
             capture_window_id(session=session)
+            # Record the parent before the state word, whose write is what wakes Hammerspoon's redraw.
+            record_fork_parent(session=session, parent_id=os.environ.get("CLAUDE_FORKED_FROM", ""))
             record_session_state(session=session, state="ready")
     elif event_name == "Notification":
         log(

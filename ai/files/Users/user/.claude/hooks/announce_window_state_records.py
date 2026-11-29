@@ -63,6 +63,29 @@ def record_session_state(
         withdraw_notification(session=session)
 
 
+def record_fork_parent(
+    session: Session,
+    parent_id: str,
+) -> None:
+    """
+    Record the session a fork came from, so Hammerspoon's page dots can bracket the fork's dot to its parent's.
+
+    Writes through a temp file and a rename, the same as the state word, so the
+    folder watcher never reads a half-written id.
+
+    :param session: Forked Claude session the parent is filed under.
+    :param parent_id: Session id the fork came from (e.g. `CLAUDE_FORKED_FROM`); empty for a session that wasn't forked.
+    """
+    if not session.id or not parent_id:
+        return
+
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    path = session.parent_file
+    temporary = path.with_name(f"{path.name}.tmp")
+    temporary.write_text(parent_id)
+    temporary.replace(path)
+
+
 def record_waiting_tool(
     session: Session,
     event: dict[str, Any],
@@ -198,7 +221,7 @@ def record_stop_blocked(
 
 def forget_session(session: Session) -> None:
     """
-    Delete the session's state and window records, so its page dot goes back to no session.
+    Delete the session's state, window and parent records, so its page dot goes back to no session.
 
     :param session: Claude session whose records to delete.
     """
@@ -212,6 +235,7 @@ def forget_session(session: Session) -> None:
     session.stop_blocked_file.unlink(missing_ok=True)
     session.lock_file.unlink(missing_ok=True)
     session.window_file.unlink(missing_ok=True)
+    session.parent_file.unlink(missing_ok=True)
 
 
 def record_notification_state(

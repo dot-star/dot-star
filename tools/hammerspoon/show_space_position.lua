@@ -16,6 +16,7 @@
 --   Show a countdown left of the dots to when follow_ready arms, for debugging (follow_countdown, needs follow_ready).
 --   Mark the dots with letters in the order a closing session hops to them, by state then last seen, so they don't read as the Ctrl+number Space keys; for debugging (follow_order, needs session_state).
 --   Lead each dot's Ctrl+number digit with a ⌃, so it reads as a key to press rather than a page number (hotkey_caret, needs page_dots).
+--   Drop each forked session's dot below the row and bracket it to the dot of the session it forked from (session_lineage, needs session_state).
 -- Hand follow_closed_full_screen_space the ranked Spaces with hopOrder, so a closing session hops to the one most in need of you.
 -- Toggle from the shell with `space_position_experiment`; each flag persists across reloads.
 -- Pick the session dots' decision style, pending style and focus marker the same way; each style persists too.
@@ -35,6 +36,7 @@ local DEFAULT_ENABLED = {
     hotkey_caret = true,
     page_dots = true,
     page_dots_pill = false,
+    session_lineage = true,
     session_state = true,
     swipe_hint = true,
     top_bar = true,
@@ -220,6 +222,18 @@ local STATE_AGE = {
 STATE_AGE.TEXT_HEIGHT = STATE_AGE.TEXT_SIZE + 2
 -- Grow a row of dots below the title bar to fit the follow-order letters and state ages, overlapping the window's top edge there.
 local HORIZONTAL_DOTS_HEIGHT = DOT_SIZE + BADGE_TEXT_HEIGHT + STATE_AGE.TEXT_HEIGHT
+-- Group the fork bracket's sizes and color in one table, keeping the chunk under Lua's limit of 200 locals.
+local LINEAGE = {
+    -- Drop a fork's dot, letter and age far enough to read as a step down at a glance, yet short of a whole new line.
+    DROP = 10,
+    -- Clear the bracket off the ages above it and the band's bottom rule below it.
+    BUS_GAP = 4,
+    WIDTH = 1.5,
+    -- Keep the bracket the gray of an empty ring, so it reads as structure rather than a state.
+    COLOR = { white = 0.55, alpha = 1 },
+}
+-- Grow a row holding a fork by the drop and the bracket's strip beneath it.
+LINEAGE.ROW_GROWTH = LINEAGE.DROP + 2 * LINEAGE.BUS_GAP
 -- Wait out macOS rearranging Spaces after a display change, a wake or a Space closing, which often runs on past the event reporting it.
 local SETTLE_SECONDS = 1
 
@@ -267,6 +281,8 @@ local catchUpTimer = nil
 local countdownTimer = nil
 -- Remember what every row was last placed from, so a state write that changes nothing on any row skips placing them all again.
 local placedSessionKey = nil
+-- Map each forked session's Space to a Space of the session it forked from, from the last read; its functions follow the drawing helpers below.
+local sessionLineage = { parents = {} }
 
 -- Map each setting name to a box holding its saved value, since each read crosses into the defaults store and the frame timer asks for several per frame.
 local settingsCache = {}
@@ -1201,17 +1217,102 @@ local function followOrderElement(center, rank)
     }
 end
 
+-- Return each fork's position among the row's `spaces` mapped to its parent's, for forks whose parent has a ring in the same row.
+-- Return none while session_lineage is off or in a column, which has no room to drop a dot.
+function sessionLineage.ofRow(spaces)
+    local parentOf = {}
+    if not isEnabled('session_lineage') then
+        return parentOf
+    elseif isEnabled('vertical_dots') then
+        return parentOf
+    end
+    local positionOf = {}
+    for position, space in ipairs(spaces) do
+        positionOf[space] = position
+    end
+    for position, space in ipairs(spaces) do
+        local parentPosition = positionOf[sessionLineage.parents[space]]
+        if parentPosition == nil then
+            -- Skip a session that wasn't forked, or whose parent sits on the home Space, another screen or no Space at all.
+        elseif parentPosition == position then
+            -- Skip a fork sharing its parent's Space, where a bracket would join the ring to itself.
+        else
+            parentOf[position] = parentPosition
+        end
+    end
+    return parentOf
+end
+
+-- Return how far a row with the forks in `parentOf` grows past a plain row.
+function sessionLineage.growth(parentOf)
+    if next(parentOf) == nil then
+        return 0
+    end
+    return LINEAGE.ROW_GROWTH
+end
+
+-- Return the center of the ring at `position` in the row, one slot past the home triangle and dropped when `parentOf` holds it as a fork.
+function sessionLineage.center(
+    position,
+    parentOf
+)
+    local center = pageDotCenter(position + 1)
+    if parentOf[position] ~= nil then
+        center.y = center.y + LINEAGE.DROP
+    end
+    return center
+end
+
+-- Draw one bracket per parent in `parentOf`: a bus beneath the row, a riser down to it from under the parent's age and one up from it to under each fork's age.
+function sessionLineage.elements(parentOf)
+    local forksOf = {}
+    for position, parentPosition in pairs(parentOf) do
+        if forksOf[parentPosition] == nil then
+            forksOf[parentPosition] = {}
+        end
+        table.insert(forksOf[parentPosition], position)
+    end
+    local busY = HORIZONTAL_DOTS_HEIGHT + LINEAGE.DROP + LINEAGE.BUS_GAP
+    local elements = {}
+    for parentPosition, forks in pairs(forksOf) do
+        local parentX = sessionLineage.center(parentPosition, parentOf).x
+        local left = parentX
+        local right = parentX
+        elements[#elements + 1] = sessionLineage.riser(parentPosition, parentOf, busY)
+        for _, fork in ipairs(forks) do
+            local forkX = sessionLineage.center(fork, parentOf).x
+            left = math.min(left, forkX)
+            right = math.max(right, forkX)
+            elements[#elements + 1] = sessionLineage.riser(fork, parentOf, busY)
+        end
+        elements[#elements + 1] = line({ { x = left, y = busY }, { x = right, y = busY } }, LINEAGE.COLOR, LINEAGE.WIDTH)
+    end
+    return elements
+end
+
+-- Draw a bracket's riser at the ring at `position`, from under its age, which a dropped ring carries lower, to the bus at `busY`.
+function sessionLineage.riser(
+    position,
+    parentOf,
+    busY
+)
+    local center = sessionLineage.center(position, parentOf)
+    local stackBottom = center.y + DOT_SIZE / 2 + BADGE_TEXT_HEIGHT + STATE_AGE.TEXT_HEIGHT
+    return line({ { x = center.x, y = stackBottom }, { x = center.x, y = busY } }, LINEAGE.COLOR, LINEAGE.WIDTH)
+end
+
 -- Draw the ring of the Space at `position` in the row showing its session's state, marking it when it's the ring at `index`; draw its ping only when `animate`, since a still frame would freeze one mid-ripple.
+-- Drop the ring when `parentOf` holds it as a fork.
 local function sessionDotElements(
     index,
     position,
     space,
     seconds,
     animate,
-    slotHotkeys
+    slotHotkeys,
+    parentOf
 )
-    -- Shift each ring one slot past the home triangle.
-    local center = pageDotCenter(position + 1)
+    local center = sessionLineage.center(position, parentOf)
     local state = sessionStateOf(space)
     local pingProgress = nil
     if animate then
@@ -1320,7 +1421,8 @@ local function layoutSessionDotsMotion(
     spaces,
     seconds,
     moving,
-    slotHotkeys
+    slotHotkeys,
+    parentOf
 )
     local elements = {}
     for position, space in ipairs(spaces) do
@@ -1328,13 +1430,13 @@ local function layoutSessionDotsMotion(
             -- Skip a still dot, which the still row draws.
         elseif sessionStateOf(space) == 'busy' then
             -- Draw only the arc, since the still row holds the busy dot's track, focus mark and digit.
-            elements[#elements + 1] = busyArcElement(pageDotCenter(position + 1), seconds)
+            elements[#elements + 1] = busyArcElement(sessionLineage.center(position, parentOf), seconds)
         else
-            for _, element in ipairs(sessionDotElements(index, position, space, seconds, true, slotHotkeys)) do
+            for _, element in ipairs(sessionDotElements(index, position, space, seconds, true, slotHotkeys, parentOf)) do
                 elements[#elements + 1] = element
             end
             -- Label the ring here rather than on the still row, so the digit stays on top of it.
-            appendHotkey(elements, position + 1, pageDotCenter(position + 1), slotHotkeys)
+            appendHotkey(elements, position + 1, sessionLineage.center(position, parentOf), slotHotkeys)
         end
     end
     if #elements == 0 then
@@ -1353,6 +1455,7 @@ end
 -- Draw the home triangle, then one ring per Space in `spaces` showing its session's state, marking the ring at `index` and badging each ranked in `followOrder`.
 -- Leave each slot in `moving` empty for the motion canvas to draw.
 -- Label each slot with its key in `slotHotkeys`, counting the home triangle as slot 1.
+-- Drop each fork in `parentOf` and bracket it to its parent.
 local function layoutSessionDots(
     dots,
     index,
@@ -1361,12 +1464,17 @@ local function layoutSessionDots(
     pillVisible,
     seconds,
     moving,
-    slotHotkeys
+    slotHotkeys,
+    parentOf
 )
+    local growth = sessionLineage.growth(parentOf)
     -- Count the home triangle too.
-    local elements = { pageDotsPill(pillVisible), pageDotsBand(#spaces + 1, 0) }
-    appendDotsBottomEdge(elements, pillVisible, #spaces + 1, 0)
-    appendDotsOutline(elements, pillVisible, #spaces + 1, 0)
+    local elements = { pageDotsPill(pillVisible), pageDotsBand(#spaces + 1, growth) }
+    appendDotsBottomEdge(elements, pillVisible, #spaces + 1, growth)
+    appendDotsOutline(elements, pillVisible, #spaces + 1, growth)
+    for _, element in ipairs(sessionLineage.elements(parentOf)) do
+        elements[#elements + 1] = element
+    end
     local home = homeElements(pageDotCenter(1))
     -- Mark the home triangle while you're on the home Space, which sits before the first ring.
     if index == 0 then
@@ -1377,15 +1485,15 @@ local function layoutSessionDots(
     end
     appendHotkey(elements, 1, pageDotCenter(1), slotHotkeys)
     for position, space in ipairs(spaces) do
+        local center = sessionLineage.center(position, parentOf)
         local moves = moving[position + 1] == true
         -- Hold a busy dot's track, focus mark and digit here even while it moves, since only its arc changes and the arc never crosses the digit.
         local busyMoves = moves and sessionStateOf(space) == 'busy'
         if not moves then
-            for _, element in ipairs(sessionDotElements(index, position, space, seconds, false, slotHotkeys)) do
+            for _, element in ipairs(sessionDotElements(index, position, space, seconds, false, slotHotkeys, parentOf)) do
                 elements[#elements + 1] = element
             end
         elseif busyMoves then
-            local center = pageDotCenter(position + 1)
             local track = { busyTrackElement(center) }
             if position == index then
                 addFocusMarker(track, center)
@@ -1395,11 +1503,10 @@ local function layoutSessionDots(
             end
         end
         if followOrder[space] ~= nil then
-            elements[#elements + 1] = followOrderElement(pageDotCenter(position + 1), followOrder[space])
+            elements[#elements + 1] = followOrderElement(center, followOrder[space])
         end
         local ageText = stateAgeLabelOf(space, seconds)
         if ageText ~= nil then
-            local center = pageDotCenter(position + 1)
             -- Widen the text to the dot's whole slot, so an age wider than the dot still fits on one line.
             elements[#elements + 1] = {
                 type = 'text',
@@ -1417,9 +1524,9 @@ local function layoutSessionDots(
             }
         end
         if not moves then
-            appendHotkey(elements, position + 1, pageDotCenter(position + 1), slotHotkeys)
+            appendHotkey(elements, position + 1, center, slotHotkeys)
         elseif busyMoves then
-            appendHotkey(elements, position + 1, pageDotCenter(position + 1), slotHotkeys)
+            appendHotkey(elements, position + 1, center, slotHotkeys)
         end
     end
     dots:replaceElements(elements)
@@ -1432,7 +1539,8 @@ local function sessionDotsKey(
     followOrder,
     pillVisible,
     moving,
-    seconds
+    seconds,
+    parentOf
 )
     local parts = {
         index,
@@ -1444,7 +1552,7 @@ local function sessionDotsKey(
         tostring(isEnabled('hotkey_caret')),
     }
     for position, space in ipairs(spaces) do
-        parts[#parts + 1] = sessionStateOf(space) .. ':' .. tostring(followOrder[space]) .. ':' .. tostring(moving[position + 1] == true) .. ':' .. readyAlphaOf(space) .. ':' .. tostring(stateAgeLabelOf(space, seconds))
+        parts[#parts + 1] = sessionStateOf(space) .. ':' .. tostring(followOrder[space]) .. ':' .. tostring(moving[position + 1] == true) .. ':' .. readyAlphaOf(space) .. ':' .. tostring(stateAgeLabelOf(space, seconds)) .. ':' .. tostring(parentOf[position])
     end
     return table.concat(parts, ' ')
 end
@@ -1456,7 +1564,7 @@ local function drawSessionDots(
     seconds
 )
     local moving = movingSlots(pair.sessionSpaces, seconds)
-    local key = sessionDotsKey(pair.sessionIndex, pair.sessionSpaces, pair.followOrder, pillVisible, moving, seconds)
+    local key = sessionDotsKey(pair.sessionIndex, pair.sessionSpaces, pair.followOrder, pillVisible, moving, seconds, pair.sessionParentOf)
     if pair.sessionKey ~= key then
         layoutSessionDots(
             pair.dots,
@@ -1466,7 +1574,8 @@ local function drawSessionDots(
             pillVisible,
             seconds,
             moving,
-            pair.slotHotkeys
+            pair.slotHotkeys,
+            pair.sessionParentOf
         )
         pair.sessionKey = key
     end
@@ -1477,7 +1586,8 @@ local function drawSessionDots(
         pair.sessionSpaces,
         seconds,
         moving,
-        pair.slotHotkeys
+        pair.slotHotkeys,
+        pair.sessionParentOf
     )
 end
 
@@ -1502,6 +1612,31 @@ local function sessionSpaces(sessionId)
         return {}
     end
     return hs.spaces.windowSpaces(windowId) or {}, windowId
+end
+
+-- Return each forked session's Spaces mapped to a Space of the session it forked from, from the parent ids `announce_window_state.py` records.
+-- Leave out a fork whose parent's window is gone, so a closed parent drops the bracket rather than pointing at nothing.
+function sessionLineage.read()
+    local parents = {}
+    if hs.fs.attributes(SESSION_STATE_DIR) == nil then
+        return parents
+    end
+    for fileName in hs.fs.dir(SESSION_STATE_DIR) do
+        local sessionId = fileName:match('^(.+)%.parent$')
+        local parentId = nil
+        if sessionId ~= nil then
+            parentId = (readFile(SESSION_STATE_DIR .. fileName) or ''):match('^[%w-]+')
+        end
+        if parentId ~= nil then
+            local parentSpaces = sessionSpaces(parentId)
+            if #parentSpaces > 0 then
+                for _, space in ipairs(sessionSpaces(sessionId)) do
+                    parents[space] = parentSpaces[1]
+                end
+            end
+        end
+    end
+    return parents
 end
 
 -- Return each Space's most urgent session state, from the state words the hooks record, the window of the session it came from and when that state was recorded.
@@ -1745,6 +1880,7 @@ local function refreshSessionStates()
     end
     sessionStates = states
     sessionWindows = windows
+    sessionLineage.parents = sessionLineage.read()
     updateCatchUpTimer()
     scheduleReadyRedraw(now)
 end
@@ -2049,6 +2185,7 @@ local function placeEdgeBars(
     local vertical = isEnabled('vertical_dots')
     local caret = isEnabled('hotkey_caret')
     local dotsCount = count
+    local dotsGrowth = 0
     -- Map each dot slot to its Space for a click; both rows run in swipe order, the session row's home triangle standing in for the first Space.
     pair.dotSpaces = screenSpaces
     -- Label each slot with the Ctrl+N key that reaches its Space.
@@ -2064,8 +2201,10 @@ local function placeEdgeBars(
         pair.sessionIndex = rowIndex
         pair.sessionSpaces = spaces
         pair.followOrder = followOrder
+        pair.sessionParentOf = sessionLineage.ofRow(spaces)
         -- Count the home triangle too.
         dotsCount = #spaces + 1
+        dotsGrowth = sessionLineage.growth(pair.sessionParentOf)
         drawSessionDots(pair, pillVisible, hs.timer.secondsSinceEpoch())
         -- Forget the plain dots, so turning session_state off redraws them.
         pair.dotsIndex = nil
@@ -2080,7 +2219,7 @@ local function placeEdgeBars(
         -- Drop any moving rings left from session_state, which the plain dots replace.
         clearCanvas(pair.dotsMotion)
     end
-    local dotsSize = pageDotsSize(dotsCount, 0)
+    local dotsSize = pageDotsSize(dotsCount, dotsGrowth)
     local scale = 1
     local dotsX
     local dotsY = frame.y
@@ -2136,13 +2275,14 @@ local function placeEdgeBars(
     if styleOf('focus_marker') == 'frame' then
         focusSlot = index
     end
-    -- Redraw the frames when the column toggles, the row resizes or the focus moves, which move a frame's slot center or the end slots' trim.
-    if pair.hoverVertical ~= vertical or pair.hoverCount ~= dotsCount or pair.hoverScale ~= scale or pair.focusSlot ~= focusSlot then
+    -- Redraw the frames when the column toggles, the row resizes or grows for a fork, or the focus moves, which move a frame's slot center or the end slots' trim.
+    if pair.hoverVertical ~= vertical or pair.hoverCount ~= dotsCount or pair.hoverScale ~= scale or pair.focusSlot ~= focusSlot or pair.hoverGrowth ~= dotsGrowth then
         pair.focusSlot = focusSlot
         layoutHoverFrame(pair.dotsHover, pair.hoverSlot, pair.focusSlot, scale)
         pair.hoverVertical = vertical
         pair.hoverCount = dotsCount
         pair.hoverScale = scale
+        pair.hoverGrowth = dotsGrowth
     end
     -- Line the countdown up with the first dot's band, so it reads as part of the row.
     local firstBand = pageDotsBandFrame(1)
@@ -2493,6 +2633,10 @@ local function sessionPlacementKey()
         if lastSeenAt[space] == nil then
             parts[#parts + 1] = tostring(sessionReading.changedAt[space])
         end
+    end
+    -- Place every row again when a fork's parent changes, which drops or lifts its ring and grows or shrinks the row.
+    for _, space in ipairs(sortedKeys(sessionLineage.parents)) do
+        parts[#parts + 1] = space .. '<' .. sessionLineage.parents[space]
     end
     return table.concat(parts, ' ')
 end

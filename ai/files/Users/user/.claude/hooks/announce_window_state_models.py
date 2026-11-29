@@ -43,6 +43,11 @@ class Session:
         return self.record_file(suffix="notified")
 
     @property
+    def parent_file(self) -> Path:
+        """Returns the file naming the session this one forked from, for Hammerspoon's page dots."""
+        return self.record_file(suffix="parent")
+
+    @property
     def state_file(self) -> Path:
         """Returns the file holding the session's state word for Hammerspoon's page dots."""
         return self.record_file(suffix="state")
