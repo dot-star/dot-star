@@ -459,11 +459,15 @@ local function dotsEndPadding()
 end
 
 -- Return the dots canvas's size; a column gives each slot the strip beneath its dot too, so the last dot's follow-order letter isn't clipped.
-local function pageDotsSize(count)
+-- Grow a row by `growth`, the room anything hung beneath its labels takes.
+local function pageDotsSize(
+    count,
+    growth
+)
     if isEnabled('vertical_dots') then
         return { w = TITLE_BAR_HEIGHT, h = count * (DOT_SIZE + DOT_GAP) + 2 * DOTS_PADDING }
     end
-    return { w = count * DOT_SIZE + (count - 1) * DOT_GAP + 2 * dotsEndPadding(), h = HORIZONTAL_DOTS_HEIGHT }
+    return { w = count * DOT_SIZE + (count - 1) * DOT_GAP + 2 * dotsEndPadding(), h = HORIZONTAL_DOTS_HEIGHT + growth }
 end
 
 -- Keep the pill clear unless `pillVisible`, which shows where the canvas sits.
@@ -500,28 +504,34 @@ local function pageDotsBandFrame(count)
     return {
         x = 0,
         y = first.y - DOT_SIZE / 2,
-        w = pageDotsSize(count).w,
+        w = pageDotsSize(count, 0).w,
         h = last.y - first.y + DOT_SIZE,
     }
 end
 
--- Return the frame of the dots' band plus the strip under it, where the focus underline, follow-order letters and, in a row, state ages sit.
-local function pageDotsBadgeFrame(count)
+-- Return the frame of the dots' band plus the strip under it, where the focus underline, follow-order letters and, in a row, state ages and anything in its `growth` sit.
+local function pageDotsBadgeFrame(
+    count,
+    growth
+)
     local frame = pageDotsBandFrame(count)
     frame.h = frame.h + BADGE_TEXT_HEIGHT
     if not isEnabled('vertical_dots') then
-        frame.h = frame.h + STATE_AGE.TEXT_HEIGHT
+        frame.h = frame.h + STATE_AGE.TEXT_HEIGHT + growth
     end
     return frame
 end
 
 -- Back the band the `count` dots run along, and the labels under it, in black whether or not `pillVisible`, so they read the same against whatever sits behind them.
-local function pageDotsBand(count)
+local function pageDotsBand(
+    count,
+    growth
+)
     return {
         type = 'rectangle',
         action = 'fill',
         fillColor = { red = 0, green = 0, blue = 0, alpha = 1 },
-        frame = pageDotsBadgeFrame(count),
+        frame = pageDotsBadgeFrame(count, growth),
     }
 end
 
@@ -529,12 +539,13 @@ end
 local function appendDotsBottomEdge(
     elements,
     pillVisible,
-    count
+    count,
+    growth
 )
     if pillVisible then
         return
     end
-    local frame = pageDotsBadgeFrame(count)
+    local frame = pageDotsBadgeFrame(count, growth)
     -- Inset by half the stroke, so the whole line lands inside the canvas.
     local y = frame.y + frame.h - 0.5
     elements[#elements + 1] = {
@@ -551,7 +562,8 @@ end
 local function appendDotsOutline(
     elements,
     pillVisible,
-    count
+    count,
+    growth
 )
     if not pillVisible then
         return
@@ -566,8 +578,8 @@ local function appendDotsOutline(
         frame = {
             x = 0,
             y = 0,
-            w = pageDotsSize(count).w,
-            h = pageDotsSize(count).h,
+            w = pageDotsSize(count, growth).w,
+            h = pageDotsSize(count, growth).h,
         },
     }
     elements[#elements + 1] = {
@@ -576,7 +588,7 @@ local function appendDotsOutline(
         -- Stroke it yellow, apart from the red and cyan boxes; draw it before the cyan so the cyan lands on top where they share edges.
         strokeColor = { red = 1, green = 1, blue = 0, alpha = 1 },
         strokeWidth = 1,
-        frame = pageDotsBadgeFrame(count),
+        frame = pageDotsBadgeFrame(count, growth),
     }
     elements[#elements + 1] = {
         type = 'rectangle',
@@ -610,9 +622,11 @@ local function dotSlotAt(
     return slot
 end
 
+-- Run a row's frame down `rowHeight`, the height of its canvas.
 local function dotFrameElement(
     center,
-    color
+    color,
+    rowHeight
 )
     local frame
     if isEnabled('vertical_dots') then
@@ -632,7 +646,7 @@ local function dotFrameElement(
             x = center.x - halfWidth,
             y = inset,
             w = 2 * halfWidth,
-            h = HORIZONTAL_DOTS_HEIGHT - 2 * inset,
+            h = rowHeight - 2 * inset,
         }
     end
     return {
@@ -644,10 +658,11 @@ local function dotFrameElement(
     }
 end
 
--- Write the digit of the Ctrl+N key that reaches the dot at `slot` inside the dot, on top of whatever it holds.
+-- Write the digit of the Ctrl+N key that reaches the dot at `slot` inside the dot drawn at `center`, on top of whatever it holds.
 local function appendHotkey(
     elements,
     slot,
+    center,
     slotHotkeys
 )
     local digit = slotHotkeys[slot]
@@ -658,7 +673,6 @@ local function appendHotkey(
     if isEnabled('hotkey_caret') then
         text = '⌃' .. text
     end
-    local center = pageDotCenter(slot)
     elements[#elements + 1] = {
         type = 'text',
         text = text,
@@ -679,9 +693,9 @@ local function layoutPageDots(
     pillVisible,
     slotHotkeys
 )
-    local elements = { pageDotsPill(pillVisible), pageDotsBand(count) }
-    appendDotsBottomEdge(elements, pillVisible, count)
-    appendDotsOutline(elements, pillVisible, count)
+    local elements = { pageDotsPill(pillVisible), pageDotsBand(count, 0) }
+    appendDotsBottomEdge(elements, pillVisible, count, 0)
+    appendDotsOutline(elements, pillVisible, count, 0)
     -- Draw the dots fully opaque, so they hold up against glare.
     local opaque = { red = color.red, green = color.green, blue = color.blue, alpha = 1 }
     for position = 1, count do
@@ -699,7 +713,7 @@ local function layoutPageDots(
             dot.action = 'stroke'
         end
         elements[#elements + 1] = dot
-        appendHotkey(elements, position, slotHotkeys)
+        appendHotkey(elements, position, pageDotCenter(position), slotHotkeys)
     end
     dots:replaceElements(elements)
 end
@@ -1320,7 +1334,7 @@ local function layoutSessionDotsMotion(
                 elements[#elements + 1] = element
             end
             -- Label the ring here rather than on the still row, so the digit stays on top of it.
-            appendHotkey(elements, position + 1, slotHotkeys)
+            appendHotkey(elements, position + 1, pageDotCenter(position + 1), slotHotkeys)
         end
     end
     if #elements == 0 then
@@ -1350,9 +1364,9 @@ local function layoutSessionDots(
     slotHotkeys
 )
     -- Count the home triangle too.
-    local elements = { pageDotsPill(pillVisible), pageDotsBand(#spaces + 1) }
-    appendDotsBottomEdge(elements, pillVisible, #spaces + 1)
-    appendDotsOutline(elements, pillVisible, #spaces + 1)
+    local elements = { pageDotsPill(pillVisible), pageDotsBand(#spaces + 1, 0) }
+    appendDotsBottomEdge(elements, pillVisible, #spaces + 1, 0)
+    appendDotsOutline(elements, pillVisible, #spaces + 1, 0)
     local home = homeElements(pageDotCenter(1))
     -- Mark the home triangle while you're on the home Space, which sits before the first ring.
     if index == 0 then
@@ -1361,7 +1375,7 @@ local function layoutSessionDots(
     for _, element in ipairs(home) do
         elements[#elements + 1] = element
     end
-    appendHotkey(elements, 1, slotHotkeys)
+    appendHotkey(elements, 1, pageDotCenter(1), slotHotkeys)
     for position, space in ipairs(spaces) do
         local moves = moving[position + 1] == true
         -- Hold a busy dot's track, focus mark and digit here even while it moves, since only its arc changes and the arc never crosses the digit.
@@ -1403,9 +1417,9 @@ local function layoutSessionDots(
             }
         end
         if not moves then
-            appendHotkey(elements, position + 1, slotHotkeys)
+            appendHotkey(elements, position + 1, pageDotCenter(position + 1), slotHotkeys)
         elseif busyMoves then
-            appendHotkey(elements, position + 1, slotHotkeys)
+            appendHotkey(elements, position + 1, pageDotCenter(position + 1), slotHotkeys)
         end
     end
     dots:replaceElements(elements)
@@ -1846,10 +1860,10 @@ local function canvasDotFrameElement(
     color,
     scale
 )
-    local element = dotFrameElement(pageDotCenter(slot), color)
+    local size = canvas:frame()
+    local element = dotFrameElement(pageDotCenter(slot), color, size.h / scale)
     -- Trim an end slot's frame to the canvas, so the stroke stays inside the clickable row like a CSS border; the stroke straddles its line, so inset by half of it.
     local inset = DOT_FRAME.WIDTH / 2
-    local size = canvas:frame()
     local left = math.max(element.frame.x, inset)
     local top = math.max(element.frame.y, inset)
     local right = math.min(element.frame.x + element.frame.w, size.w / scale - inset)
@@ -2066,7 +2080,7 @@ local function placeEdgeBars(
         -- Drop any moving rings left from session_state, which the plain dots replace.
         clearCanvas(pair.dotsMotion)
     end
-    local dotsSize = pageDotsSize(dotsCount)
+    local dotsSize = pageDotsSize(dotsCount, 0)
     local scale = 1
     local dotsX
     local dotsY = frame.y
@@ -2557,7 +2571,7 @@ function showSpacePosition.clockRightInset(fullScreen)
     elseif not fullScreen then
         return nil
     end
-    return pageDotsSize(1).w + COUNTDOWN.WIDTH
+    return pageDotsSize(1, 0).w + COUNTDOWN.WIDTH
 end
 
 -- Turn an experiment on or off, pick a style or set a number, or report every one's current value when called with no name.
