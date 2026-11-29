@@ -3,7 +3,7 @@
 
 
 -
-  - Land and close used to vanish for the whole series; now that every commit in a series gets a draft tree, they can bank it all, so the only state that still rules them out is a change held off disk where no tree can describe it.
+  - Land and close used to vanish for the whole series; now that every commit in a series gets a draft tree, they can bank it all, and a change held off disk gets reapplied before the menu, so no state rules them out.
   -
   -
   -
@@ -20,14 +20,13 @@
 
     1.
     2.
-       - Narrowed from every mid-series menu to the set-aside case: a later commit sitting unstaged on disk now has drafts, so a land can name its subject too and nothing gets stranded.
+       - Narrowed from every mid-series menu to the set-aside case, then to none: a later commit sitting unstaged on disk has drafts, so a land can name its subject too, and the set-aside case went once the change had to be reapplied before rendering.
        -
        -
        -
     3. The loose-end rule's cause-fix slot shares iterate's letter, so both extend whenever it joins.
     4.
        -
-       - Follows line 23: the menu without land and close now only happens behind a set-aside change, so the bottom-row rule names that case.
        -
     5.
        -
@@ -108,7 +107,7 @@
       >
     - The parenthetical has to say the row can bank more than the staged commit, or `c1 c4` looks like it does more than the row promised.
     - Land and close came back mid-series once every commit has a subject on screen. A pick that names only some commits would still strand the rest in a worktree about to be deleted, so the refusal keeps that failure impossible rather than merely unlikely.
-    - The one case the old mid-series drop still covers: a change set aside behind a refactor-first split isn't on disk, so `dw` can't show it and a land can't commit it.
+    - A set-aside change used to get no tree and cost the menu its land and close rows, which left 🧨🧨 `[xx]` as the only exit: a close that deletes the transcript, the one place recording where the change sat. Reapplying it puts it back in the worktree, where `[xx]` protects it and the series rules already draft it.
   -
 
 

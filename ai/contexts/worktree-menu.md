@@ -3,7 +3,7 @@
 Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before any message that offers a follow-up, in a worktree or the main checkout. Section names below (Workflow, Shell commands, the bracket-prefix list) refer to that file.
 
 - When offering a worktree follow-up, present whichever of these bracket-prefix options apply to the moment, each on its own line led by its action emoji; never bundle two actions into one option (e.g. **`[p]romote and land`**).
-  - Offer any subset the tree allows: 🏁 land and 🧨 close apply everywhere but behind a set-aside change, ⬆️ promote whenever there's something to move.
+  - Offer any subset the tree allows: 🏁 land and 🧨 close apply everywhere, ⬆️ promote whenever there's something to move.
   - 🧨 **`[x]`** is the one designed bundle: `x` means close the session and closing a worktree session means landing it first, so the row reads land + close rather than two actions glued together.
   - 🧨🧨 **`[xx]`** is the same close without the land, per the close rows below.
   - Whenever two or more appear together, list them top-to-bottom in this fixed order: iterate → commit → fold → promote → land → close → close-as-is.
@@ -20,14 +20,13 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
 
     1. Does every row wrap its option as `**` + `` ` `` + `[x]remainder` + `` ` `` + `**`? A bare `🧹 [cl]ean` is a fail; the bold inline-code span is as mandatory here as anywhere else.
     2. Are 🏁 **`[L]and`** and 🧨 **`[x]`** both on the menu, plus ⬆️ **`[p]romote`** unless there's nothing to move?
-       - Land and close drop only while a later commit's change is set aside off disk, per the series rule below; otherwise each commits whatever is pending first, so no tree state rules them out.
+       - Land and close never drop: each commits whatever is pending first, so no tree state rules them out. A change set aside off disk is reapplied before any menu renders, per the series rule below.
        - Promote drops only on a clean tree with nothing ahead of the default branch (the state right after a promote), where it would fast-forward by zero commits.
        - A menu missing a row it owes is an omission, not a narrowed menu; the other rows that drop are 💾 **`[c]ommit`**, 📦 **`[f]old`**, 🛠️ **`[i]terate`** and 🧨🧨 **`[xx]`**.
        - Does a `git status --porcelain` run this turn back the shape? Empty output is the only license for the clean-tree menu; a staged path still owes 💾 **`[c]ommit`** with its drafts and 🧨🧨 **`[xx]`**.
     3. Is 🛠️ **`[i]terate`** the top row? Only ⚡ **`[n]ow`**, 🔧 **`[im]plement`** and 📋 **`[b]ank`** may sit above it, in that order; 🔧 makes it 🛠️ **`[it]erate`**.
     4. Does 🧨🧨 **`[xx]`** render only over a dirty tree, and on a dirty tree is it the bottom row, with 🧨 **`[x]`** directly above it and 🏁 **`[L]and`** above that?
        - A clean tree ends on 🧨 **`[x]`** instead.
-       - A menu behind a set-aside change, with no land or close row, ends on 🧨🧨 **`[xx]`** directly beneath ⬆️ **`[p]romote`**.
        - If any other option (even a lone keep/iterate slot) renders beneath 🏁 **`[L]and`**, reorder before sending.
     5. Is there exactly one space between each emoji and its bracket span? The column padding goes after the closing `**`, before the `(`, never between the emoji and the bracket.
        - Does that padding put every `(` in one column, ⚡ and 📋 rows included? Pad per the alignment rule in the bracket-prefix list.
@@ -43,8 +42,8 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
     8. Is the change the drafts describe staged? Every `[cN]` tree needs its paths in the index before the menu renders, per the staging rule below; a menu with drafts over an unstaged change sends the user back to asking for the staging before they can judge the subjects.
     9. Would a behavior-preserving restructure of a touched line shrink this diff? Read the staged diff's deleted lines: a long paragraph replaced by a copy of itself with one clause changed is the tell, since the reviewer sees a rewrite where the intent is one sentence.
        - **Split first, unasked:** catch it before editing when the plan already shows one clause changing inside a dense paragraph.
-         - Caught only at the menu, set the change aside, restore the file, apply just the restructure (bullets, or an extracted helper) and stage it.
-         - The commit row's drafts then describe the refactor and its parenthetical says the change reapplies on top after it.
+         - Caught only at the menu, set the change aside, restore the file, apply just the restructure (bullets, or an extracted helper) and stage it, then reapply the change on top in the working tree before rendering.
+         - The menu then shows both as a series, each with its own drafts.
        - **Check the names the change outgrows:** read each function, constant and comment the diff now routes a new case through. One whose name or comment still names only the old case (a `saveDraft` that now also publishes) is a rename the change serves, so it lands first even though it shrinks nothing.
        - **Lead the note with 🪚, never 💅:** the principle requires the split, so it isn't optional polish.
        - The refactor principle in `CLAUDE.md`'s Principles already asks for the split; this item is the one that fires, since only the list gets run against the menu in hand.
@@ -108,7 +107,7 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
       >    └───────┴─ **`[c6]`** Load baz options from config file
     - Name the span in every row whose parenthetical opens with `commit` (`💾 [c]ommit (commit 1 of 4, or all 4)`), so the row picked says which commits it banks; 🏁 land and 🧨 close read `commit all 4` (`commit both` for two).
     - **Land and close bank the whole series:** both tear the worktree down, so they need one subject per commit (`L1 L4`). Refuse a pick naming fewer and commit nothing: banking only the staged commit strands the rest in a deleted worktree. Say which commit lacks a subject.
-    - **A change set aside off disk gets no tree** (one held back behind a 🪚 refactor-first split): there's no diff to `dw`, so draft it on the menu after it's restored. Until then drop 🏁 `[L]and` and 🧨 `[x]`, since neither could bank it.
+    - **Never render a menu over a change held off disk** (one set aside behind a 🪚 refactor-first split): reapply it on top of the staged commit first, so it sits unstaged in the worktree as the series' next commit and gets its tree like any other. A copy kept only under `/tmp/claude/<session_id>/` has no diff to `dw` and nothing to draft from; 🏁 `[L]and` and 🧨 `[x]` can't bank it and 🧨🧨 `[xx]` strands it, since closing the session discards the only record of where it sits.
   - **Fold gets the same staging**, since both `git commit --amend` and `git commit --fixup` commit the index too.
 
   **Applicability is a fact about the tree, not a guess.** Before sending, run `git status --porcelain` and branch on the result:
