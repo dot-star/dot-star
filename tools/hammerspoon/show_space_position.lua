@@ -181,8 +181,11 @@ local HOP_STATE_PRIORITY = {
     busy = 4,
 }
 local FOCUS_MARK_COLOR = { white = 1, alpha = 1 }
--- Back the dots band and each follow-order badge in one black, so a badge reads as a notch cut from its ring.
-local BAND_COLOR = { red = 0, green = 0, blue = 0, alpha = 1 }
+-- Group the black band's color and frame in one table, keeping the chunk under Lua's limit of 200 locals.
+local BAND = {
+    -- Back the dots band and each follow-order badge in one black, so a badge reads as a notch cut from its ring.
+    COLOR = { red = 0, green = 0, blue = 0, alpha = 1 },
+}
 -- Group the dot frame's sizes and color in one table, keeping the chunk under Lua's limit of 200 locals.
 local DOT_FRAME = {
     -- Frame the dot under the pointer, so a click's target shows before you commit to it.
@@ -568,7 +571,7 @@ local function pageDotsBand(
     return {
         type = 'rectangle',
         action = 'fill',
-        fillColor = BAND_COLOR,
+        fillColor = BAND.COLOR,
         frame = pageDotsBadgeFrame(count, growth),
     }
 end
@@ -1237,7 +1240,7 @@ local function followOrderElements(center, rank)
         {
             type = 'rectangle',
             action = 'fill',
-            fillColor = BAND_COLOR,
+            fillColor = BAND.COLOR,
             frame = {
                 x = badge.x - FOLLOW_ORDER.BADGE_WIDTH / 2,
                 y = badge.y - FOLLOW_ORDER.BADGE_HEIGHT / 2,
