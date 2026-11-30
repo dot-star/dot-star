@@ -685,7 +685,7 @@ local function dotSlotAt(
     return slot
 end
 
--- Run a row's frame down `rowHeight`, the height of its canvas.
+-- Run a row's frame down `rowHeight`, the height of its black band.
 local function dotFrameElement(
     center,
     color,
@@ -702,7 +702,7 @@ local function dotFrameElement(
         }
     else
         local halfWidth = DOT_SIZE / 2 + DOT_FRAME.SIDE_PADDING
-        -- Run the frame from the screen's top to the row's bottom, since the dots already touch the top and leave no room above them.
+        -- Run the frame from the screen's top to the black band's bottom, since the dots already touch the top and leave no room above them, and the state ages below the band read fine unframed.
         -- Inset each edge by half the stroke, which straddles its line.
         local inset = DOT_FRAME.WIDTH / 2
         frame = {
@@ -2096,15 +2096,16 @@ local function deleteEdgeBarPair(pair)
     pair.countdown:delete()
 end
 
--- Return a `color` frame around the dot at `slot` on `canvas` drawn at `scale`.
+-- Return a `color` frame around the dot at `slot` on `canvas` drawn at `scale`, its row grown by `growth`.
 local function canvasDotFrameElement(
     canvas,
     slot,
     color,
-    scale
+    scale,
+    growth
 )
     local size = canvas:frame()
-    local element = dotFrameElement(pageDotCenter(slot), color, size.h / scale)
+    local element = dotFrameElement(pageDotCenter(slot), color, BAND.shadeFrame(1, growth).h)
     -- Trim an end slot's frame to the canvas, so the stroke stays inside the clickable row like a CSS border; the stroke straddles its line, so inset by half of it.
     local inset = DOT_FRAME.WIDTH / 2
     local left = math.max(element.frame.x, inset)
@@ -2115,20 +2116,21 @@ local function canvasDotFrameElement(
     return element
 end
 
--- Frame the dots at `focusSlot` and `hoverSlot` on the hover canvas drawn at `scale`, skipping each one that's nil.
+-- Frame the dots at `focusSlot` and `hoverSlot` on the hover canvas drawn at `scale`, its row grown by `growth`, skipping each one that's nil.
 local function layoutHoverFrame(
     hover,
     hoverSlot,
     focusSlot,
-    scale
+    scale,
+    growth
 )
     local elements = {}
     if focusSlot ~= nil then
-        elements[#elements + 1] = canvasDotFrameElement(hover, focusSlot, DOT_FRAME.FOCUS_COLOR, scale)
+        elements[#elements + 1] = canvasDotFrameElement(hover, focusSlot, DOT_FRAME.FOCUS_COLOR, scale, growth)
     end
     -- Draw the hover frame last, so it lands on top while the pointer sits on the focused dot.
     if hoverSlot ~= nil then
-        elements[#elements + 1] = canvasDotFrameElement(hover, hoverSlot, DOT_FRAME.HOVER_COLOR, scale)
+        elements[#elements + 1] = canvasDotFrameElement(hover, hoverSlot, DOT_FRAME.HOVER_COLOR, scale, growth)
     end
     if #elements == 0 then
         clearCanvas(hover)
@@ -2385,7 +2387,7 @@ local function placeEdgeBars(
     -- Redraw the frames when the column toggles, the row resizes or grows for a fork, or the focus moves, which move a frame's slot center or the end slots' trim.
     if pair.hoverVertical ~= vertical or pair.hoverCount ~= dotsCount or pair.hoverScale ~= scale or pair.focusSlot ~= focusSlot or pair.hoverGrowth ~= dotsGrowth then
         pair.focusSlot = focusSlot
-        layoutHoverFrame(pair.dotsHover, pair.hoverSlot, pair.focusSlot, scale)
+        layoutHoverFrame(pair.dotsHover, pair.hoverSlot, pair.focusSlot, scale, dotsGrowth)
         pair.hoverVertical = vertical
         pair.hoverCount = dotsCount
         pair.hoverScale = scale
@@ -2424,7 +2426,7 @@ local function hoverPageDot(
         return
     end
     pair.hoverSlot = slot
-    layoutHoverFrame(pair.dotsHover, slot, pair.focusSlot, pair.dotsScale)
+    layoutHoverFrame(pair.dotsHover, slot, pair.focusSlot, pair.dotsScale, pair.hoverGrowth)
 end
 
 -- Return the dot slot under the pointer, or nil when the pointer is off the row.
