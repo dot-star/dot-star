@@ -563,7 +563,21 @@ local function pageDotsBadgeFrame(
     return frame
 end
 
--- Back the band the `count` dots run along, and the labels under it, in black whether or not `pillVisible`, so they read the same against whatever sits behind them.
+-- Return the frame of the dots' band plus the focus marker's strip under it, leaving out the state ages and fork brackets below, which read fine unbacked.
+-- Run it down by the drop when `growth` holds a fork, so a dropped dot and its focus marker stay inside.
+function BAND.shadeFrame(
+    count,
+    growth
+)
+    local frame = pageDotsBandFrame(count)
+    frame.h = frame.h + BADGE_TEXT_HEIGHT
+    if growth > 0 then
+        frame.h = frame.h + LINEAGE.DROP
+    end
+    return frame
+end
+
+-- Back the band the `count` dots run along, and the focus marker's strip under it, in black whether or not `pillVisible`, so they read the same against whatever sits behind them.
 local function pageDotsBand(
     count,
     growth
@@ -572,7 +586,7 @@ local function pageDotsBand(
         type = 'rectangle',
         action = 'fill',
         fillColor = BAND.COLOR,
-        frame = pageDotsBadgeFrame(count, growth),
+        frame = BAND.shadeFrame(count, growth),
     }
 end
 
@@ -586,7 +600,7 @@ local function appendDotsBottomEdge(
     if pillVisible then
         return
     end
-    local frame = pageDotsBadgeFrame(count, growth)
+    local frame = BAND.shadeFrame(count, growth)
     -- Inset by half the stroke, so the whole line lands inside the canvas.
     local y = frame.y + frame.h - 0.5
     elements[#elements + 1] = {
@@ -630,6 +644,14 @@ local function appendDotsOutline(
         strokeColor = { red = 1, green = 1, blue = 0, alpha = 1 },
         strokeWidth = 1,
         frame = pageDotsBadgeFrame(count, growth),
+    }
+    elements[#elements + 1] = {
+        type = 'rectangle',
+        action = 'stroke',
+        -- Stroke the black backing orange, apart from the yellow labels box it sits inside; its bottom edge is where the white rule lands once debugging is off.
+        strokeColor = { red = 1, green = 0.5, blue = 0, alpha = 1 },
+        strokeWidth = 1,
+        frame = BAND.shadeFrame(count, growth),
     }
     elements[#elements + 1] = {
         type = 'rectangle',
