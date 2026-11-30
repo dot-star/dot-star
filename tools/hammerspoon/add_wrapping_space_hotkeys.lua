@@ -61,6 +61,24 @@ local function isCtrlOnly(flags)
     return true
 end
 
+-- Name who sent the press: the hardware keyboard posts with no process, anything else with its process id.
+local function describeSender(senderProcessId)
+    if senderProcessId == 0 then
+        return 'keyboard'
+    end
+    return 'process ' .. senderProcessId
+end
+
+-- Log each Ctrl+Left/Right, so a Space switch from the keyboard leaves a trace a swipe never would.
+-- Skip Hammerspoon's own posts, since the hotkey that posted them already logged its press.
+local function logPress(event, direction)
+    local senderProcessId = event:getProperty(hs.eventtap.event.properties.eventSourceUnixProcessID)
+    if senderProcessId == hs.processInfo.processID then
+        return
+    end
+    print('wrappingSpaceHotkeys: Ctrl+' .. direction .. ' from ' .. describeSender(senderProcessId))
+end
+
 -- Keep the tap global so garbage collection doesn't stop it.
 wrappingSpaceHotkeysTap = hs.eventtap.new({hs.eventtap.event.types.keyDown}, function(event)
     local direction = directionOf(event:getKeyCode())
@@ -69,6 +87,7 @@ wrappingSpaceHotkeysTap = hs.eventtap.new({hs.eventtap.event.types.keyDown}, fun
     elseif not isCtrlOnly(event:getFlags()) then
         return false
     end
+    logPress(event, direction)
     local target = wrapTarget(direction)
     if target == nil then
         return false
