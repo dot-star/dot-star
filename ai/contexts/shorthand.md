@@ -17,7 +17,7 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
 - `n`, `no`, `nope` mean "no"
 - `res` means "resend"
 - `con`, `cont` mean "continue" (or "resume")
-- `re` means "retry"
+- `r`, `re` mean "retry"
 - `refix`, `confix` mean "rebase onto the default branch and fix conflicts"
 - `s`, `st`, `sta` mean "give me a status, written for someone with no context":
   - Open with one line naming what we're trying to get done, then one numbered item per entry stacked vertically, each led by a status emoji after its number, per the numbered-findings rule in Output.
@@ -146,7 +146,7 @@ Interpret these tokens as shorthand for the named referent when they appear insi
 - `nw`, `nwt` mean "no worktree": waives the isolated-worktree default (see Workflow).
 - `opts` means "options": a request for numbered choices, answered per the numbered-choice rules in Output (e.g. "give me opts for the exit flow", "opts on naming"). Bare `opt` stays unmapped mid-message, since "opt in" and "opt out" are real phrases.
 - `pmd` means "the personal context docs" (the gitignored `~/.dot-star/ai/contexts/private-*.md` files)
-- `r` means "root" (the main checkout, vs. a worktree)
+- `r` means "root" (the main checkout, vs. a worktree; a whole-reply `r` means retry)
 - `sta` means "give me a status": apply the `s`/`st`/`sta` entry under Whole-message tokens, even though other words surround it.
 - `trix` means "spreadsheet"
 - `wt` means "worktree"
