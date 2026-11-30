@@ -127,3 +127,24 @@ def test_renew_posts_the_invoice(
 ```
 
 `with patch()` is still right in two places: a pytest fixture that yields inside the patch, and a test where the patch has to end partway through so the real behavior can be observed afterwards.
+
+## Clock
+
+Freeze the clock with `@freeze_time` whenever a fixture's time meets code reading the current time: an expiry, an age, a cutoff.
+
+Avoid:
+
+```python
+def test_trial_is_active_before_it_ends(self) -> None:
+    subscription = Subscription(plan="pro", trial_ends_at=datetime(2030, 1, 1))
+    self.assertTrue(subscription.is_trialing)
+```
+
+Prefer:
+
+```python
+@freeze_time("2029-12-31 12:00:00")
+def test_trial_is_active_before_it_ends(self) -> None:
+    subscription = Subscription(plan="pro", trial_ends_at=datetime(2030, 1, 1))
+    self.assertTrue(subscription.is_trialing)
+```
