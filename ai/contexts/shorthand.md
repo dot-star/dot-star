@@ -105,6 +105,7 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
   - `c<N> iter` is the `<N> iter` form: refine draft N, no commit yet.
   <!-- shorthand-match: ^((c|f|p|l|x)\d+|\d+(c|f|p|l|x))( ((c|f|p|l|x)\d+|\d+(c|f|p|l|x)))*( iter)?$ -->
 - `cs` means "commit only the already-staged changes": like `c` (the `commit` skill), but never auto-stage; if nothing is staged, stop.
+- `cu`, `uc` mean "you pick": with subject drafts on screen (the `commit` skill's numbered list or a menu's `[cN]` tree), pick the draft that best fits the diff, commit with it and say which one and why. Same as the menu's `[cu]` row.
 - `sc` means "separate commit(s)": split the pending changes into one commit per logical change, staging each by path and running the `commit` skill once per commit.
 - `🚢` means "ship it" (land the work)
 - `z` means "close this session, keeping its worktree and transcript": `exit_session_when_close_reply_submitted.sh` closes it before you see it. Sent mid-turn it reaches you with a close mark already written; finish the turn and the session closes when it ends.
