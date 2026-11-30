@@ -28,8 +28,10 @@ local function registerTag(tag)
     if windowId == nil then
         return
     end
+    -- Log each click, so a focus switch it caused shows up in the console beside the other window steps.
     hs.notify.register(tag, function()
-        claudeSessionNotifications.raise(tonumber(windowId), bundleId)
+        local outcome = claudeSessionNotifications.raise(tonumber(windowId), bundleId)
+        print('claudeSessionNotifications: clicked notification for window ' .. windowId .. ': ' .. outcome)
     end)
 end
 
