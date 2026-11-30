@@ -204,6 +204,8 @@ local FOLLOW_ORDER = {
     LIMIT = 3,
     -- Clear a badge's backing past its letter on every side, so the ring it notches never touches the letter.
     BADGE_PAD = 2,
+    -- Shift each badge right of the ring's 45-degree point, picked by eye so the letter reads as hanging off the ring rather than sitting on it.
+    BADGE_SHIFT = 2,
 }
 local BADGE_TEXT_HEIGHT = FOLLOW_ORDER.TEXT_SIZE + 2
 -- Find the follow-order letters' cap midline below their frame's top, to center a badge's letter on its point and seat the focus underline in the strip under the dot; text hangs from the frame's top by the font's ascender.
@@ -1228,7 +1230,7 @@ end
 local function followOrderElements(center, rank)
     local reach = RING_RADIUS * math.sqrt(0.5)
     local badge = {
-        x = center.x + reach,
+        x = center.x + reach + FOLLOW_ORDER.BADGE_SHIFT,
         y = math.max(FOLLOW_ORDER.BADGE_HEIGHT / 2, center.y - reach),
     }
     return {
