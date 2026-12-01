@@ -26,6 +26,9 @@
   -
 -
 -
+- A drafter holding both repos in view writes the move as one event, but each log is read alone; the subject has to be true inside the repo that stores it.
+  - The receiving repo also knows nothing about the source repo's name, so `Move ... from <repo>` points at something its reader can't open.
+  - The source side keeps the destination because a deletion with no forwarding address reads as the feature being dropped on purpose.
 -
 -
 
