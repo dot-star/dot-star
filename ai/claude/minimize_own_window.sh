@@ -8,6 +8,14 @@
 # holding other tabs gets this tab moved into a window of its own first, so the
 # minimize leaves the sibling tabs on screen.
 #
+# Usage:
+#   minimize_own_window.sh [<session_id>]
+#
+# Skips a full-screen window, which macOS won't minimize; the close hook's hop
+# off the Space covers that case. Pass the closing claude session's id to also
+# skip once focus has left the window that session recorded at SessionStart, so
+# a close that already moved you on never minimizes the window you moved to.
+#
 # Skips silently where minimizing can't apply (no Hammerspoon installed, no
 # terminal app to match). Fails loudly when Hammerspoon is installed but its
 # client can't reach it, since that is a missing `hs.ipc` or a stopped app.
@@ -28,9 +36,29 @@ if [[ -z "${terminal_bundle_id}" ]]; then
     exit 0
 fi
 
+# Read the closing session's window id off the record announce_window_state.py
+# writes at SessionStart (`<window id> <bundle id>`); pass Lua `nil` when there's
+# none, so the focused window counts as the closing one.
+session_id="${1:-}"
+closing_window_id="nil"
+window_record="/tmp/claude-state-hook/${session_id}.window"
+if [[ -n "${session_id}" && -f "${window_record}" ]]; then
+    read -r recorded_window_id _ <"${window_record}" || true
+    if [[ "${recorded_window_id:-}" =~ ^[0-9]+$ ]]; then
+        closing_window_id="${recorded_window_id}"
+    fi
+fi
+
 if ! "${hammerspoon_cli}" -c "
 local window = hs.window.focusedWindow()
+local closing_window_id = ${closing_window_id}
 if window == nil or window:application():bundleID() ~= '${terminal_bundle_id}' then
+    return
+end
+if closing_window_id ~= nil and window:id() ~= closing_window_id then
+    return
+end
+if window:isFullScreen() then
     return
 end
 if (window:tabCount() or 0) > 1 then

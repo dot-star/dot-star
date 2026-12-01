@@ -678,12 +678,15 @@ claude_run() {
 
     # Minimize the window out of the way during the cleanup when the session
     # finished with nothing left to push, since the shell then closes it
-    # anyway. Leave anything else on screen. Skip both after a requested close,
-    # since the Stop hook already left the Space and focus sits on another window.
-    if [[ -n "${session_finished}" && -z "${unpushed_repos}" && -z "${close_requested}" ]]; then
-        # Set up the hop before the minimize, while the window still holds its full-screen Space.
-        run_claude_cleanup_step ~/.dot-star/ai/claude/follow_closed_full_screen_space.sh "on-close" "${session_id}"
-        run_claude_cleanup_step ~/.dot-star/ai/claude/minimize_own_window.sh
+    # anyway. Leave anything else on screen. Skip the hop after a requested
+    # close, since the close hook already left the Space; the minimize then
+    # skips itself once focus sits on another window.
+    if [[ -n "${session_finished}" && -z "${unpushed_repos}" ]]; then
+        if [[ -z "${close_requested}" ]]; then
+            # Set up the hop before the minimize, while the window still holds its full-screen Space.
+            run_claude_cleanup_step ~/.dot-star/ai/claude/follow_closed_full_screen_space.sh "on-close" "${session_id}"
+        fi
+        run_claude_cleanup_step ~/.dot-star/ai/claude/minimize_own_window.sh "${session_id}"
     fi
 
     run_claude_cleanup_step ~/.dot-star/ai/claude/prune.sh

@@ -86,7 +86,6 @@ close_session() {
         leave_full_screen_space "${session_id}" "${claude_pid}"
     fi
 
-    # TODO: Minimize the window while the tab finishes closing (see ai/claude/minimize_own_window.sh).
     kill -TERM "${claude_pid}"
 }
 
