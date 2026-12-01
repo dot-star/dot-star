@@ -81,6 +81,8 @@ alias wcl="count_lines"
 
 difference() {
     local use_json_normalization=false
+    local ignore_line_endings=false
+    local -a line_ending_flags=()
 
     # Auto-detect a pair of JSON files and normalize key order before diffing,
     # so reordered keys do not show up as fake differences.
@@ -95,10 +97,20 @@ difference() {
         diff_result="$(diff --unified <(jq --sort-keys . "${1}") <(jq --sort-keys . "${2}"))"
         exit_code="${?}"
     else
+        # Ignore carriage returns when only one file uses Windows line endings.
+        # Without this, every line shows as changed with no visible difference.
+        if [[ -f "${1}" ]] && [[ -f "${2}" ]]; then
+            if line_endings_differ "${1}" "${2}"; then
+                ignore_line_endings=true
+                line_ending_flags+=("--strip-trailing-cr")
+            fi
+        fi
+
         # Compare symlinks by target rather than following them, so a
         # dangling or looping link is not an error.
         diff_result="$(
             diff \
+                "${line_ending_flags[@]}" \
                 --exclude='.git' \
                 --no-dereference \
                 --recursive \
@@ -118,6 +130,11 @@ difference() {
         fi
     fi
 
+    # Print the notice after the pager closes, since less would cover it.
+    if $ignore_line_endings; then
+        echo "↩️ Ignored line endings: one file uses Windows line endings, the other Unix."
+    fi
+
     if [[ "${exit_code}" -eq 0 ]]; then
         echo "⚖️ No differences found."
         if [[ -f "${1}" ]] && [[ -f "${2}" ]]; then
@@ -128,6 +145,25 @@ difference() {
     fi
 
     return "${exit_code}"
+}
+
+line_endings_differ() {
+    local first_uses_crlf=false
+    local second_uses_crlf=false
+
+    if uses_crlf_line_endings "${1}"; then
+        first_uses_crlf=true
+    fi
+
+    if uses_crlf_line_endings "${2}"; then
+        second_uses_crlf=true
+    fi
+
+    [[ "${first_uses_crlf}" != "${second_uses_crlf}" ]]
+}
+
+uses_crlf_line_endings() {
+    grep --quiet $'\r$' "${1}"
 }
 
 diff_line_numbers() {
