@@ -247,6 +247,10 @@
           {
             "command": "${HOME}/.claude/hooks/inject_open_todos.py",
             "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/trim_prompt_history.py",
+            "type": "command"
           }
         ]
       }
