@@ -19,8 +19,9 @@ import time
 from pathlib import Path
 from typing import Any
 
-# Match Claude Code's documented default for an unset `cleanupPeriodDays`.
-DEFAULT_CLEANUP_PERIOD_DAYS = 30
+# Keep a short recall window when `cleanupPeriodDays` is unset.
+# Drop older prompts: they're rarely reached for, unlike transcripts.
+DEFAULT_CLEANUP_PERIOD_DAYS = 14
 
 HISTORY_FILE = Path.home() / ".claude" / "history.jsonl"
 SETTINGS_FILE = Path.home() / ".claude" / "settings.json"
