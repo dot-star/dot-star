@@ -2,6 +2,9 @@
 """Tests for trim_prompt_history: which entries survive the retention window."""
 
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,6 +12,8 @@ from pathlib import Path
 from trim_prompt_history import DEFAULT_CLEANUP_PERIOD_DAYS
 from trim_prompt_history import read_cleanup_period_days
 from trim_prompt_history import trim_history
+
+HOOK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "trim_prompt_history.py")
 
 NOW = 1_800_000_000.0
 DAY_MS = 86400 * 1000
@@ -99,6 +104,27 @@ class ReadCleanupPeriodDaysTest(unittest.TestCase):
         self.settings_file.write_text("{}", encoding="utf-8")
 
         self.assertEqual(read_cleanup_period_days(settings_file=self.settings_file), DEFAULT_CLEANUP_PERIOD_DAYS)
+
+
+class MainTest(unittest.TestCase):
+    """Test the hook's exit contract when run by Claude Code."""
+
+    def test_exits_two_with_a_notice_when_settings_are_missing(self) -> None:
+        """Ensure main exits 2 with a one-line notice when settings.json doesn't exist."""
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+
+        result = subprocess.run(
+            args=[sys.executable, HOOK_PATH],
+            capture_output=True,
+            check=False,
+            env={**os.environ, "HOME": temp_dir.name},
+            text=True,
+        )
+
+        self.assertEqual(result.returncode, 2)
+        self.assertTrue(result.stderr.startswith("Prompt history not trimmed: "))
+        self.assertEqual(len(result.stderr.splitlines()), 1)
 
 
 if __name__ == "__main__":

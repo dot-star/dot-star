@@ -14,6 +14,7 @@ Usage: trim_prompt_history.py
 
 import json
 import os
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -105,11 +106,18 @@ def trim_history(
 
 
 def main() -> None:
-    trim_history(
-        history_file=HISTORY_FILE,
-        cleanup_period_days=read_cleanup_period_days(settings_file=SETTINGS_FILE),
-        now=time.time(),
-    )
+    # Report a failed trim on one line and exit 2: `SessionStart` can't block,
+    # so that's its loudest notice. Catch unreadable files, bad JSON and a
+    # non-numeric `cleanupPeriodDays`.
+    try:
+        trim_history(
+            history_file=HISTORY_FILE,
+            cleanup_period_days=read_cleanup_period_days(settings_file=SETTINGS_FILE),
+            now=time.time(),
+        )
+    except (OSError, TypeError, ValueError) as error:
+        print(f"Prompt history not trimmed: {error}", file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":
