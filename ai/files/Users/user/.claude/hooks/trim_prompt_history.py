@@ -1,47 +1,96 @@
 #!/usr/bin/env python3
 """
-Trim Claude Code's prompt history to the most recent entries.
+Trim Claude Code's prompt history to the `cleanupPeriodDays` window.
 
 `~/.claude/history.jsonl` feeds the prompt's Up-arrow and Ctrl+R recall and
-grows without bound: `cleanupPeriodDays` sweeps session transcripts but never
-this file. Runs as a `SessionStart` hook and rewrites the file through a temp
-file plus rename, so a reader never sees it half-written.
+grows without bound: Claude Code's sweep prunes it by `cleanupPeriodDays`
+only for some accounts (see "Kept until you delete them" in
+https://code.claude.com/docs/en/claude-directory). Runs as a `SessionStart`
+hook and applies that same prune here, rewriting the file through a temp file
+plus rename so a reader never sees it half-written.
 
 Usage: trim_prompt_history.py
 """
 
+import json
 import os
 import tempfile
+import time
 from pathlib import Path
+from typing import Any
 
-# Keep only the prompts Up-arrow and Ctrl+R actually get used to recall.
-# Drop the rest: they're never reached for and only slow the search.
-MAX_ENTRIES = 100
+# Match Claude Code's documented default for an unset `cleanupPeriodDays`.
+DEFAULT_CLEANUP_PERIOD_DAYS = 30
 
 HISTORY_FILE = Path.home() / ".claude" / "history.jsonl"
+SETTINGS_FILE = Path.home() / ".claude" / "settings.json"
+
+
+def read_cleanup_period_days(settings_file: Path) -> int:
+    """
+    Returns the `cleanupPeriodDays` the user settings set.
+
+    :param settings_file: Claude Code user settings (e.g. `~/.claude/settings.json`).
+    :return: Retention window in days, or `DEFAULT_CLEANUP_PERIOD_DAYS` when unset.
+    """
+    settings: dict[str, Any] = json.loads(settings_file.read_text(encoding="utf-8"))
+    return settings.get("cleanupPeriodDays", DEFAULT_CLEANUP_PERIOD_DAYS)
+
+
+def is_recent(
+    line: str,
+    cutoff_ms: float,
+) -> bool:
+    """
+    Returns whether a history line should survive the trim.
+
+    Keeps a line it can't date, so a format change never wipes the history.
+
+    :param line: One JSON Lines history entry.
+    :param cutoff_ms: Epoch milliseconds; entries stamped earlier are dropped.
+    :return: True when the line stays.
+    """
+    try:
+        entry: dict[str, Any] = json.loads(line)
+    except json.JSONDecodeError:
+        return True
+
+    timestamp = entry.get("timestamp")
+    if not isinstance(timestamp, int | float):
+        return True
+
+    return timestamp >= cutoff_ms
 
 
 def trim_history(
     history_file: Path,
-    max_entries: int,
+    cleanup_period_days: int,
+    now: float,
 ) -> int:
     """
-    Rewrite the history file keeping only its last `max_entries` lines.
+    Rewrite the history file dropping entries older than the retention window.
 
-    Leaves the file untouched when it's missing or already within the cap.
+    Leaves the file untouched when it's missing or holds nothing to drop.
 
     :param history_file: JSON Lines history file, oldest entry first.
-    :param max_entries: Number of most recent entries to keep (e.g. 100).
+    :param cleanup_period_days: Retention window in days (e.g. 3).
+    :param now: Current time in epoch seconds (e.g. `time.time()`).
     :return: Number of entries dropped.
     """
     if not history_file.exists():
         return 0
 
+    cutoff_ms = (now - cleanup_period_days * 86400) * 1000
     lines = history_file.read_text(encoding="utf-8").splitlines(keepends=True)
-    if len(lines) <= max_entries:
+    kept: list[str] = []
+    for line in lines:
+        if is_recent(line=line, cutoff_ms=cutoff_ms):
+            kept.append(line)
+
+    dropped = len(lines) - len(kept)
+    if dropped == 0:
         return 0
 
-    kept = lines[-max_entries:]
     file_descriptor, temp_path = tempfile.mkstemp(
         dir=history_file.parent,
         prefix=f".{history_file.name}.",
@@ -51,13 +100,14 @@ def trim_history(
 
     os.chmod(temp_path, history_file.stat().st_mode)
     os.replace(temp_path, history_file)
-    return len(lines) - max_entries
+    return dropped
 
 
 def main() -> None:
     trim_history(
         history_file=HISTORY_FILE,
-        max_entries=MAX_ENTRIES,
+        cleanup_period_days=read_cleanup_period_days(settings_file=SETTINGS_FILE),
+        now=time.time(),
     )
 
 
