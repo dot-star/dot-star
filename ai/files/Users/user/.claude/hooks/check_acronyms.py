@@ -94,6 +94,7 @@ WHITELIST = {
     "QR",
     "RAM",
     "RSVP",
+    "SCSS",
     "SDK",
     "SPCX",
     "SQL",
