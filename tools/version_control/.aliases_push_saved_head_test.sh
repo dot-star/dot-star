@@ -355,7 +355,7 @@ elif [[ "$(git --git-dir=../public.git rev-parse refs/heads/master)" != "${remot
     fail "rejected push: pushed again after the rebase"
 elif ! git merge-base --is-ancestor "${remote_tip}" HEAD; then
     fail "rejected push: HEAD not rebased onto public/master: ${output}"
-elif [[ "${output}" != *"run \`s\` and then \`pus\` again"* ]]; then
+elif [[ "${output}" != *"Next steps: run \`s\` and then \`pus\` again"* ]]; then
     fail "rejected push: no hint to review and push again: ${output}"
 else
     pass "rejected push: rebased onto public/master without pushing again"
@@ -409,7 +409,7 @@ elif [[ "$(<tracked.txt)" != "staged" ]]; then
     fail "staged edit: tracked.txt lost the edit"
 elif [[ "$(git stash list --format='%H')" != "${unrelated}" ]]; then
     fail "staged edit: stash stack isn't just the other checkout's entry: $(git stash list)"
-elif [[ "${output}" != *"run \`s\` and then \`pus\` again"* ]]; then
+elif [[ "${output}" != *"Next steps: run \`s\` and then \`pus\` again"* ]]; then
     fail "staged edit: no hint to review and push again: ${output}"
 else
     pass "staged edit: rebased and restored staged, other stash untouched"

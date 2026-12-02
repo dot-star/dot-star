@@ -1828,9 +1828,11 @@ rc_push_rebase_onto_remote() {
     elif ! git merge-base --is-ancestor FETCH_HEAD HEAD; then
         rc_push_report_unfinished_rebase "${remote}" "${branch}" "${stash}"
     elif [[ -z "${stash}" ]]; then
-        echo -e "\033[1;32mRebased\033[0m onto ${remote}/${branch}; run \`s\` and then \`pus\` again"
+        echo -e "\033[1;32mRebased\033[0m onto ${remote}/${branch}"
+        echo -e "\033[30;43mNext steps:\033[0m run \`s\` and then \`pus\` again"
     elif rc_push_restore_stash "${stash}"; then
-        echo -e "\033[1;32mRebased\033[0m onto ${remote}/${branch}; run \`s\` and then \`pus\` again"
+        echo -e "\033[1;32mRebased\033[0m onto ${remote}/${branch}"
+        echo -e "\033[30;43mNext steps:\033[0m run \`s\` and then \`pus\` again"
     else
         rc_push_report_stash_conflict "${remote}" "${branch}" "${stash}"
     fi
