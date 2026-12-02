@@ -220,7 +220,7 @@ alias create_patch_from_changes="patch_changes"
 alias create_patch_from_last="patch_last"
 alias d.="rc_diff ."
 
-# Define `d1`..`dN` as single-commit diffs on a cleared screen, counting back from HEAD (`d3` = `clear && git show HEAD~2`); `git status` lists as many unpushed commits as there are aliases.
+# Define `d1`..`dN` as single-commit diffs on a cleared screen, counting back from HEAD (`d3` = `git_diff_last HEAD~2`, rendered like `dfl`); `git status` lists as many unpushed commits as there are aliases.
 # A function rather than a global: Claude Code's shell snapshot keeps functions but drops plain variables.
 diff_alias_count() {
     echo 20
@@ -231,7 +231,7 @@ define_default_diff_aliases() {
 
     count="$(diff_alias_count)"
     for ((i = 1; i <= count; i++)); do
-        alias "d${i}=clear && git show HEAD~$((i - 1))"
+        alias "d${i}=git_diff_last HEAD~$((i - 1))"
     done
 }
 define_default_diff_aliases
