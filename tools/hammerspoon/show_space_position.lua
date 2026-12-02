@@ -16,6 +16,7 @@
 --   Show a countdown left of the dots to when follow_ready arms, for debugging (follow_countdown, needs follow_ready).
 --   Mark the dots with letters in the order a closing session hops to them, by state then last seen, so they don't read as the Ctrl+number Space keys; for debugging (follow_order, needs session_state).
 --   Lead each dot's Ctrl+number digit with a ⌃, so it reads as a key to press rather than a page number (hotkey_caret, needs page_dots).
+--   Point an arrow at the focused Space's dot from the screen's middle, below a row along the top and above one along the bottom (focus_arrow, needs page_dots).
 --   Drop each forked session's dot below the row and link it to the dot of the session it forked from (session_lineage, needs session_state).
 --   Link each fork to its parent with a bracket beneath the row or a straight line between the rings (lineage_style, needs session_lineage).
 -- Hand follow_closed_full_screen_space the ranked Spaces with hopOrder, so a closing session hops to the one most in need of you.
@@ -31,6 +32,7 @@ local DEFAULT_ENABLED = {
     cycle_colors = false,
     desktop_dots = true,
     edge_bars = true,
+    focus_arrow = true,
     follow_countdown = true,
     follow_order = true,
     follow_ready = true,
@@ -189,6 +191,16 @@ local FOCUS_MARK_COLOR = { white = 1, alpha = 1 }
 local BAND = {
     -- Back the dots band and each follow-order badge in one black, so a badge reads as a notch cut from its ring.
     COLOR = { red = 0, green = 0, blue = 0, alpha = 1 },
+    -- Size the focus arrow to the column's focus triangle, so both read as one mark.
+    -- Hang it off BAND rather than its own local, keeping the chunk under Lua's limit of 200 locals.
+    FOCUS_ARROW = {
+        WIDTH = 14,
+        HEIGHT = 10,
+        -- Clear the arrow's tip off the row's edge, so it points at the dot rather than touching the canvas.
+        GAP = 3,
+        -- Outline the arrow in black, so it holds its shape over a light window or wallpaper.
+        OUTLINE_WIDTH = 3,
+    },
 }
 -- Group the dot frame's sizes and color in one table, keeping the chunk under Lua's limit of 200 locals.
 local DOT_FRAME = {
@@ -470,6 +482,25 @@ local function newPageDotsHover()
     -- Stack above the moving rings, which sit one level over the still row.
     hover:level(hs.canvas.windowLevels.overlay + 2)
     return hover
+end
+
+-- Hold the focus arrow on its own canvas outside the row, since a row along the top or bottom has no room for it on the screen-edge side.
+-- Give it no mouse callback, which leaves it click-through to whatever sits beneath.
+function BAND.newFocusArrow()
+    local arrow = BAND.FOCUS_ARROW
+    local margin = arrow.OUTLINE_WIDTH
+    local focusArrow = newOverlay({ x = 0, y = 0, w = arrow.WIDTH + 2 * margin, h = arrow.HEIGHT + 2 * margin }, EDGE_BAR_BEHAVIOR)
+    focusArrow[1] = {
+        type = 'segments',
+        action = 'strokeAndFill',
+        closed = true,
+        coordinates = {},
+        fillColor = FOCUS_MARK_COLOR,
+        strokeColor = BAND.COLOR,
+        strokeWidth = arrow.OUTLINE_WIDTH,
+        strokeJoinStyle = 'round',
+    }
+    return focusArrow
 end
 
 -- Right-align the text, so it hugs the dots however long it runs.
@@ -2175,6 +2206,17 @@ local function showsCountdown(focused)
     return showsPageDots(focused)
 end
 
+-- Return whether the focused Space gets the focus arrow, which rides along with a row of dots.
+-- Leave a column without one, since its focus marker already points at the dot.
+function BAND.showsFocusArrow(focused)
+    if not isEnabled('focus_arrow') then
+        return false
+    elseif isEnabled('vertical_dots') then
+        return false
+    end
+    return showsPageDots(focused)
+end
+
 -- Return the color a pair paints: its own from the cycle, or the shared one while cycle_colors is off.
 local function edgeBarColor(cycleColor)
     if isEnabled('cycle_colors') then
@@ -2193,6 +2235,7 @@ local function deleteEdgeBarPair(pair)
     pair.dotsMotion:delete()
     pair.dotsHover:delete()
     pair.countdown:delete()
+    pair.focusArrow:delete()
 end
 
 -- Return a `color` frame around the dot at `slot` on `canvas` drawn at `scale`, running down the band's tab when `slot` is among the `dropped` slots.
@@ -2339,6 +2382,41 @@ local function cornerClockWidth(pair)
     return 0
 end
 
+-- Point `pair`'s focus arrow at the dot in `slot` from the screen's middle: down from above a row along the bottom, up from below one along the top.
+-- Take the dots canvas's origin, `scale` and full-size `dotsSize` as placeEdgeBars just set them.
+function BAND.placeFocusArrow(
+    pair,
+    slot,
+    scale,
+    dotsX,
+    dotsY,
+    dotsSize
+)
+    local arrow = BAND.FOCUS_ARROW
+    local margin = arrow.OUTLINE_WIDTH
+    local width = arrow.WIDTH + 2 * margin
+    local height = arrow.HEIGHT + 2 * margin
+    local left = margin
+    local right = margin + arrow.WIDTH
+    local middle = margin + arrow.WIDTH / 2
+    local top = margin
+    local bottom = margin + arrow.HEIGHT
+    local arrowY
+    if fullScreenDotsSide(pair) == 'bottom' then
+        pair.focusArrow[1].coordinates = { { x = middle, y = bottom }, { x = right, y = top }, { x = left, y = top } }
+        arrowY = dotsY - scale * (arrow.GAP + height)
+    else
+        pair.focusArrow[1].coordinates = { { x = middle, y = top }, { x = right, y = bottom }, { x = left, y = bottom } }
+        arrowY = dotsY + scale * (dotsSize.h + arrow.GAP)
+    end
+    pair.focusArrow:frame({
+        x = dotsX + scale * (pageDotCenter(slot).x - width / 2),
+        y = arrowY,
+        w = scale * width,
+        h = scale * height,
+    })
+end
+
 -- Take the screen's Spaces in swipe order as `screenSpaces` from the caller, which already read them, since each read copies every display's Space list.
 local function placeEdgeBars(
     pair,
@@ -2466,6 +2544,7 @@ local function placeEdgeBars(
         pair.dotsMotion:transformation(matrix)
         pair.dotsHover:transformation(matrix)
         pair.countdown:transformation(matrix)
+        pair.focusArrow:transformation(matrix)
         pair.dotsScale = scale
     end
     -- Stop the top band where the dots' canvas starts, so it doesn't run across the dots.
@@ -2532,6 +2611,7 @@ local function placeEdgeBars(
     else
         pair.countdown[2].strokeColor = COUNTDOWN.OUTLINE_HIDDEN_COLOR
     end
+    BAND.placeFocusArrow(pair, index, scale, dotsX, dotsY, dotsSize)
 end
 
 -- Frame the dot at `slot`, or none when nil, redrawing only on a change.
@@ -2632,6 +2712,7 @@ local function renderEdgeBars(
             dotsMotion = newPageDotsMotion(),
             dotsHover = newPageDotsHover(),
             countdown = newCountdown(),
+            focusArrow = BAND.newFocusArrow(),
             color = color,
             cycleColor = cycleColor,
             fullScreen = spaceTypes.of(focused) == 'fullscreen',
@@ -2657,6 +2738,7 @@ local function renderEdgeBars(
     setEdgeBarVisible(pair.dotsMotion, showsPageDots(focused))
     setEdgeBarVisible(pair.dotsHover, showsPageDots(focused))
     setEdgeBarVisible(pair.countdown, showsCountdown(focused))
+    setEdgeBarVisible(pair.focusArrow, BAND.showsFocusArrow(focused))
 end
 
 -- Return the pair of each Space on a screen right now whose session dots are showing.
