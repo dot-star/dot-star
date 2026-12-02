@@ -2014,6 +2014,115 @@ rc_push_remote_was_rewritten() {
     return 0
 }
 
+# Print the patch id of each commit read from stdin, one per line. Print none
+# for an empty commit or a merge, so neither vouches for another.
+rc_push_patch_ids() {
+    git diff-tree \
+        --stdin \
+        --root \
+        -p |
+        git patch-id --stable |
+        cut \
+            -d ' ' \
+            -f 1
+}
+
+# Print the lease flag for a force push of <local branch> onto <remote>'s
+# <remote branch>, pinned to the tip fetched just now. Refuse when that tip
+# carries a commit the branch never held. Match by patch id, so a copy someone
+# else rebased still counts as held.
+rc_push_pinned_lease() {
+    local remote="${1}"
+    local remote_branch="${2}"
+    local local_branch="${3}"
+    local commit
+    local default_branch
+    local held_patch_ids
+    local merged_tip=""
+    local patch_id
+    local remote_only
+    local remote_tip
+    local unheld=""
+
+    # Expect the branch absent when the fetch finds none: a lost connection fails the push anyway.
+    if ! git fetch --quiet "${remote}" "refs/heads/${remote_branch}" 2>/dev/null; then
+        echo "--force-with-lease=refs/heads/${remote_branch}:"
+        return 0
+    fi
+
+    remote_tip="$(git rev-parse FETCH_HEAD)"
+
+    # Count the remote default branch's commits as held when pushing elsewhere:
+    # a job rebasing the branch onto it brings them along, and they stay there.
+    default_branch="$(git_default_branch .)"
+    if [[ -z "${default_branch}" ]]; then
+        merged_tip=""
+    elif [[ "${default_branch}" == "${remote_branch}" ]]; then
+        merged_tip=""
+    elif git fetch --quiet "${remote}" "refs/heads/${default_branch}" 2>/dev/null; then
+        merged_tip="$(git rev-parse FETCH_HEAD)"
+    fi
+
+    # List the remote commits that neither HEAD nor any past tip of the branch reaches.
+    remote_only="$(
+        {
+            echo "${remote_tip}"
+            echo "^${DOTSTAR_STATUS_HEAD}"
+            git reflog show --format='^%H' "refs/heads/${local_branch}" 2>/dev/null
+            if [[ -n "${merged_tip}" ]]; then
+                echo "^${merged_tip}"
+            fi
+        } |
+            git rev-list --stdin
+    )"
+    if [[ -z "${remote_only}" ]]; then
+        echo "--force-with-lease=refs/heads/${remote_branch}:${remote_tip}"
+        return 0
+    fi
+
+    held_patch_ids="$(
+        {
+            echo "${DOTSTAR_STATUS_HEAD}"
+            git reflog show --format='%H' "refs/heads/${local_branch}" 2>/dev/null
+            echo "^${remote_tip}"
+        } |
+            git rev-list --stdin |
+            rc_push_patch_ids
+    )"
+    for commit in $(echo "${remote_only}"); do
+        patch_id="$(echo "${commit}" | rc_push_patch_ids)"
+        if [[ -z "${patch_id}" ]]; then
+            unheld+="${commit}"$'\n'
+        elif ! grep \
+            --fixed-strings \
+            --line-regexp \
+            --quiet \
+            "${patch_id}" <<<"${held_patch_ids}"; then
+            unheld+="${commit}"$'\n'
+        fi
+    done
+
+    if [[ -n "${unheld}" ]]; then
+        echo -e "\033[1;31mERROR:\033[0m Refusing to force push; remote \"${remote}\" holds commits this branch never had:" >&2
+        echo "${unheld}" |
+            git --no-pager log \
+                --stdin \
+                --no-walk \
+                --format='    %C(auto)%h %s' >&2
+        echo "    Pick them up with \`git cherry-pick\`, then run \`s\` and \`pus --force\` again" >&2
+        echo "    Or drop them on purpose with plain \`git push --force\`" >&2
+        return 1
+    fi
+
+    echo "Replacing remote copies of commits this branch already had:" >&2
+    echo "${remote_only}" |
+        git --no-pager log \
+            --stdin \
+            --no-walk \
+            --format='    %C(auto)%h %s' >&2
+    echo "--force-with-lease=refs/heads/${remote_branch}:${remote_tip}"
+}
+
 # Point at a lease push after a local rebase, never rebasing onto the remote:
 # replaying HEAD onto its own older copy drops the branch's commits as duplicates
 # and keeps only what the local rebase pulled in under them.
@@ -2029,6 +2138,7 @@ rc_push_suggest_force() {
 
 rc_push() {
     local current_branch
+    local lease
     local push_remote
     local push_status
 
@@ -2036,15 +2146,18 @@ rc_push() {
         return 1
     fi
 
-    # Swap a bare force flag for a lease, so a force push refuses to overwrite
-    # remote commits this checkout never fetched.
+    # Swap every force flag for a lease pinned at push time, so a force push
+    # refuses to overwrite remote commits this branch never held.
     local args=()
     local arg
+    local force_push="false"
     for arg in "$@"; do
         if [[ "${arg}" == "--force" ]]; then
-            args+=("--force-with-lease")
+            force_push="true"
         elif [[ "${arg}" == "-f" ]]; then
-            args+=("--force-with-lease")
+            force_push="true"
+        elif [[ "${arg}" == "--force-with-lease" ]]; then
+            force_push="true"
         else
             args+=("${arg}")
         fi
@@ -2082,7 +2195,14 @@ rc_push() {
                 echo "could not determine the default branch to push to"
                 return 1
             fi
-            git push origin "${DOTSTAR_STATUS_HEAD}:refs/heads/${default_branch}" "$@"
+
+            if [[ "${force_push}" == "true" ]]; then
+                if ! lease="$(rc_push_pinned_lease "origin" "${default_branch}" "${current_branch}")"; then
+                    return 1
+                fi
+            fi
+
+            git push origin "${DOTSTAR_STATUS_HEAD}:refs/heads/${default_branch}" ${lease:+"${lease}"} "$@"
             push_status="${?}"
 
             # Rebase onto the default branch when it moved, in place of the failure hint below.
@@ -2127,7 +2247,13 @@ rc_push() {
 
             # Track the remote branch by hand: `-u` sets no upstream when the
             # source is a raw hash rather than HEAD.
-            git push origin "${DOTSTAR_STATUS_HEAD}:refs/heads/${remote_branch}" "$@"
+            if [[ "${force_push}" == "true" ]]; then
+                if ! lease="$(rc_push_pinned_lease "origin" "${remote_branch}" "${current_branch}")"; then
+                    return 1
+                fi
+            fi
+
+            git push origin "${DOTSTAR_STATUS_HEAD}:refs/heads/${remote_branch}" ${lease:+"${lease}"} "$@"
             push_status="${?}"
             if [[ "${push_status}" -eq 0 ]]; then
                 git branch --set-upstream-to="origin/${remote_branch}"
@@ -2145,18 +2271,6 @@ rc_push() {
     # Push the HEAD `s` stamped, not HEAD looked up again, so a merge landing
     # after the guard can't ship. Accept only the shapes that push the current
     # branch under its own name: none, <remote>, or <remote> <current branch>.
-    # Set the lease flag aside first, so the shape check counts only positional words.
-    local push_flags=()
-    local positionals=()
-    for arg in "$@"; do
-        if [[ "${arg}" == "--force-with-lease" ]]; then
-            push_flags+=("${arg}")
-        else
-            positionals+=("${arg}")
-        fi
-    done
-    set -- ${positionals[@]+"${positionals[@]}"}
-
     if [[ "${current_branch}" == "HEAD" ]]; then
         echo "refusing to push a detached HEAD; use plain \`git push\`"
         return 1
@@ -2185,7 +2299,13 @@ rc_push() {
         return 1
     fi
 
-    git push "${push_remote}" "${DOTSTAR_STATUS_HEAD}:refs/heads/${current_branch}" ${push_flags[@]+"${push_flags[@]}"}
+    if [[ "${force_push}" == "true" ]]; then
+        if ! lease="$(rc_push_pinned_lease "${push_remote}" "${current_branch}" "${current_branch}")"; then
+            return 1
+        fi
+    fi
+
+    git push "${push_remote}" "${DOTSTAR_STATUS_HEAD}:refs/heads/${current_branch}" ${lease:+"${lease}"}
     push_status="${?}"
     if [[ "${push_status}" -eq 0 ]]; then
         return 0

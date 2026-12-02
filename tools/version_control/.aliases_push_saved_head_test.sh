@@ -197,8 +197,9 @@ git --git-dir=../origin.git update-ref refs/heads/asmith/add-login "${stranger}"
 DOTSTAR_WORKTREE_PUSH="pr-branch" expect_refused "--force over unfetched remote work" --force
 DOTSTAR_WORKTREE_PUSH="pr-branch" expect_refused "-f over unfetched remote work" -f
 
+# Refuse even once fetched: fetching shows the commit, it doesn't put it in the branch.
 git fetch --quiet origin
-DOTSTAR_WORKTREE_PUSH="pr-branch" expect_pushed "--force once fetched" origin.git asmith/add-login --force
+DOTSTAR_WORKTREE_PUSH="pr-branch" expect_refused "--force over fetched remote work" --force
 echo
 
 echo "Worktree branch carrying unpushed master commits:"
@@ -583,6 +584,11 @@ git init \
     origin.git
 git init \
     --quiet \
+    --bare \
+    --initial-branch=main \
+    other.git
+git init \
+    --quiet \
     --initial-branch=main \
     repo
 cd repo
@@ -631,6 +637,71 @@ else
 fi
 
 expect_pushed "rewritten branch: --force as the hint says" origin.git asmith/add-login --force
+echo
+
+echo "Pull request branch, rebased on the remote by someone else:"
+
+# Start a branch whose commits all carry content: an empty commit never counts as held.
+git checkout --quiet main
+git checkout --quiet -b asmith/add-logout
+echo "logout" >logout.txt
+git add logout.txt
+commit "add logout"
+git push \
+    --quiet \
+    --set-upstream \
+    origin \
+    asmith/add-logout
+
+# Rewrite the remote branch the way a scheduled job would, leaving
+# origin/asmith/add-logout on the copy this checkout last saw.
+rewrite_remote_branch() {
+    local stale_tip
+
+    stale_tip="$(git rev-parse origin/asmith/add-logout)"
+    git checkout --quiet --detach origin/asmith/add-logout
+    "$@"
+    git push \
+        --quiet \
+        --force \
+        origin \
+        HEAD:refs/heads/asmith/add-logout
+    git update-ref refs/remotes/origin/asmith/add-logout "${stale_tip}"
+    git checkout --quiet asmith/add-logout
+}
+
+# Rebase onto a main this checkout hasn't pulled, so the copy also carries a main commit.
+git checkout --quiet main
+commit "main moved again"
+git push --quiet origin main
+git reset --quiet --hard HEAD~1
+git fetch --quiet origin
+git checkout --quiet asmith/add-logout
+rewrite_remote_branch git rebase --quiet origin/main
+
+# Amend the branch's own commit, so its patch no longer matches the remote copy.
+echo "logout v2" >logout.txt
+git add logout.txt
+git \
+    -c user.name="test" \
+    -c user.email="test@example.com" \
+    commit \
+    --quiet \
+    --amend \
+    --no-edit
+expect_pushed "routine copy: --force replaces it" origin.git asmith/add-logout --force
+
+add_teammate_commit() {
+    echo "teammate" >teammate.txt
+    git add teammate.txt
+    commit "teammate fix"
+}
+
+rewrite_remote_branch add_teammate_commit
+expect_refused "teammate commit: --force" --force
+
+git fetch --quiet origin
+expect_refused "teammate commit once fetched: --force" --force
 echo
 
 if [[ "${failures}" -gt 0 ]]; then
