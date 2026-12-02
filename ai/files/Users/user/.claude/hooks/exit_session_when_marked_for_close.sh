@@ -15,7 +15,8 @@
 #
 # Blocks a pruned close instead while a repo the session worked in holds
 # commits GitHub only takes through a pull request and no remote branch
-# carries, sending the model back to offer one.
+# carries, sending the model back to offer one. A mark an `xx` wrote closes
+# anyway.
 #
 # Logs each close to ~/.claude/session_close.jsonl, so a close that fired
 # mid-task can be traced after prune.sh deletes the transcript.
@@ -65,16 +66,20 @@ if [[ -z "${claude_pid}" ]]; then
 fi
 
 # Keep a pruned session open while it would strand commits GitHub only takes
-# through a pull request. Delete the mark, so the stop after the model answers
-# doesn't close it anyway.
+# through a pull request, unless an `xx` forced the close. Delete the mark, so
+# the stop after the model answers doesn't close it anyway.
 if [[ "${trigger}" == "stop hook" ]]; then
-    unshipped=$(describe_session_unshipped_commits "${cwd}" "${transcript_path}")
+    unshipped=""
+    if ! is_forced_close "${session_id}"; then
+        unshipped=$(describe_session_unshipped_commits "${cwd}" "${transcript_path}")
+    fi
+
     if [[ -n "${unshipped}" ]]; then
         rm --force -- "${prune_marks_dir}/${session_id}"
         reason=$'Kept the session open: closing would strand commits GitHub only takes through a pull request.\n'
         reason+=$'\n'
         reason+="${unshipped}"$'\n'
-        reason+=$'\nThe prune mark is deleted. Don\'t push or open a pull request on your own; tell the user which commits are stranded and offer to open one.'
+        reason+=$'\nThe prune mark is deleted. Don\'t push or open a pull request on your own; tell the user which commits are stranded and offer to open one, or `xx` to close anyway.'
 
         # Mark the session busy for the page dots; no hook fires when Claude goes back to work.
         printf '%s' "${input}" |

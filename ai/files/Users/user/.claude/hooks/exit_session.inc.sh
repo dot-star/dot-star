@@ -4,6 +4,9 @@
 # don't execute it.
 
 prune_marks_dir="/tmp/claude/prune_marks"
+# Hold this word in a prune mark to close even over commits a close would
+# strand: `xx` promises to touch nothing in git, so it takes the close as asked.
+forced_close_word="force"
 # Hold one file per session a mid-turn `z` asked to close at turn end without
 # pruning; the close Stop hook deletes it as it closes the session.
 close_marks_dir="/tmp/claude/close_marks"
@@ -70,6 +73,20 @@ print_held_worktrees() {
             printf '%s\0' "${path}"
         fi
     done < <(print_touched_worktrees "${transcript_path}")
+}
+
+# Succeed when the session's prune mark asks to close whatever it strands.
+is_forced_close() {
+    local session_id="$1"
+    local mark="${prune_marks_dir}/${session_id}"
+    local content
+
+    if [[ ! -f "${mark}" ]]; then
+        return 1
+    fi
+
+    content=$(<"${mark}")
+    [[ "${content}" == "${forced_close_word}" ]]
 }
 
 # Print the main checkout of each repo the session worked in, NUL-terminated

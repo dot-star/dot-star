@@ -3,7 +3,8 @@
 # Check that the hook signals its claude ancestor and touches claude_run's
 # close-requested marker only when the session carries a prune or close mark,
 # leaving the Space and deleting the mark only for a close mark. Check that a
-# pruned close stranding commits on a pull-request-only branch blocks instead.
+# pruned close stranding commits on a pull-request-only branch blocks instead,
+# unless its mark forces the close.
 #
 # Run: bash ai/files/Users/user/.claude/hooks/exit_session_when_marked_for_close_test.sh
 
@@ -237,15 +238,17 @@ chmod +x "${SANDBOX}/bin/gh"
 export PATH="${SANDBOX}/bin:${PATH}"
 
 assert_ship_check() {
-    # Stop a pruned session in the ship repo with `gh` answering <requires_pr>,
-    # and compare "<exit status>, <decision>, <mark>" against <expected>.
+    # Stop a session in the ship repo whose prune mark holds <mark_content>,
+    # with `gh` answering <requires_pr>, and compare "<exit status>,
+    # <decision>, <mark>" against <expected>.
     local label="$1"
-    local requires_pr="$2"
-    local expected="$3"
+    local mark_content="$2"
+    local requires_pr="$3"
+    local expected="$4"
 
     rm --force -- "${STOP_BLOCKED}"
     : >"${OPEN_TURN}"
-    touch -- "${MARK}"
+    printf '%s' "${mark_content}" >"${MARK}"
 
     local input
     input="$(jq \
@@ -285,12 +288,14 @@ assert_ship_check() {
 }
 
 assert_ship_check "close stranding commits on a pull-request-only branch blocks and drops the mark" \
-    "true" "exit 0, block, unmarked"
+    "" "true" "exit 0, block, unmarked"
+assert_ship_check "forced close stranding commits on a pull-request-only branch goes through" \
+    "force" "true" "exit 143, none, marked"
 assert_ship_check "close ahead of a branch taking direct pushes goes through" \
-    "false" "exit 143, none, marked"
+    "" "false" "exit 143, none, marked"
 git -C "${SHIP_REPO}" push --quiet "origin" "HEAD:refs/heads/pr" 2>/dev/null
 assert_ship_check "close after the commits reach a remote branch goes through" \
-    "true" "exit 143, none, marked"
+    "" "true" "exit 143, none, marked"
 
 rm --force -- "${MARK}" "${CLOSE_MARK}" "${OPEN_TURN}" "${STATE}" "${STOP_BLOCKED}"
 rm -r -- "${SANDBOX}"

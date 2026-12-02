@@ -104,6 +104,7 @@
   -
   -
   - Close the session from a hook rather than asking for `/exit`: by the time `x` lands the user is done, so a manual exit (or Ctrl+D twice) is pure friction. The hook sends SIGTERM, which restores the terminal the same way Ctrl+D does but exits 143, so it first touches the marker `claude_run` exports; the wrapper then counts the kill as a clean finish and still minimizes and closes the tab.
+    - `xx` promises to touch nothing in git, so it can't wait on a pull request the way `x` does; the mark's content is the only thing the Stop hook can read to tell the two closes apart, since both write the same file. A land on a pull-request-only repo otherwise stops at local master, where the session's close would discard the only reminder that the commits never left the machine.
   - The hook can't tell a finished close from a paused one: it only checks whether the mark exists when a reply ends. Reading `x` as "close" invites writing the mark first, but a bare `x` on a dirty tree routes the commit through the skill's pick list, and that pick ends the reply. Ordering is the only thing keeping the land whole, so the rule spells it out.
   -
   -
