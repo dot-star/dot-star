@@ -13,6 +13,8 @@ import tempfile
 import unittest
 
 from inject_open_todos import build_context
+from inject_open_todos import count_committed_done
+from inject_open_todos import done_heads
 from inject_open_todos import parse_entries
 from inject_open_todos import read_map
 from inject_open_todos import resolve_todo_files
@@ -66,6 +68,30 @@ def make_repo(
     return repo
 
 
+def commit_all(repo: str) -> None:
+    """
+    Commits everything staged in the repo under a throwaway identity.
+
+    :param repo: The repo to commit in.
+    """
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            repo,
+            "-c",
+            "user.name=Foo",
+            "-c",
+            "user.email=foo@example.com",
+            "commit",
+            "--quiet",
+            "-m",
+            "Foo",
+        ],
+        check=True,
+    )
+
+
 def run_hook(
     payload: dict[str, str],
     contexts_dir: str,
@@ -113,12 +139,12 @@ class BuildContextTest(unittest.TestCase):
     def test_returns_none_without_due_entries(self) -> None:
         """Ensure build_context stays silent when nothing is P2 or better."""
         entries = parse_entries(path="todo.md", text="- [ ] Foo\n  P3\n  S2\n")
-        self.assertIsNone(build_context(entries=entries, base_dir="."))
+        self.assertIsNone(build_context(entries=entries, done_by_path={}, base_dir="."))
 
     def test_orders_by_priority_then_severity(self) -> None:
         """Ensure build_context lists P1 first and breaks a P tie by S."""
         text = "- [ ] Bar\n  P2\n  S3\n- [ ] Baz\n  P2\n  S1\n- [ ] Foo\n  P1\n  S4\n"
-        context = build_context(entries=parse_entries(path="todo.md", text=text), base_dir=".")
+        context = build_context(entries=parse_entries(path="todo.md", text=text), done_by_path={}, base_dir=".")
         assert context is not None
         picks = [line.split(": ", 1)[1].split(" (")[0] for line in context.splitlines() if line.startswith("- ")]
         self.assertEqual(picks, ["Foo", "Baz", "Bar"])
@@ -126,9 +152,45 @@ class BuildContextTest(unittest.TestCase):
     def test_counts_every_due_entry(self) -> None:
         """Ensure build_context counts due entries beyond the ones it shows."""
         text = "".join(f"- [ ] Foo {number}\n  P2\n  S3\n" for number in range(5))
-        context = build_context(entries=parse_entries(path="todo.md", text=text), base_dir=".")
+        context = build_context(entries=parse_entries(path="todo.md", text=text), done_by_path={}, base_dir=".")
         assert context is not None
         self.assertIn("5 open todos at P2 or better", context)
+
+    def test_offers_sweep_without_due_entries(self) -> None:
+        """Ensure build_context offers the sweep when committed done entries wait but nothing is due."""
+        entries = parse_entries(path="todo.md", text="- [ ] Foo\n  P3\n  S2\n")
+        context = build_context(entries=entries, done_by_path={"todo.md": 2, "bar/todo.md": 0}, base_dir=".")
+        assert context is not None
+        self.assertIn("2 checked-off todos already committed (todo.md: 2)", context)
+        self.assertIn("reply **`[s]weep`**", context)
+        self.assertNotIn("📋", context)
+
+
+class DoneHeadsTest(unittest.TestCase):
+    """Test the `done_heads` function."""
+
+    def test_collects_checked_off_heads(self) -> None:
+        """Ensure done_heads keeps only the checked-off bullets."""
+        self.assertEqual(done_heads(text=TODO_TEXT), {"Drop the old cache"})
+
+
+class CountCommittedDoneTest(unittest.TestCase):
+    """Test the `count_committed_done` function."""
+
+    def test_skips_uncommitted_check_off(self) -> None:
+        """Ensure count_committed_done counts a box ticked at HEAD but not one ticked only on disk."""
+        with tempfile.TemporaryDirectory() as directory:
+            repo = make_repo(directory=directory, files={"todo.md": TODO_TEXT})
+            commit_all(repo=repo)
+            text = TODO_TEXT.replace("- [ ] Add a dark theme", "- [x] Add a dark theme")
+            count = count_committed_done(path=os.path.join(repo, "todo.md"), text=text)
+            self.assertEqual(count, 1)
+
+    def test_counts_nothing_without_a_commit(self) -> None:
+        """Ensure count_committed_done returns 0 when the repo has no HEAD yet."""
+        with tempfile.TemporaryDirectory() as directory:
+            repo = make_repo(directory=directory, files={"todo.md": TODO_TEXT})
+            self.assertEqual(count_committed_done(path=os.path.join(repo, "todo.md"), text=TODO_TEXT), 0)
 
 
 class ResolveTodoFilesTest(unittest.TestCase):

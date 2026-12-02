@@ -9,6 +9,10 @@ open entries labeled P2 or better and inject a short note: the count, the top
 few heads and how the first reply should mention them. Stay silent when no
 entry qualifies.
 
+Count the checked-off entries too, so the first reply can offer the prune that
+`todo-banking.md` calls for. Count an `[x]` only once it's committed: the prune
+lands in its own commit after the work, never inside it.
+
 Todo files resolve the way banking does (`ai/contexts/todo-banking.md`): a repo
 the personal todo map lists reads its mapped workspace; any other repo reads its
 tracked `todo.md` files, minus the workspaces the map assigns to another repo.
@@ -139,6 +143,22 @@ def read_map(map_path: str) -> dict[str, str]:
     return workspace_by_repo
 
 
+def done_heads(text: str) -> set[str]:
+    """
+    Collects the heads of the checked-off entries in one todo file.
+
+    :param text: The todo file's contents.
+    :return: The head text of each `- [x]` bullet.
+    """
+    heads: set[str] = set()
+    for line in text.splitlines():
+        head_match = HEAD_PATTERN.match(line)
+        if head_match is None or head_match.group(1) != "[x] ":
+            continue
+        heads.add(head_match.group(2).strip())
+    return heads
+
+
 def git_output(
     cwd: str,
     args: Iterable[str],
@@ -199,6 +219,30 @@ def resolve_todo_files(
     return top_level, paths
 
 
+def count_committed_done(
+    path: str,
+    text: str,
+) -> int:
+    """
+    Counts the checked-off entries a prune could sweep from one todo file.
+
+    An entry counts only when HEAD already holds it checked off, so a box ticked
+    in the uncommitted work never invites a prune into that work's commit.
+
+    :param path: The todo file, read at HEAD in whichever repo holds its real path.
+    :param text: The todo file's contents on disk.
+    :return: Entries checked off both on disk and at HEAD; 0 outside a repo.
+    """
+    real_path = os.path.realpath(path)
+    committed = git_output(
+        cwd=os.path.dirname(real_path),
+        args=["show", f"HEAD:./{os.path.basename(real_path)}"],
+    )
+    if committed is None:
+        return 0
+    return len(done_heads(text=text) & done_heads(text=committed))
+
+
 def shorten(head: str) -> str:
     """
     Trims a head line to `HEAD_CHARS`.
@@ -213,34 +257,55 @@ def shorten(head: str) -> str:
 
 def build_context(
     entries: Iterable[Entry],
+    done_by_path: Mapping[str, int],
     base_dir: str,
 ) -> str | None:
     """
     Renders the note injected at session start.
 
     :param entries: Every open, labeled entry in the session's todo files.
+    :param done_by_path: Committed checked-off entries per todo file, from `count_committed_done`.
     :param base_dir: Directory each entry's path is reported against.
-    :return: The note, or None when no entry is P2 or better.
+    :return: The note, or None when nothing is P2 or better and nothing awaits a prune.
     """
     due = [entry for entry in entries if entry.priority <= MAX_PRIORITY]
-    if not due:
+    sweepable = {path: count for path, count in done_by_path.items() if count > 0}
+    if not due and not sweepable:
         return None
-    due.sort(key=lambda entry: (entry.priority, entry.severity, entry.path, entry.line))
-    count = len(due)
-    noun = "todo" if count == 1 else "todos"
-    lines = [
-        f"Open todos: {count} labeled P{MAX_PRIORITY} or better in this repo's todo files. Top picks:",
-    ]
-    for entry in due[:SHOWN_ENTRIES]:
-        relative = os.path.relpath(entry.path, base_dir)
-        severity = "" if entry.severity == UNLABELED_SEVERITY else f" S{entry.severity}"
-        lines.append(f"- P{entry.priority}{severity}: {shorten(entry.head)} ({relative}:{entry.line})")
+    lines: list[str] = []
+    closing_lines: list[str] = []
+    if due:
+        due.sort(key=lambda entry: (entry.priority, entry.severity, entry.path, entry.line))
+        count = len(due)
+        noun = "todo" if count == 1 else "todos"
+        lines.append(
+            f"Open todos: {count} labeled P{MAX_PRIORITY} or better in this repo's todo files. Top picks:",
+        )
+        for entry in due[:SHOWN_ENTRIES]:
+            relative = os.path.relpath(entry.path, base_dir)
+            severity = "" if entry.severity == UNLABELED_SEVERITY else f" S{entry.severity}"
+            lines.append(f"- P{entry.priority}{severity}: {shorten(entry.head)} ({relative}:{entry.line})")
+        closing_lines.append(f"📋 {count} open {noun} at P{MAX_PRIORITY} or better; say `todo` to see them.")
+    if sweepable:
+        done_count = sum(sweepable.values())
+        done_noun = "todo" if done_count == 1 else "todos"
+        files = ", ".join(f"{os.path.relpath(path, base_dir)}: {count}" for path, count in sweepable.items())
+        lines.append(
+            f"Done todos: {done_count} checked-off {done_noun} already committed ({files}). "
+            "On `s`, prune them per the retire rule in `~/.dot-star/ai/contexts/todo-banking.md`."
+            ""
+        )
+        closing_lines.append(f"🧹 {done_count} done {done_noun} ready to prune; reply **`[s]weep`** to sweep them.")
     lines.append(
         "In the first reply only: when the first prompt asks for something else, answer it, "
-        f"then close with one line: 📋 {count} open {noun} at P{MAX_PRIORITY} or better; say `todo` to see them. "
-        "When the first prompt is open-ended (a greeting, what's next), offer the top picks instead."
+        "then close with one line each:"
         ""
     )
+    lines.extend(closing_lines)
+    if due:
+        lines.append(
+            "When the first prompt is open-ended (a greeting, what's next), offer the top picks instead of the 📋 line.",
+        )
     return "\n".join(lines)
 
 
@@ -257,10 +322,13 @@ def main() -> None:
     workspace_by_repo = read_map(map_path=os.path.join(contexts_dir, MAP_NAME))
     base_dir, paths = resolve_todo_files(cwd=cwd, workspace_by_repo=workspace_by_repo)
     entries: list[Entry] = []
+    done_by_path: dict[str, int] = {}
     for path in paths:
         with open(path, encoding="utf-8") as todo_file:
-            entries.extend(parse_entries(path=path, text=todo_file.read()))
-    context = build_context(entries=entries, base_dir=base_dir)
+            text = todo_file.read()
+        entries.extend(parse_entries(path=path, text=text))
+        done_by_path[path] = count_committed_done(path=path, text=text)
+    context = build_context(entries=entries, done_by_path=done_by_path, base_dir=base_dir)
     if context is None:
         return
     output = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}
