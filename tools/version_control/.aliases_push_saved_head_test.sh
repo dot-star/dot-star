@@ -477,6 +477,37 @@ git reset \
     --hard \
     public/master
 
+# Block the rebase from starting with an untracked file an incoming commit adds,
+# which the stash leaves behind.
+echo "untracked" >blocker.txt
+push_contributor_file_commit "bot adds blocker" blocker.txt "incoming"
+commit "reviewed blocked"
+echo "dirty" >tracked.txt
+rc_push_guard_stamp
+
+output="$(rc_push public 2>&1)"
+status="${?}"
+output="$(uncolored "${output}")"
+if [[ "${status}" -eq 0 ]]; then
+    fail "blocked rebase: rc_push succeeded"
+elif rc_push_is_rebasing; then
+    fail "blocked rebase: a rebase was left waiting: ${output}"
+elif [[ "${output}" != *"didn't finish"* ]]; then
+    fail "blocked rebase: no error naming it: ${output}"
+elif [[ "$(<tracked.txt)" != "dirty" ]]; then
+    fail "blocked rebase: tracked.txt lost the edit: ${output}"
+elif [[ "$(git stash list --format='%H')" != "${unrelated}" ]]; then
+    fail "blocked rebase: stash entry left behind: $(git stash list)"
+else
+    pass "blocked rebase: edits put straight back"
+fi
+rm blocker.txt
+git fetch --quiet public
+git reset \
+    --quiet \
+    --hard \
+    public/master
+
 # Restore the sneaked-in commit for the cases below.
 rc_push_guard() {
     real_rc_push_guard || return 1
