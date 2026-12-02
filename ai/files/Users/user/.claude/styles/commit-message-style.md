@@ -28,7 +28,7 @@ Most commits are subject-only. ~92-94% of hand-written commits across this user'
 - Name shell wrappers by what they do, not their alias. The reader may not have `s` defined, but everyone knows `git status`. Prefer ``Prefix unpushed commits in `git status` with `[dN]` diff alias`` over ``Prefix unpushed commits in `s` with `[dN]` diff alias``. If the alias name itself is the subject of the change (renaming it, defining it, removing it), include both: ``Add `[dN]` prefix to `git status` wrapper (`s`)``.
 - Word the subject as the repo it lands in sees the change, since that repo's log is all its reader has. A cross-repo move is two commits, each told from its own side.
   - Write ``Add <thing>`` in the receiving repo, never ``Move <thing> into <repo>``: the source isn't in that history, so `Move` sends the reader hunting for a file that never existed there.
-  - Name the destination in the source repo's commit (``Hand <thing> off to <repo>``), since that repo is the one the code leaves and a bare ``Remove`` reads as dropping the feature.
+  - Name the destination in the source repo's commit by its full URL (``Hand <thing> off to https://<host>/<owner>/<repo>``), since that repo is the one the code leaves and a bare ``Remove`` reads as dropping the feature. A bare repo name (``off to <repo>``) points at nothing its reader can open.
 - No em dashes anywhere; use a comma, parentheses, or two clauses.
 - After amending or squashing, re-read the resulting combined diff and rewrite the subject if it no longer covers what the commit now contains. Folding changes in can silently leave the old summary stale.
 
