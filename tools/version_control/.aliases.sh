@@ -2826,11 +2826,11 @@ rc_status() {
                         echo -e "    \033[2m... and \033[0m\033[1;36m$((unpushed - listing_cap))\033[0m\033[2m more\033[0m"
                     fi
 
-                    # Override `d1`..`d_min` so each maps to `git show <hash>` of its listed commit, matching the `[dN]` prefix. The static defaults (restored above) stay for the rest.
+                    # Override `d1`..`d_min` so each shows its listed commit, matching the `[dN]` prefix, rendered the way `dfl` renders the last commit. The static defaults (restored above) stay for the rest.
                     local hash
                     i=1
                     while IFS= read -r hash; do
-                        alias "d${i}=clear && git show ${hash}"
+                        alias "d${i}=git_diff_last ${hash}"
                         i=$((i + 1))
                     done < <(git log -n "${listing_cap}" --format="%h" HEAD --not "${exclude_refs[@]}")
                 fi
