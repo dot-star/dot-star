@@ -220,7 +220,7 @@ alias create_patch_from_changes="patch_changes"
 alias create_patch_from_last="patch_last"
 alias d.="rc_diff ."
 
-# Define `d1`..`dN` as cumulative diffs on a cleared screen (`d3` = `clear && git diff HEAD~3`); `git status` lists as many unpushed commits as there are aliases.
+# Define `d1`..`dN` as single-commit diffs on a cleared screen, counting back from HEAD (`d3` = `clear && git show HEAD~2`); `git status` lists as many unpushed commits as there are aliases.
 # A function rather than a global: Claude Code's shell snapshot keeps functions but drops plain variables.
 diff_alias_count() {
     echo 20
@@ -231,7 +231,7 @@ define_default_diff_aliases() {
 
     count="$(diff_alias_count)"
     for ((i = 1; i <= count; i++)); do
-        alias "d${i}=clear && git diff HEAD~${i}"
+        alias "d${i}=clear && git show HEAD~$((i - 1))"
     done
 }
 define_default_diff_aliases
@@ -2776,7 +2776,7 @@ rc_status() {
         if [[ "${#}" -eq 0 ]]; then
             local i
 
-            # Reset the `dN` aliases to their static cumulative defaults so a prior unpushed-commits override doesn't linger after pushing. The unpushed block below may then re-override the first N.
+            # Reset the `dN` aliases to their static defaults so a prior unpushed-commits override doesn't linger after pushing. The unpushed block below may then re-override the first N.
             define_default_diff_aliases
 
             # Warn when no remote is configured.
@@ -2798,7 +2798,7 @@ rc_status() {
                     # Cap at the highest `dN` diff alias so every listed commit gets one.
                     local listing_cap
                     listing_cap="$(diff_alias_count)"
-                    # Prefix each line with `[dN]` so the user knows which diff alias shows that commit (d1=HEAD~1, d2=HEAD~2, ...).
+                    # Prefix each line with `[dN]` so the user knows which diff alias shows that commit (d1=HEAD, d2=HEAD~1, ...).
                     # `--color=always` keeps `%C(auto)` codes when piping into awk (git drops them when stdout isn't a TTY).
                     # Give the relative date its own tab-delimited column so awk can tint it by recency, the way `wt`'s worktree table does.
                     git log \
@@ -2826,7 +2826,7 @@ rc_status() {
                         echo -e "    \033[2m... and \033[0m\033[1;36m$((unpushed - listing_cap))\033[0m\033[2m more\033[0m"
                     fi
 
-                    # Override `d1`..`d_min` so each maps to `git show <hash>` of its listed commit, matching the `[dN]` prefix. The static cumulative defaults (restored above) stay for the rest.
+                    # Override `d1`..`d_min` so each maps to `git show <hash>` of its listed commit, matching the `[dN]` prefix. The static defaults (restored above) stay for the rest.
                     local hash
                     i=1
                     while IFS= read -r hash; do
