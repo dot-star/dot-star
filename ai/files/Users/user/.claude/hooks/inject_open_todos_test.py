@@ -18,6 +18,7 @@ from inject_open_todos import done_heads
 from inject_open_todos import parse_entries
 from inject_open_todos import read_map
 from inject_open_todos import resolve_todo_files
+from inject_open_todos import scope_todo_text
 
 HOOKS_DIR = os.path.dirname(os.path.abspath(__file__))
 HOOK_PATH = os.path.join(HOOKS_DIR, "inject_open_todos.py")
@@ -42,6 +43,38 @@ TODO_TEXT = """# Todo
 ## Notes
 
   P1
+"""
+
+CLAUDE_TEXT = """# Foo
+
+- Bar the baz
+  P1
+
+## TODO
+
+- [ ] Fix the qux
+  P2
+  S3
+
+### Notes
+
+- [ ] Fix the nested note
+  P2
+
+## Usage
+
+- [ ] Run the example
+  P1
+"""
+
+FENCED_TEXT = """# Todo
+
+```
+- [ ] Show the format
+  P1
+```
+- [ ] Fix the real one
+  P2
 """
 
 
@@ -133,6 +166,31 @@ class ParseEntriesTest(unittest.TestCase):
         self.assertEqual(entries, [])
 
 
+class ScopeTodoTextTest(unittest.TestCase):
+    """Test the `scope_todo_text` function."""
+
+    def test_keeps_only_todo_section_outside_todo_md(self) -> None:
+        """Ensure scope_todo_text keeps a CLAUDE.md's TODO section and its subsections only."""
+        scoped = scope_todo_text(path="CLAUDE.md", text=CLAUDE_TEXT)
+        heads = [entry.head for entry in parse_entries(path="CLAUDE.md", text=scoped)]
+        self.assertEqual(heads, ["Fix the qux", "Fix the nested note"])
+
+    def test_keeps_line_numbers(self) -> None:
+        """Ensure scope_todo_text blanks lines rather than dropping them."""
+        scoped = scope_todo_text(path="CLAUDE.md", text=CLAUDE_TEXT)
+        self.assertEqual(parse_entries(path="CLAUDE.md", text=scoped)[0].line, 8)
+
+    def test_skips_fenced_example(self) -> None:
+        """Ensure scope_todo_text blanks a fenced entry even in a todo.md."""
+        scoped = scope_todo_text(path="todo.md", text=FENCED_TEXT)
+        heads = [entry.head for entry in parse_entries(path="todo.md", text=scoped)]
+        self.assertEqual(heads, ["Fix the real one"])
+
+    def test_keeps_whole_todo_md(self) -> None:
+        """Ensure scope_todo_text leaves a todo.md without fences unchanged."""
+        self.assertEqual(scope_todo_text(path="todo.md", text=TODO_TEXT), TODO_TEXT.rstrip("\n"))
+
+
 class BuildContextTest(unittest.TestCase):
     """Test the `build_context` function."""
 
@@ -204,6 +262,24 @@ class ResolveTodoFilesTest(unittest.TestCase):
             _, paths = resolve_todo_files(cwd=repo, workspace_by_repo=workspace_by_repo)
             self.assertEqual(paths, [os.path.join(repo, "todo.md")])
 
+    def test_lists_sectioned_docs(self) -> None:
+        """Ensure resolve_todo_files lists tracked CLAUDE.md and README.md beside todo.md."""
+        with tempfile.TemporaryDirectory() as directory:
+            files = {"todo.md": "", "foo/CLAUDE.md": "", "README.md": "", "bar.md": ""}
+            repo = make_repo(directory=directory, files=files)
+            _, paths = resolve_todo_files(cwd=repo, workspace_by_repo={})
+            expected = [os.path.join(repo, name) for name in ("README.md", "foo/CLAUDE.md", "todo.md")]
+            self.assertEqual(sorted(paths), expected)
+
+    def test_skips_dangling_symlink(self) -> None:
+        """Ensure resolve_todo_files skips a tracked CLAUDE.md whose symlink target is missing."""
+        with tempfile.TemporaryDirectory() as directory:
+            repo = make_repo(directory=directory, files={"todo.md": ""})
+            os.symlink("missing/CLAUDE.md", os.path.join(repo, "CLAUDE.md"))
+            subprocess.run(["git", "-C", repo, "add", "--", "CLAUDE.md"], check=True)
+            _, paths = resolve_todo_files(cwd=repo, workspace_by_repo={})
+            self.assertEqual(paths, [os.path.join(repo, "todo.md")])
+
     def test_reads_mapped_workspace(self) -> None:
         """Ensure resolve_todo_files reads only the mapped workspace for a mapped repo."""
         with tempfile.TemporaryDirectory() as directory:
@@ -244,6 +320,15 @@ class MainTest(unittest.TestCase):
             context = json.loads(output)["hookSpecificOutput"]["additionalContext"]
             self.assertIn("2 open todos at P2 or better", context)
             self.assertIn("- P1 S4: Rename the deploy script (todo.md:14)", context)
+
+    def test_reads_todo_section_of_claude_md(self) -> None:
+        """Ensure the hook reports a CLAUDE.md TODO entry at its real line."""
+        with tempfile.TemporaryDirectory() as directory:
+            repo = make_repo(directory=directory, files={"CLAUDE.md": CLAUDE_TEXT})
+            output = run_hook(payload={"source": "startup", "cwd": repo}, contexts_dir=directory)
+            context = json.loads(output)["hookSpecificOutput"]["additionalContext"]
+            self.assertIn("2 open todos at P2 or better", context)
+            self.assertIn("- P2 S3: Fix the qux (CLAUDE.md:8)", context)
 
 
 if __name__ == "__main__":

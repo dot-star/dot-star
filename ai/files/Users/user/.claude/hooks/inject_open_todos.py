@@ -15,7 +15,10 @@ lands in its own commit after the work, never inside it.
 
 Todo files resolve the way banking does (`ai/contexts/todo-banking.md`): a repo
 the personal todo map lists reads its mapped workspace; any other repo reads its
-tracked `todo.md` files, minus the workspaces the map assigns to another repo.
+tracked `todo.md`, `CLAUDE.md` and `README.md` files, minus the workspaces the
+map assigns to another repo. A `todo.md` counts whole; any other markdown counts
+only inside a TODO heading's section, where banking writes. Code fences never
+count, so a format example in a doc never reads as a todo.
 
 An entry is a top-level `- ` bullet followed by an indented `P#` line. A `- [x]`
 head is done and skipped; a checkbox with no label is a checklist item, not a
@@ -43,6 +46,12 @@ from typing import Any
 MAP_NAME = "private-todo-map.md"
 TODO_FILE_NAME = "todo.md"
 
+# Read the other files banking can write a TODO section into.
+SECTIONED_FILE_NAMES = (
+    "CLAUDE.md",
+    "README.md",
+)
+
 # Surface only what's due soon; P3 and below would turn the note into a backlog dump.
 MAX_PRIORITY = 2
 
@@ -57,6 +66,8 @@ UNLABELED_SEVERITY = 9
 
 HEAD_PATTERN = re.compile(r"^- (\[[ x]\] )?(.+)$")
 LABEL_PATTERN = re.compile(r"^\s+([PS])([0-5])\s*$")
+HEADING_PATTERN = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
+FENCE_PATTERN = re.compile(r"^\s*(```|~~~)")
 MAP_ROW_PATTERN = re.compile(r"^\|\s*`([^`]+)`.*\|\s*`([^`]+)`\s*\|\s*$")
 
 
@@ -69,6 +80,48 @@ class Entry:
     severity: int
     path: str
     line: int
+
+
+def scope_todo_text(
+    path: str,
+    text: str,
+) -> str:
+    """
+    Blanks every line of a todo file that can't hold a todo entry.
+
+    A `todo.md` is all todo; any other markdown holds todos only under a heading
+    reading `todo` (any case), up to the next heading at its level or above.
+    Fenced lines blank everywhere. Blanking rather than dropping keeps each
+    entry's line number true to the file.
+
+    :param path: The file the text came from; its name picks the scope.
+    :param text: The file's contents.
+    :return: The text with each out-of-scope line emptied.
+    """
+    is_whole_file = os.path.basename(path) == TODO_FILE_NAME
+    in_fence = False
+    section_level = 0
+    scoped_lines: list[str] = []
+    for line in text.splitlines():
+        heading_match = HEADING_PATTERN.match(line)
+        if FENCE_PATTERN.match(line):
+            in_fence = not in_fence
+            scoped_lines.append("")
+            continue
+        elif in_fence:
+            scoped_lines.append("")
+            continue
+        elif heading_match is None:
+            pass
+        elif heading_match.group(2).lower() == "todo":
+            section_level = len(heading_match.group(1))
+        elif len(heading_match.group(1)) <= section_level:
+            section_level = 0
+        if is_whole_file or section_level > 0:
+            scoped_lines.append(line)
+        else:
+            scoped_lines.append("")
+    return "\n".join(scoped_lines)
 
 
 def parse_entries(
@@ -206,14 +259,19 @@ def resolve_todo_files(
         else:
             return top_level, []
 
-    listed = git_output(cwd=top_level, args=["ls-files", "-z", TODO_FILE_NAME, f"*/{TODO_FILE_NAME}"])
+    patterns: list[str] = []
+    for name in (TODO_FILE_NAME, *SECTIONED_FILE_NAMES):
+        patterns.extend([name, f"*/{name}"])
+    listed = git_output(cwd=top_level, args=["ls-files", "-z", *patterns])
     other_workspaces = set(workspace_by_repo.values())
     paths: list[str] = []
     for relative in (listed or "").split("\0"):
         if not relative:
             continue
         path = os.path.join(top_level, relative)
-        if os.path.realpath(path) in other_workspaces:
+
+        # Skip a tracked symlink whose target is missing (e.g. a file tree installed only on another machine).
+        if not os.path.isfile(path) or os.path.realpath(path) in other_workspaces:
             continue
         paths.append(path)
     return top_level, paths
@@ -230,7 +288,7 @@ def count_committed_done(
     in the uncommitted work never invites a prune into that work's commit.
 
     :param path: The todo file, read at HEAD in whichever repo holds its real path.
-    :param text: The todo file's contents on disk.
+    :param text: The todo file's contents on disk, already scoped by `scope_todo_text`.
     :return: Entries checked off both on disk and at HEAD; 0 outside a repo.
     """
     real_path = os.path.realpath(path)
@@ -240,7 +298,8 @@ def count_committed_done(
     )
     if committed is None:
         return 0
-    return len(done_heads(text=text) & done_heads(text=committed))
+    scoped_committed = scope_todo_text(path=path, text=committed)
+    return len(done_heads(text=text) & done_heads(text=scoped_committed))
 
 
 def shorten(head: str) -> str:
@@ -326,7 +385,7 @@ def main() -> None:
     done_by_path: dict[str, int] = {}
     for path in paths:
         with open(path, encoding="utf-8") as todo_file:
-            text = todo_file.read()
+            text = scope_todo_text(path=path, text=todo_file.read())
         entries.extend(parse_entries(path=path, text=text))
         done_by_path[path] = count_committed_done(path=path, text=text)
     context = build_context(entries=entries, done_by_path=done_by_path, base_dir=base_dir)
