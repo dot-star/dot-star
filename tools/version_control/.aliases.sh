@@ -225,7 +225,7 @@ alias d.="rc_diff ."
 diff_alias_count() {
     echo 20
 }
-define_cumulative_diff_aliases() {
+define_default_diff_aliases() {
     local count
     local i
 
@@ -234,7 +234,7 @@ define_cumulative_diff_aliases() {
         alias "d${i}=clear && git diff HEAD~${i}"
     done
 }
-define_cumulative_diff_aliases
+define_default_diff_aliases
 
 alias dcommit="git svn dcommit"
 alias default="rc_checkout_default_branch"
@@ -2777,7 +2777,7 @@ rc_status() {
             local i
 
             # Reset the `dN` aliases to their static cumulative defaults so a prior unpushed-commits override doesn't linger after pushing. The unpushed block below may then re-override the first N.
-            define_cumulative_diff_aliases
+            define_default_diff_aliases
 
             # Warn when no remote is configured.
             if [[ -z "$(git remote)" ]]; then
