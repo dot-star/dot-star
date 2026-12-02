@@ -6,7 +6,7 @@
 --   Paint each Space's bars the next color in a cycle rather than one shared color (cycle_colors, needs edge_bars).
 --   Add a row of dots in the title bar's upper-right corner of every full-screen Space, the focused Space filled; click a dot to jump to its Space (page_dots, needs edge_bars).
 --   Show the dots on a desktop too, centered in the menu bar or placed as on a full-screen Space, left of the clock in the corner (desktop_dots, needs page_dots).
---   Move the dots on a full-screen Space to the title bar's upper-left corner, leaving the upper right to the clock (page_dots_side, needs page_dots).
+--   Move the dots on a full-screen Space to the title bar's upper-left corner or centered along the bottom edge, leaving the upper right to the clock (page_dots_side, needs page_dots).
 --   Size the centered desktop dots small, shrunk to fit the menu bar, or full, the size a full-screen Space shows (desktop_dots_size, needs desktop_dots).
 --   Add a hint at the middle of a desktop's right edge while a Space lies beyond it, so swiping right reads as possible; a chevron, a large chevron, a double chevron, a block or a chevron on a dark tab (swipe_hint, needs edge_bars).
 --   Show the dark pill behind the dots, to check where their canvas sits (page_dots_pill, needs page_dots).
@@ -57,7 +57,8 @@ local STYLE_CHOICES = {
     desktop_dots_size = { 'full', 'small' },
     desktop_dots_style = { 'center', 'corner' },
     focus_marker = { 'center', 'frame', 'underline' },
-    page_dots_side = { 'left', 'right' },
+    -- Offer the bottom for a display whose camera notch hides the middle of the title bar.
+    page_dots_side = { 'bottom', 'left', 'right' },
     pending_style = { 'dashed', 'dot', 'pulse' },
     swipe_hint_style = { 'block', 'chevron', 'double', 'large', 'tab' },
 }
@@ -2253,11 +2254,13 @@ local function followOrderOf(spaces, closing)
 end
 
 -- Fit a pair's bars, hint and dots flush to the edges of `screen`, for the Space at `index` of `count` on it.
--- Return whether display_alternate_clock holds the top-right corner of a full-screen Space or, unless `fullScreen`, a desktop, which it does beside a row of dots there or alone once the dots move left.
+-- Return whether display_alternate_clock holds the top-right corner of a full-screen Space or, unless `fullScreen`, a desktop, which it does beside a row of dots there or alone once the dots move left or down.
 local function clockHoldsCorner(fullScreen)
     if not isEnabled('page_dots') then
         return false
     elseif fullScreen and styleOf('page_dots_side') == 'left' then
+        return true
+    elseif fullScreen and styleOf('page_dots_side') == 'bottom' then
         return true
     elseif isEnabled('vertical_dots') then
         return false
@@ -2418,6 +2421,10 @@ local function placeEdgeBars(
     elseif fullScreenDotsSide(pair) == 'left' then
         -- Sit the dots flush against the screen's left edge, leaving the right corner to the clock.
         dotsX = frame.x
+    elseif fullScreenDotsSide(pair) == 'bottom' then
+        -- Center the row just above the bottom band, so the band runs unbroken beneath it.
+        dotsX = frame.x + (frame.w - dotsSize.w) / 2
+        dotsY = frame.y + frame.h - BAND_HEIGHT - dotsSize.h
     else
         -- Sit the dots flush against the screen's right edge, or left of the clock where it holds the corner.
         dotsX = frame.x + frame.w - cornerClockWidth(pair) - dotsSize.w
@@ -2440,6 +2447,9 @@ local function placeEdgeBars(
         -- Run the band from the dots' right end to the clock, which keeps the upper-right corner.
         topBandX = dotsX + scale * dotsSize.w
         topBandWidth = frame.x + frame.w - cornerClockWidth(pair) - topBandX
+    elseif fullScreenDotsSide(pair) == 'bottom' then
+        -- Run the band from the left edge to the clock, with no dots left along the top to stop at.
+        topBandWidth = frame.w - cornerClockWidth(pair)
     else
         topBandWidth = dotsX - frame.x
     end

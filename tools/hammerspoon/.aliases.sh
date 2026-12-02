@@ -42,7 +42,7 @@ space_position_experiment() {
         echo "       space_position_experiment desktop_dots_size <full|small>"
         echo "       space_position_experiment desktop_dots_style <center|corner>"
         echo "       space_position_experiment focus_marker <center|frame|underline>"
-        echo "       space_position_experiment page_dots_side <left|right>"
+        echo "       space_position_experiment page_dots_side <bottom|left|right>"
         echo "       space_position_experiment pending_style <dashed|dot|pulse>"
         echo "       space_position_experiment swipe_hint_style <block|chevron|double|large|tab>"
         echo "       space_position_experiment follow_idle_seconds <seconds>"
