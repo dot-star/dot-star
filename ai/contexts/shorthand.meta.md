@@ -83,7 +83,7 @@ Generated from this file, so the index can't drift from it; one parse per sessio
 -
 -
 -
--
+- Signal lights read faster than `✓`/`✗` when scanning down a column, and `🟡` gives an in-between cell (a "may miss it") a value of its own instead of forcing it to pass or fail.
 
 - `w` ends on a verdict, which anchors the reader before they've formed their own; `tcomp` hands over the same grid for comparing without that nudge.
 
