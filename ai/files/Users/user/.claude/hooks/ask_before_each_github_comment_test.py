@@ -180,3 +180,7 @@ class HookContractTest(unittest.TestCase):
         for stdin in (json.dumps(payload), "not json"):
             with self.subTest(stdin=stdin):
                 self.assertEqual(self.run_hook(stdin=stdin), "")
+
+
+if __name__ == "__main__":
+    unittest.main()
