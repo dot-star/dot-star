@@ -1490,10 +1490,15 @@ function sessionLineage.elements(parentOf)
 end
 
 -- Draw a line from the ring of each fork in `parentOf` to its parent's ring, trimmed back from both rings' outer edges.
+-- Pass each line behind the stroke of every ring it spans, which an aging ring's fading color would otherwise let it show through.
 function sessionLineage.lines(parentOf)
     local elements = {}
+    local spanned = {}
     local trim = DOT_SIZE / 2 + LINEAGE.LINK_CLEARANCE
     for position, parentPosition in pairs(parentOf) do
+        for between = math.min(position, parentPosition), math.max(position, parentPosition) do
+            spanned[between] = true
+        end
         local from = sessionLineage.center(parentPosition, parentOf)
         local to = sessionLineage.center(position, parentOf)
         local dx = to.x - from.x
@@ -1502,6 +1507,11 @@ function sessionLineage.lines(parentOf)
         local start = { x = from.x + dx / length * trim, y = from.y + dy / length * trim }
         local finish = { x = to.x - dx / length * trim, y = to.y - dy / length * trim }
         elements[#elements + 1] = line({ start, finish }, LINEAGE.COLOR, LINEAGE.WIDTH)
+    end
+
+    -- Back each spanned ring's stroke in the band's black after every line, leaving its middle open so the line still crosses it.
+    for _, position in ipairs(sortedKeys(spanned)) do
+        elements[#elements + 1] = ring(sessionLineage.center(position, parentOf), RING_RADIUS, BAND.COLOR, RING_WIDTH)
     end
     return elements
 end
