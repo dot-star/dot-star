@@ -1,6 +1,7 @@
 -- Go to the Space most in need of you on Option+N, in the order a closing session follows (`showSpacePosition.hopOrder`).
 require('follow_closed_full_screen_space')
 require('show_space_position')
+require('wait_for_modifiers_up')
 
 local function goToNextSpace()
     local focused = hs.spaces.focusedSpace()
@@ -12,7 +13,15 @@ local function goToNextSpace()
         return
     end
     print('goToNextSpace: Space ' .. focused .. ' -> ' .. next.space .. ' (' .. next.pickedBy .. ')')
-    followClosedFullScreenSpace.goTo(next.space, next.windowId)
+    if nextSpaceModifierTimer then
+        nextSpaceModifierTimer:stop()
+    end
+
+    -- Hold the timer globally: garbage collection drops an unreferenced timer before it fires.
+    nextSpaceModifierTimer = waitForModifiersUp.run(function(timedOut)
+        nextSpaceModifierTimer = nil
+        followClosedFullScreenSpace.goTo(next.space, next.windowId)
+    end)
 end
 
 hs.hotkey.bind({'option'}, 'n', goToNextSpace)
