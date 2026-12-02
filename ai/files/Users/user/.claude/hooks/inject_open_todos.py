@@ -292,7 +292,8 @@ def build_context(
         files = ", ".join(f"{os.path.relpath(path, base_dir)}: {count}" for path, count in sweepable.items())
         lines.append(
             f"Done todos: {done_count} checked-off {done_noun} already committed ({files}). "
-            "On `s`, prune them per the retire rule in `~/.dot-star/ai/contexts/todo-banking.md`."
+            "On `s`, prune them in a forked background agent per the retire rule in "
+            "`~/.dot-star/ai/contexts/todo-banking.md`."
             ""
         )
         closing_lines.append(f"🧹 {done_count} done {done_noun} ready to prune; reply **`[s]weep`** to sweep them.")
