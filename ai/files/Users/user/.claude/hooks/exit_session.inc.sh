@@ -72,6 +72,128 @@ print_held_worktrees() {
     done < <(print_touched_worktrees "${transcript_path}")
 }
 
+# Print the main checkout of each repo the session worked in, NUL-terminated
+# and deduplicated: the cwd's, plus the one behind every worktree the
+# transcript touched, since a land tears its worktree down but not its repo.
+print_session_repos() {
+    local cwd="$1"
+    local transcript_path="$2"
+    local path
+    local common_dir
+
+    while IFS= read -r -d '' path; do
+        if common_dir=$(git -C "${path}" rev-parse --path-format="absolute" --git-common-dir 2>/dev/null); then
+            printf '%s\0' "$(dirname -- "${common_dir}")"
+        fi
+    done < <(
+        printf '%s\0' "${cwd}"
+        while IFS= read -r -d '' path; do
+            printf '%s\0' "${path%/.claude/worktrees/*}"
+        done < <(print_touched_worktrees "${transcript_path}")
+    ) |
+        sort --zero-terminated --unique
+}
+
+# Succeed when GitHub requires a pull request to change <branch> on <remote>,
+# through branch protection or a ruleset. Fail on any other host or a failed
+# lookup, so an offline close still goes through.
+requires_pull_request() {
+    local repo="$1"
+    local remote="$2"
+    local branch="$3"
+    local url
+    local url_path
+    local owner_path
+    local slug
+    local ruleset_requires
+    local protection_requires
+
+    if ! url=$(git -C "${repo}" remote get-url "${remote}" 2>/dev/null); then
+        return 1
+    elif [[ "${url}" != *"github.com"* ]]; then
+        return 1
+    fi
+
+    # Keep the owner and name, the last two segments of an ssh or https URL.
+    url_path="${url%.git}"
+    owner_path="${url_path%/*}"
+    slug="${owner_path##*[:/]}/${url_path##*/}"
+
+    ruleset_requires=$(
+        gh api \
+            "repos/${slug}/rules/branches/${branch}" \
+            --jq 'any(.[]; .type == "pull_request")' \
+            2>/dev/null
+    ) || true
+    if [[ "${ruleset_requires}" == "true" ]]; then
+        return 0
+    fi
+
+    # Read classic protection too, which answers only an admin and 404s for everyone else.
+    protection_requires=$(
+        gh api \
+            "repos/${slug}/branches/${branch}/protection" \
+            --jq '.required_pull_request_reviews != null' \
+            2>/dev/null
+    ) || true
+    [[ "${protection_requires}" == "true" ]]
+}
+
+# Print "<repo>: <branch> is N ahead of <upstream>" when <repo>'s checked-out
+# branch holds commits no remote branch carries and GitHub only takes them
+# through a pull request, so a close would strand them. Print nothing otherwise.
+describe_unshipped_commits() {
+    local repo="$1"
+    local branch
+    local upstream
+    local ahead
+    local remote_branches
+
+    branch=$(git -C "${repo}" branch --show-current 2>/dev/null) || true
+    if [[ -z "${branch}" ]]; then
+        return 0
+    fi
+
+    # Skip a branch with no upstream, a local-only line nobody ships.
+    if ! upstream=$(git -C "${repo}" rev-parse --abbrev-ref "${branch}@{upstream}" 2>/dev/null); then
+        return 0
+    fi
+
+    ahead=$(git -C "${repo}" rev-list --count "${upstream}..${branch}")
+    if [[ "${ahead}" -eq 0 ]]; then
+        return 0
+    fi
+
+    # Count the commits shipped once any remote branch carries them, a pushed PR branch included.
+    remote_branches=$(
+        git -C "${repo}" for-each-ref \
+            --contains "${branch}" \
+            --format="%(refname)" \
+            "refs/remotes"
+    )
+    if [[ -n "${remote_branches}" ]]; then
+        return 0
+    fi
+
+    if ! requires_pull_request "${repo}" "${upstream%%/*}" "${upstream#*/}"; then
+        return 0
+    fi
+
+    echo "${repo}: ${branch} is ${ahead} ahead of ${upstream}"
+}
+
+# Print one line per repo the session worked in whose commits a close would
+# strand, per describe_unshipped_commits, or nothing when every one shipped.
+describe_session_unshipped_commits() {
+    local cwd="$1"
+    local transcript_path="$2"
+    local repo
+
+    while IFS= read -r -d '' repo; do
+        describe_unshipped_commits "${repo}"
+    done < <(print_session_repos "${cwd}" "${transcript_path}")
+}
+
 # Print the session's turn: "open" while running, "blocked" once a Stop hook
 # sent Claude back to work, "closed" once it ended, "none" before any prompt.
 # Compare at prompt time, after every parallel Stop hook has written its record.

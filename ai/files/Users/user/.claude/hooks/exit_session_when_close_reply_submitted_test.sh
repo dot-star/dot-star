@@ -2,8 +2,10 @@
 
 # Check that a bare `x` or `xx` closes the session at once, marking it for
 # prune and leaving its Space, except an `x` from a session holding a
-# worktree, which still reaches the model to land first. Check that a bare `z`
-# closes the same way from anywhere but leaves the session unmarked.
+# worktree, which still reaches the model to land first, and an `x` stranding
+# commits on a pull-request-only branch, which reaches the model to offer one.
+# Check that a bare `z` closes the same way from anywhere but leaves the
+# session unmarked.
 #
 # Run: bash ai/files/Users/user/.claude/hooks/exit_session_when_close_reply_submitted_test.sh
 
@@ -76,6 +78,30 @@ write_transcript() {
 }
 write_transcript "${HELD_TRANSCRIPT}" "${HELD_WORKTREE}"
 write_transcript "${GONE_TRANSCRIPT}" "${SANDBOX}/other/.claude/worktrees/gone"
+
+# Build a main checkout one commit ahead of a remote whose path reads as
+# GitHub, and stub `gh` to answer whether that branch takes only pull requests.
+SHIP_REMOTE="${SANDBOX}/github.com/owner/name.git"
+SHIP_REPO="${SANDBOX}/ship"
+git init --quiet --bare "${SHIP_REMOTE}"
+git clone --quiet "${SHIP_REMOTE}" "${SHIP_REPO}" 2>/dev/null
+for message in "shipped" "unshipped"; do
+    git -C "${SHIP_REPO}" \
+        -c user.name="test" \
+        -c user.email="test@example.com" \
+        commit \
+        --quiet \
+        --allow-empty \
+        --message="${message}"
+    if [[ "${message}" == "shipped" ]]; then
+        git -C "${SHIP_REPO}" push --quiet --set-upstream "origin" "HEAD" 2>/dev/null
+    fi
+done
+
+mkdir --parents "${SANDBOX}/bin"
+printf '#!/usr/bin/env bash\nif [[ "$2" == "repos/owner/name/rules/branches/"* ]]; then\n    echo "${GH_STUB_REQUIRES_PR}"\nelse\n    exit 1\nfi\n' >"${SANDBOX}/bin/gh"
+chmod +x "${SANDBOX}/bin/gh"
+export PATH="${SANDBOX}/bin:${PATH}"
 
 failures=0
 
@@ -167,6 +193,10 @@ assert_close "x holding a worktree in another repo reaches the model" \
     "x" "${REPO}" "idle" "${HELD_TRANSCRIPT}" "exit 0, unmarked, stayed"
 assert_close "x after its other-repo worktree was torn down closes at once" \
     "x" "${REPO}" "idle" "${GONE_TRANSCRIPT}" "exit 143, marked, hopped"
+GH_STUB_REQUIRES_PR="true" assert_close "x stranding commits on a pull-request-only branch reaches the model" \
+    "x" "${SHIP_REPO}" "idle" "${NO_TRANSCRIPT}" "exit 0, unmarked, stayed"
+GH_STUB_REQUIRES_PR="false" assert_close "x ahead of a branch taking direct pushes closes at once" \
+    "x" "${SHIP_REPO}" "idle" "${NO_TRANSCRIPT}" "exit 143, marked, hopped"
 assert_close "x mid-turn in a main checkout reaches the model" \
     "x" "${REPO}" "mid-turn" "${NO_TRANSCRIPT}" "exit 0, unmarked, stayed"
 assert_close "xx mid-turn reaches the model" \

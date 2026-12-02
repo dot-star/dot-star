@@ -4,8 +4,10 @@
 # submitted, when the close owes no work, so the window goes without waiting on
 # a model reply. An `x` from a session holding a git worktree still reaches the
 # model, since it lands the worktree first. So does an `x` or `xx` sent while a turn is still
-# running, so the close waits for that turn's work. Writes the prune mark the
-# model would have, so prune.sh still sweeps the session.
+# running, so the close waits for that turn's work. So does an `x` that would
+# strand commits GitHub only takes through a pull request, so the close Stop
+# hook can block it. Writes the prune mark the model would have, so prune.sh
+# still sweeps the session.
 #
 # A bare `z` closes the same way from anywhere, worktree included, but writes
 # no prune mark, so the worktree and the session both stay for a later resume.
@@ -68,6 +70,14 @@ is_holding_worktree() {
     return 1
 }
 
+# Succeed when a repo the session worked in holds commits a close would strand.
+is_stranding_commits() {
+    local unshipped
+
+    unshipped=$(describe_session_unshipped_commits "${cwd}" "${transcript_path}")
+    [[ -n "${unshipped}" ]]
+}
+
 # Succeed when the prompt closes the session without any work left for the model.
 is_close_owing_no_work() {
     if [[ "${turn_before}" == "open" ]]; then
@@ -83,6 +93,8 @@ is_close_owing_no_work() {
     elif is_inside_worktree; then
         return 1
     elif is_holding_worktree; then
+        return 1
+    elif is_stranding_commits; then
         return 1
     else
         return 0

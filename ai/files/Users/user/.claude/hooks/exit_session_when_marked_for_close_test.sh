@@ -2,7 +2,8 @@
 
 # Check that the hook signals its claude ancestor and touches claude_run's
 # close-requested marker only when the session carries a prune or close mark,
-# leaving the Space and deleting the mark only for a close mark.
+# leaving the Space and deleting the mark only for a close mark. Check that a
+# pruned close stranding commits on a pull-request-only branch blocks instead.
 #
 # Run: bash ai/files/Users/user/.claude/hooks/exit_session_when_marked_for_close_test.sh
 
@@ -210,6 +211,86 @@ else
     echo "✗ close deletes the close mark, so a resumed session stays open"
     failures=$((failures + 1))
 fi
+
+# Build a main checkout one commit ahead of a remote whose path reads as
+# GitHub, and stub `gh` to answer whether that branch takes only pull requests.
+SHIP_REMOTE="${SANDBOX}/github.com/owner/name.git"
+SHIP_REPO="${SANDBOX}/ship"
+git init --quiet --bare "${SHIP_REMOTE}"
+git clone --quiet "${SHIP_REMOTE}" "${SHIP_REPO}" 2>/dev/null
+for message in "shipped" "unshipped"; do
+    git -C "${SHIP_REPO}" \
+        -c user.name="test" \
+        -c user.email="test@example.com" \
+        commit \
+        --quiet \
+        --allow-empty \
+        --message="${message}"
+    if [[ "${message}" == "shipped" ]]; then
+        git -C "${SHIP_REPO}" push --quiet --set-upstream "origin" "HEAD" 2>/dev/null
+    fi
+done
+
+mkdir --parents "${SANDBOX}/bin"
+printf '#!/usr/bin/env bash\nif [[ "$2" == "repos/owner/name/rules/branches/"* ]]; then\n    echo "${GH_STUB_REQUIRES_PR}"\nelse\n    exit 1\nfi\n' >"${SANDBOX}/bin/gh"
+chmod +x "${SANDBOX}/bin/gh"
+export PATH="${SANDBOX}/bin:${PATH}"
+
+assert_ship_check() {
+    # Stop a pruned session in the ship repo with `gh` answering <requires_pr>,
+    # and compare "<exit status>, <decision>, <mark>" against <expected>.
+    local label="$1"
+    local requires_pr="$2"
+    local expected="$3"
+
+    rm --force -- "${STOP_BLOCKED}"
+    : >"${OPEN_TURN}"
+    touch -- "${MARK}"
+
+    local input
+    input="$(jq \
+        --null-input \
+        --compact-output \
+        --arg sid "${SESSION_ID}" \
+        --arg cwd "${SHIP_REPO}" \
+        --arg message "${LAST_MESSAGE}" \
+        '{session_id: $sid, hook_event_name: "Stop", cwd: $cwd, transcript_path: "", last_assistant_message: $message}')"
+
+    local output
+    output="$(
+        GH_STUB_REQUIRES_PR="${requires_pr}" \
+            "${FAKE_CLAUDE}" -c 'bash "$1" <<<"$2"; sleep 3' _ "${HOOK}" "${input}" 2>/dev/null
+    )"
+    local status=$?
+
+    local decision="none"
+    if [[ -n "${output}" ]]; then
+        decision="$(jq --raw-output '.decision' <<<"${output}")"
+    fi
+
+    local mark_state="unmarked"
+    if [[ -e "${MARK}" ]]; then
+        mark_state="marked"
+    fi
+
+    local actual="exit ${status}, ${decision}, ${mark_state}"
+    if [[ "${actual}" == "${expected}" ]]; then
+        echo "✓ ${label}"
+    else
+        echo "✗ ${label}"
+        echo "    expected: ${expected}"
+        echo "    actual:   ${actual}"
+        failures=$((failures + 1))
+    fi
+}
+
+assert_ship_check "close stranding commits on a pull-request-only branch blocks and drops the mark" \
+    "true" "exit 0, block, unmarked"
+assert_ship_check "close ahead of a branch taking direct pushes goes through" \
+    "false" "exit 143, none, marked"
+git -C "${SHIP_REPO}" push --quiet "origin" "HEAD:refs/heads/pr" 2>/dev/null
+assert_ship_check "close after the commits reach a remote branch goes through" \
+    "true" "exit 143, none, marked"
 
 rm --force -- "${MARK}" "${CLOSE_MARK}" "${OPEN_TURN}" "${STATE}" "${STOP_BLOCKED}"
 rm -r -- "${SANDBOX}"
