@@ -30,6 +30,7 @@
   -
 -
   -
+  - A test that writes to the real repo's config instead of its scratch repo leaves every later session committing as the test.
   -
   -
   -

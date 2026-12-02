@@ -27,6 +27,10 @@ git config --global push.autoSetupRemote true
 
 # Track a remote branch only when its name matches, so `git checkout -B <branch> origin/main` leaves <branch> with no upstream instead of pointing a bare `git push` at main.
 git config --global branch.autoSetupMerge simple
+
+# Block a commit made under a test identity in every repo; a config hook runs alongside each repo's own `pre-commit`.
+git config --global hook.check-commit-identity-is-real.event "pre-commit"
+git config --global hook.check-commit-identity-is-real.command "bash '${DOT_STAR_ROOT}/tools/version_control/check_commit_identity_is_real.sh'"
 bt_pop
 
 if [[ "${OSTYPE}" == "darwin"* ]]; then

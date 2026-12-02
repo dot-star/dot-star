@@ -8,6 +8,13 @@ repos:
         files: ^ai/files/Users/user/\.claude/(settings\.json|settings_test\.py|settings_test_cases\.json|hooks/)
         pass_filenames: false
 
+      - id: commit-identity-is-real-tests
+        name: commit identity is real tests
+        language: system
+        entry: bash tools/version_control/check_commit_identity_is_real_test.sh
+        files: ^tools/version_control/check_commit_identity_is_real
+        pass_filenames: false
+
       - id: doc-pointers-resolve
         name: doc pointers resolve
         language: system
