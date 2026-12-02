@@ -527,6 +527,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - 🐛 gap (a spot no check covers, where a bug could slip in: a missing test, an unhandled case; nothing is broken yet, so never 🔴 or 🟡): `🐛 One gap: no test covers <case>.`
   - ⏳ loose end (work that waits on the user's call and costs nothing while it waits: a commit not yet landed, a worktree still open; never 🔴): `⏳ One thing is still open: <commit> hasn't been landed.`
   - 🔴 warning / blocker (something costs the reader now: a needed step left undone, a state that bites if ignored; a harmless heads-up is 🔄 and a loose end is ⏳, never 🔴): `🔴 Lockfile changed; skipping auto-stash.`
+  - 🟠 top tier of a ranked list (items graded by weight on the 🟠/🟡/🟢 scale, such as design points for code not yet written; nothing costs the reader yet, so never 🔴): `🟠 Pop the stash you made, not the last one.`
   - 💥 hard failure / error (something broke): `💥 Tests failed: 3 of 47 assertions did not pass.`
   - 🟢 step succeeded (intermediate success): `🟢 Tests pass, ready to land.`
   - ✅ success: the overall task or work verified and succeeded, not the session-done signal: `✅ All tests green, change works end to end.`

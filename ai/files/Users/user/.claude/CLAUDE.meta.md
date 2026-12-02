@@ -527,6 +527,7 @@
   - A gap names a risk, not a failure: 🔴 would cry wolf over code that works today, and 🟡 already means caution in pass/fail checklists, so borrowing it for a sentence blurs the two scales. The bug emoji says what the gap lets through.
   - 🔴 read too harsh for a finished commit waiting to land: it signals damage where nothing is wrong. An hourglass says "waiting on you" without alarm, and it matches the ⏳ already labeling the unstaged later commits of a series menu.
   - Narrowed from "a step skipped" to a needed step left undone: a step skipped because it already happened is the 💾 case above, and a red alert over it trains the reader to ignore 🔴.
+  - Traffic lights read well as a weight scale over a list, but red at the top made a design point for unwritten code look like something already broken. Orange keeps the scale and still ranks above yellow without the alarm.
   -
   -
   -
