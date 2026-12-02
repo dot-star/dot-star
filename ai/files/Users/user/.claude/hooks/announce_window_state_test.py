@@ -22,6 +22,8 @@ import announce_window_state_records
 
 SESSION_ID = "12345678-90ab-cdef-1234-567890abcdef"
 PARENT_SESSION_ID = "abcdef12-3456-7890-abcd-ef1234567890"
+AGENT_ID = "a1234567890abcdef"
+TOOL_USE_ID = "toolu_0123456789abcdef"
 
 
 class NotificationTest(unittest.TestCase):
@@ -67,6 +69,38 @@ class NotificationTest(unittest.TestCase):
         """Ensure main skips the announcement when the notification carries no type."""
         self.notify({"message": "Something happened"})
         self.on_waiting.assert_not_called()
+
+
+class EventIdentityTest(unittest.TestCase):
+    """Test the `event_identity` function."""
+
+    def test_names_the_subagent_inside_the_session(self) -> None:
+        """Ensure event_identity logs the agent id beside the session id when a subagent fires the event."""
+        line = announce_window_state.event_identity(
+            event_name="PostToolUse",
+            event={
+                "agent_id": AGENT_ID,
+                "agent_type": "fork",
+                "session_id": SESSION_ID,
+                "tool_name": "Bash",
+                "tool_use_id": TOOL_USE_ID,
+            },
+        )
+        self.assertEqual(
+            line,
+            f"event PostToolUse: session_id={SESSION_ID} agent_id={AGENT_ID} agent_type=fork tool_name=Bash tool_use_id={TOOL_USE_ID} notification_type=-",
+        )
+
+    def test_dashes_the_fields_the_main_thread_lacks(self) -> None:
+        """Ensure event_identity logs a dash for each field when the main thread's event carries none of them."""
+        line = announce_window_state.event_identity(
+            event_name="Stop",
+            event={"session_id": SESSION_ID},
+        )
+        self.assertEqual(
+            line,
+            f"event Stop: session_id={SESSION_ID} agent_id=- agent_type=- tool_name=- tool_use_id=- notification_type=-",
+        )
 
 
 class ForkParentTest(unittest.TestCase):

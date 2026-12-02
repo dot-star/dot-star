@@ -94,6 +94,33 @@ def on_waiting(
     focus_window(session=session)
 
 
+def event_identity(
+    event_name: str,
+    event: dict[str, Any],
+) -> str:
+    """
+    Returns a log line naming who fired the event: the session, the agent inside it and the call.
+
+    Subagents (e.g. an `Agent` fork) share their parent's `session_id` and add
+    their own `agent_id`, so the pair tells apart events the session id alone merges.
+
+    :param event_name: Hook event name (e.g. "PermissionRequest").
+    :param event: Hook payload; a field it lacks logs as "-".
+    :return: One line of `key=value` pairs.
+    """
+    fields = [
+        "session_id",
+        "agent_id",
+        "agent_type",
+        "tool_name",
+        "tool_use_id",
+        "notification_type",
+    ]
+    pairs = " ".join(f"{field}={event.get(field) or '-'}" for field in fields)
+
+    return f"event {event_name}: {pairs}"
+
+
 def main() -> None:
     event_name = sys.argv[1] if len(sys.argv) > 1 else ""
 
@@ -103,6 +130,7 @@ def main() -> None:
         event = {}
 
     session = Session(id=event.get("session_id", ""))
+    log(event_identity(event_name=event_name, event=event))
 
     if event_name == "SessionStart":
         log(f"SessionStart: objective={objective(session=session)!r}")
