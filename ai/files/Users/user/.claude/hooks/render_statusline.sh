@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 #
 # statusLine hook: prints adjacent bracketed segments of the form
-#   [<context-size>][<supplemental-size>][<worktree-name>][<title> • <objective>]
+#   [<context-size>][<supplemental-size>][<worktree-name>][<title> • <objective>][<short-session-id>]
 # Each bracket is optional. The title/objective bracket renders whichever of
 # title / objective is present; both together are joined with " • ". The bullet
 # never appears in a title or summary, so it can't be misread as their content
 # the way a hyphen can.
 #
 # Sources:
+#   - short-session-id: name of the session-scoped dir /tmp/claude/<sid>, so the bar
+#                matches a Finder window open on that dir
 #   - context:   prompt tokens of the last main-chain assistant turn in the
 #                transcript, flagged ⚠️ past CONTEXT_WARN_TOKENS, 🚨 past
 #                CONTEXT_ALERT_TOKENS and ‼️ past CONTEXT_CRITICAL_TOKENS
@@ -317,6 +319,13 @@ if [ "${supplemental_bytes}" -gt "${CLAUDE_SUPPLEMENTAL_WARN_BYTES}" ]; then
     fi
 fi
 
+# Show the session dir's own name rather than re-abbreviating the id, so the bar
+# always matches the folder claude_session_dir created.
+session_segment=""
+if [ -n "${sid_dir}" ]; then
+    session_segment="[${sid_dir##*/}]"
+fi
+
 out="${context_segment}${supplemental_segment}"
 if [ -n "${worktree_name}" ]; then
     out+="[${cyan}${worktree_name}${reset}]"
@@ -329,6 +338,9 @@ elif [ -n "${title}" ]; then
 elif [ -n "${objective}" ]; then
     out+="[${objective}]"
 fi
+
+# Trail with the session id: it's looked up least often of the segments.
+out+="${session_segment}"
 
 if [ -n "${out}" ]; then
     printf '%s%s%s\n' "${session_bg}" "${out}" $'\033[0m'
