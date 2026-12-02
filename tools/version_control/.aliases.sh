@@ -1790,6 +1790,7 @@ rc_push_rebase_onto_remote() {
     local branch="${2}"
     local incoming
     local noun
+    local stash
 
     # List what the rebase pulls in, so the next `s` review isn't the first sight of it.
     incoming="$(git rev-list --count HEAD..FETCH_HEAD)"
@@ -1802,16 +1803,186 @@ rc_push_rebase_onto_remote() {
     echo
     echo -e "Remote \"${remote}\" has \033[1;36m${incoming}\033[0m incoming ${noun}:"
     git --no-pager log --format='    %C(auto)%h %s' HEAD..FETCH_HEAD
+
+    # Set uncommitted edits aside under their own hash, since `git pull --rebase`
+    # refuses a dirty tree and the shared stash stack's top may be another checkout's.
+    stash="$(git stash create)"
+    if [[ -n "${stash}" ]]; then
+        git stash store \
+            --message="pus: edits set aside to rebase onto ${remote}/${branch}" \
+            "${stash}"
+        git reset \
+            --hard \
+            --quiet
+        echo "Stashed uncommitted edits as ${stash}"
+    fi
+
     echo "Rebasing onto ${remote}/${branch}..."
     git_pull_rebase "${remote}" "${branch}"
 
     # Judge the rebase by whether the remote tip now sits under HEAD, since the
-    # helper's pipe hides git's exit status.
-    if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+    # helper's pipe hides git's exit status. Check for a stopped rebase first: its
+    # HEAD already sits on the remote tip.
+    if rc_push_is_rebasing; then
+        rc_push_report_rebase_conflict "${remote}" "${branch}" "${stash}"
+    elif ! git merge-base --is-ancestor FETCH_HEAD HEAD; then
+        rc_push_report_unfinished_rebase "${remote}" "${branch}" "${stash}"
+    elif [[ -z "${stash}" ]]; then
+        echo -e "\033[1;32mRebased\033[0m onto ${remote}/${branch}; run \`s\` and then \`pus\` again"
+    elif rc_push_restore_stash "${stash}"; then
         echo -e "\033[1;32mRebased\033[0m onto ${remote}/${branch}; run \`s\` and then \`pus\` again"
     else
-        echo -e "\033[1;31mERROR:\033[0m Rebase onto ${remote}/${branch} didn't finish; resolve it, then run \`s\` and \`pus\` again"
+        rc_push_report_stash_conflict "${remote}" "${branch}" "${stash}"
     fi
+}
+
+rc_push_report_unfinished_rebase() {
+    local remote="${1}"
+    local branch="${2}"
+    local stash="${3}"
+
+    echo -e "\033[1;31mERROR:\033[0m Rebase onto ${remote}/${branch} didn't finish; resolve it, then run \`s\` and \`pus\` again"
+
+    # Put the edits straight back, since a rebase that never started left the tree as it was.
+    if [[ -z "${stash}" ]]; then
+        return
+    elif ! rc_push_restore_stash "${stash}"; then
+        echo "    Your uncommitted edits are still stashed as ${stash}"
+    fi
+}
+
+# Return 0 when a rebase stopped partway, waiting on a conflict.
+rc_push_is_rebasing() {
+    if [[ -d "$(git rev-parse --git-path rebase-merge)" ]]; then
+        return 0
+    elif [[ -d "$(git rev-parse --git-path rebase-apply)" ]]; then
+        return 0
+    fi
+
+    return 1
+}
+
+# Return 0 when no tracked file differs from HEAD.
+rc_push_tree_is_clean() {
+    local changes
+
+    changes="$(
+        git status \
+            --porcelain \
+            --untracked-files=no
+    )"
+    if [[ -n "${changes}" ]]; then
+        return 1
+    fi
+
+    return 0
+}
+
+# Drop the stash entry holding <stash>, found by hash rather than by position,
+# since another checkout may have pushed onto the shared stack meanwhile.
+rc_push_drop_stash() {
+    local stash="${1}"
+    local entry
+    local hash
+
+    while read -r entry hash; do
+        if [[ "${hash}" == "${stash}" ]]; then
+            git stash drop --quiet "${entry}"
+            return 0
+        fi
+    done < <(git stash list --format='%gd %H')
+
+    return 1
+}
+
+# Apply <stash> and drop it, keeping staged edits staged. Return 1 on a conflict,
+# leaving the stash entry in place so the edits stay recoverable.
+rc_push_restore_stash() {
+    local stash="${1}"
+
+    # Silence a refused index rebuild, since the plain apply below takes over.
+    if git stash apply \
+        --index \
+        --quiet \
+        "${stash}" 2>/dev/null; then
+        rc_push_drop_stash "${stash}"
+        return 0
+    elif ! rc_push_tree_is_clean; then
+        return 1
+    fi
+
+    # Fall back to a plain apply, unstaging the edits, when the index can't be rebuilt.
+    if git stash apply --quiet "${stash}"; then
+        rc_push_drop_stash "${stash}"
+        return 0
+    fi
+
+    return 1
+}
+
+# Return 0 when a Claude session can take over this terminal: never inside
+# Claude's own tool calls, where an interactive session would hang.
+rc_push_can_launch_claude() {
+    if [[ -n "${CLAUDECODE:-}" ]]; then
+        return 1
+    elif [[ ! -t 0 ]]; then
+        return 1
+    elif [[ ! -t 1 ]]; then
+        return 1
+    fi
+
+    return 0
+}
+
+# Open a Claude session preloaded with <prompt>, or print the command to open one
+# where this terminal can't host it. Keep <prompt> free of single quotes, so the
+# printed command pastes as is.
+rc_push_hand_conflict_to_claude() {
+    local prompt="${1}"
+
+    if rc_push_can_launch_claude; then
+        echo "Opening a Claude session to resolve it..."
+        claude "${prompt}"
+    else
+        echo "    Hand it to Claude with:"
+        echo "    claude '${prompt}'"
+    fi
+}
+
+rc_push_report_rebase_conflict() {
+    local remote="${1}"
+    local branch="${2}"
+    local stash="${3}"
+    local prompt
+
+    echo -e "\033[1;31mERROR:\033[0m Rebase onto ${remote}/${branch} stopped on a conflict; resolve it, then run \`s\` and \`pus\` again"
+    prompt="\`pus\` rebased my branch onto ${remote}/${branch} and the rebase stopped on a conflict. Resolve it and finish with \`git rebase --continue\`. Leave the result unpushed."
+    if [[ -n "${stash}" ]]; then
+        echo "    Your uncommitted edits are stashed as ${stash}"
+        prompt+=" Once the rebase is done, restore my uncommitted edits with \`git stash apply --index ${stash}\` and drop that stash entry, found by its hash in \`git stash list --format=\"%gd %H\"\`."
+    fi
+
+    rc_push_hand_conflict_to_claude "${prompt}"
+}
+
+rc_push_report_stash_conflict() {
+    local remote="${1}"
+    local branch="${2}"
+    local stash="${3}"
+    local conflicted
+    local prompt
+
+    conflicted="$(
+        git diff \
+            --name-only \
+            --diff-filter=U |
+            tr '\n' ' '
+    )"
+    conflicted="${conflicted% }"
+    echo -e "\033[1;31mERROR:\033[0m Rebased onto ${remote}/${branch}, but your uncommitted edits conflict with it; they stay stashed as ${stash}"
+    prompt="I just popped a stash that conflicted: \`pus\` rebased my branch onto ${remote}/${branch}, then restoring my uncommitted edits (stash ${stash}) conflicted in: ${conflicted}. Resolve the conflicts, keeping my edits uncommitted, then drop that stash entry, found by its hash in \`git stash list --format=\"%gd %H\"\`. Leave everything uncommitted and unpushed."
+
+    rc_push_hand_conflict_to_claude "${prompt}"
 }
 
 # Return 0 when every remote commit the reviewed HEAD lacks has a patch-identical

@@ -361,32 +361,127 @@ else
     pass "rejected push: rebased onto public/master without pushing again"
 fi
 
-# Leave the rebase unfinished: a dirty tracked file makes `git pull --rebase` refuse.
+# Land a commit on the remote that sets <file> to <content>.
+push_contributor_file_commit() {
+    local label="${1}"
+    local file="${2}"
+    local content="${3}"
+
+    git -C ../contributor pull --quiet origin master
+    echo "${content}" >"../contributor/${file}"
+    git -C ../contributor add "${file}"
+    push_contributor_commit "${label}"
+}
+
+# Run the real guard for the stash cases, since the sneaked-in commit would
+# commit the very edits they set aside.
+rc_push_guard() {
+    real_rc_push_guard
+}
+
+# Stash a staged edit around the rebase, leaving another checkout's stash alone.
 echo "tracked" >tracked.txt
-git add tracked.txt
+echo "other" >other.txt
+git add tracked.txt other.txt
 commit "add tracked"
 git push --quiet public master
-echo "dirty" >tracked.txt
-push_contributor_commit "dirty bot work"
+echo "another checkout's edit" >other.txt
+git stash push \
+    --quiet \
+    --message="another checkout's"
+unrelated="$(git rev-parse refs/stash)"
+push_contributor_commit "bot work beside a staged edit"
 remote_tip="$(git --git-dir=../public.git rev-parse refs/heads/master)"
-commit "reviewed dirty"
+commit "reviewed staged"
+echo "staged" >tracked.txt
+git add tracked.txt
+rc_push_guard_stamp
+
+output="$(rc_push public 2>&1)"
+output="$(uncolored "${output}")"
+if [[ "${output}" != *"Remote \"public\" has 1 incoming commit:"* ]]; then
+    fail "staged edit: single incoming commit not counted in the singular: ${output}"
+elif ! git merge-base --is-ancestor "${remote_tip}" HEAD; then
+    fail "staged edit: HEAD not rebased onto public/master: ${output}"
+elif [[ "$(git diff --cached --name-only)" != "tracked.txt" ]]; then
+    fail "staged edit: tracked.txt not staged after the rebase: ${output}"
+elif [[ "$(<tracked.txt)" != "staged" ]]; then
+    fail "staged edit: tracked.txt lost the edit"
+elif [[ "$(git stash list --format='%H')" != "${unrelated}" ]]; then
+    fail "staged edit: stash stack isn't just the other checkout's entry: $(git stash list)"
+elif [[ "${output}" != *"run \`s\` and then \`pus\` again"* ]]; then
+    fail "staged edit: no hint to review and push again: ${output}"
+else
+    pass "staged edit: rebased and restored staged, other stash untouched"
+fi
+git reset \
+    --quiet \
+    --hard
+git push --quiet public master
+
+# Conflict the restored edit with an incoming commit to the same file.
+echo "mine" >tracked.txt
+push_contributor_file_commit "bot edits tracked" tracked.txt "theirs"
+remote_tip="$(git --git-dir=../public.git rev-parse refs/heads/master)"
+commit "reviewed stash conflict"
+rc_push_guard_stamp
+
+output="$(rc_push public 2>&1)"
+output="$(uncolored "${output}")"
+if ! git merge-base --is-ancestor "${remote_tip}" HEAD; then
+    fail "stash conflict: HEAD not rebased onto public/master: ${output}"
+elif [[ "$(git diff --name-only --diff-filter=U)" != "tracked.txt" ]]; then
+    fail "stash conflict: tracked.txt not left conflicted: $(git status --porcelain)"
+elif [[ "$(git stash list --format='%H' | wc -l | tr -d ' ')" != "2" ]]; then
+    fail "stash conflict: stash entry dropped despite the conflict: $(git stash list)"
+elif [[ "${output}" != *"claude "*"I just popped a stash that conflicted"*"tracked.txt"* ]]; then
+    fail "stash conflict: no Claude handoff naming the file: ${output}"
+else
+    pass "stash conflict: stash kept, handoff to Claude printed"
+fi
+git reset \
+    --quiet \
+    --hard
+git stash drop --quiet
+git push --quiet public master
+
+# Stop the rebase itself on a conflict, with a dirty edit stashed beside it.
+echo "local" >tracked.txt
+git add tracked.txt
+commit "local edits tracked"
+push_contributor_file_commit "bot edits tracked again" tracked.txt "remote"
+remote_tip="$(git --git-dir=../public.git rev-parse refs/heads/master)"
+echo "dirty" >other.txt
 rc_push_guard_stamp
 
 output="$(rc_push public 2>&1)"
 status="${?}"
 output="$(uncolored "${output}")"
 if [[ "${status}" -eq 0 ]]; then
-    fail "unfinished rebase: rc_push succeeded"
-elif [[ "${output}" != *"Remote \"public\" has 1 incoming commit:"* ]]; then
-    fail "unfinished rebase: single incoming commit not counted in the singular: ${output}"
-elif git merge-base --is-ancestor "${remote_tip}" HEAD; then
-    fail "unfinished rebase: HEAD rebased anyway"
-elif [[ "${output}" != *"didn't finish"* ]]; then
-    fail "unfinished rebase: no error naming it: ${output}"
+    fail "rebase conflict: rc_push succeeded"
+elif [[ "$(git --git-dir=../public.git rev-parse refs/heads/master)" != "${remote_tip}" ]]; then
+    fail "rebase conflict: pushed anyway"
+elif ! rc_push_is_rebasing; then
+    fail "rebase conflict: no rebase left waiting: ${output}"
+elif [[ "$(git stash list --format='%H' | wc -l | tr -d ' ')" != "2" ]]; then
+    fail "rebase conflict: stash restored mid-rebase: $(git stash list)"
+elif [[ "${output}" != *"stopped on a conflict"*"claude "*"git stash apply --index"* ]]; then
+    fail "rebase conflict: no Claude handoff naming the stash: ${output}"
 else
-    pass "unfinished rebase: reported as unfinished"
+    pass "rebase conflict: stash kept until the rebase is done, handoff printed"
 fi
-git checkout --quiet -- tracked.txt
+git rebase --abort
+git stash drop --quiet
+git reset \
+    --quiet \
+    --hard \
+    public/master
+
+# Restore the sneaked-in commit for the cases below.
+rc_push_guard() {
+    real_rc_push_guard || return 1
+    commit "sneaked in"
+}
 
 # Reject for a reason other than the remote being ahead.
 git pull --quiet --rebase public master
