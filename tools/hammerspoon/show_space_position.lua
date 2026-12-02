@@ -281,6 +281,7 @@ local SETTLE_SECONDS = 1
 local pinCanvasesToSpaces = require('pin_canvases_to_spaces')
 -- Load the alternate clock first, whose update_clock_position re-places it beside the dots' column.
 require('display_alternate_clock')
+require('remember_focused_windows')
 local numberedSpaceKeys = require('numbered_space_keys')
 local spaceTypes = require('space_types')
 
@@ -1950,7 +1951,7 @@ local function focusSpace(
 )
     local window = nil
     if windowId ~= nil then
-        window = hs.window.get(windowId)
+        window = rememberedWindows.find(windowId)
     end
     if window then
         window:focus()

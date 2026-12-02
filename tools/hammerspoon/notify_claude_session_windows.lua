@@ -1,12 +1,14 @@
 -- Post the Claude window hook's notifications, one per terminal window, each raising its window when clicked.
 -- Tag each notification with its window so a later post finds and replaces it, even after a config reload empties Lua state.
+require('remember_focused_windows')
+
 local claudeSessionNotifications = {}
 
 local TAG_PREFIX = 'claude-session:'
 
 -- Focus the window, falling back to activating its app when the window is gone or sits in a background tab.
 function claudeSessionNotifications.raise(windowId, bundleId)
-    local window = hs.window.get(windowId)
+    local window = rememberedWindows.find(windowId)
     if window ~= nil then
         window:focus()
         return 'raised window ' .. windowId

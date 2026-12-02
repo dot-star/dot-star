@@ -20,6 +20,7 @@ local DEFAULT_NUMBERS = {
 local SETTINGS_PREFIX = 'follow_closed_full_screen_space.'
 local RECEIVED_SIZE = { w = 220, h = 56 }
 
+require('remember_focused_windows')
 require('show_space_position')
 
 followClosedFullScreenSpace = {}
@@ -142,11 +143,12 @@ end
 function followClosedFullScreenSpace.goTo(target, windowId)
     local window = nil
     if windowId ~= nil then
-        window = hs.window.get(windowId)
+        window = rememberedWindows.find(windowId)
     end
     if window ~= nil then
         window:focus()
     else
+        log('goTo: no reachable window ' .. tostring(windowId) .. ' for Space ' .. target .. ', going through Mission Control')
         hs.spaces.gotoSpace(target)
     end
 end

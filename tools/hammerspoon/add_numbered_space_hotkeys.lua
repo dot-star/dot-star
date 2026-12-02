@@ -2,6 +2,7 @@
 -- Jump to the first desktop with Ctrl+0, since Ctrl+1 no longer reaches it.
 -- Leave a press for a Space that doesn't exist to the focused app.
 require('follow_closed_full_screen_space')
+require('remember_focused_windows')
 local numberedSpaceKeys = require('numbered_space_keys')
 
 local function digitOf(keyCode)
@@ -26,7 +27,7 @@ end
 -- Return a window on the Space, since focusing it slides there faster than the Mission Control jump.
 local function windowOn(space)
     for _, windowId in ipairs(hs.spaces.windowsForSpace(space) or {}) do
-        if hs.window.get(windowId) ~= nil then
+        if rememberedWindows.find(windowId) ~= nil then
             return windowId
         end
     end
