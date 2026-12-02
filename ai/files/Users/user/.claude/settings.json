@@ -156,6 +156,10 @@
           {
             "command": "${HOME}/.claude/hooks/block_pipe_over_native_flag.sh",
             "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/ask_before_each_github_comment.py",
+            "type": "command"
           }
         ],
         "matcher": "Bash"
