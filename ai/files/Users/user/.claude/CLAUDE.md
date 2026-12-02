@@ -464,7 +464,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
 
   **Pre-send check**, run on every message that names a loose end, not only on ones already shaped as a menu:
 
-    1. Does the message name a loose end? A 🔄 heads-up, a 🔴 blocker, or a trailing note in any wording (left alone, still needs, untouched code) names one; flagging it as deliberately-not-done doesn't make it less of a loose end.
+    1. Does the message name a loose end? A ⏳ loose end, a 🔄 heads-up, a 🔴 blocker or a trailing note in any wording (left alone, still needs, untouched code) names one; flagging it as deliberately-not-done doesn't make it less of a loose end.
     2. Is there a 📋 **`[b]ank`** row? Add one if not.
     3. Could you close the loose end yourself? Then ⚡ **`[n]ow`** goes above the 📋 row. Drop it only per the not-yours-to-close exception below; choosing not to touch the code isn't that exception.
     4. Does the loose end trace to a cause you could fix too (a rule, a generator, a fragile approach)? Then 🔧 **`[i]mplement`** goes below the ⚡ row, per the cause-fix rule below.
@@ -525,7 +525,8 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - 💾 already done (a step that's moot because an earlier turn did it: a skeleton committed ahead of its change, a file already in place; nothing is owed, so never 🔴): `💾 Meta skeleton already committed in an earlier turn.`
   - ❓🤷 unconfirmed / inferred (a fact not found or a guess at a cause; nothing is broken, so never 🔴): `❓🤷 Couldn't find <thing>.`
   - 🐛 gap (a spot no check covers, where a bug could slip in: a missing test, an unhandled case; nothing is broken yet, so never 🔴 or 🟡): `🐛 One gap: no test covers <case>.`
-  - 🔴 warning / blocker (something costs the reader now: a needed step left undone, a state that bites if ignored; a harmless heads-up is 🔄, never 🔴): `🔴 Lockfile changed; skipping auto-stash.`
+  - ⏳ loose end (work that waits on the user's call and costs nothing while it waits: a commit not yet landed, a worktree still open; never 🔴): `⏳ One thing is still open: <commit> hasn't been landed.`
+  - 🔴 warning / blocker (something costs the reader now: a needed step left undone, a state that bites if ignored; a harmless heads-up is 🔄 and a loose end is ⏳, never 🔴): `🔴 Lockfile changed; skipping auto-stash.`
   - 💥 hard failure / error (something broke): `💥 Tests failed: 3 of 47 assertions did not pass.`
   - 🟢 step succeeded (intermediate success): `🟢 Tests pass, ready to land.`
   - ✅ success: the overall task or work verified and succeeded, not the session-done signal: `✅ All tests green, change works end to end.`
