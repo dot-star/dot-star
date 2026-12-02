@@ -16,10 +16,11 @@
 --   Show a countdown left of the dots to when follow_ready arms, for debugging (follow_countdown, needs follow_ready).
 --   Mark the dots with letters in the order a closing session hops to them, by state then last seen, so they don't read as the Ctrl+number Space keys; for debugging (follow_order, needs session_state).
 --   Lead each dot's Ctrl+number digit with a ⌃, so it reads as a key to press rather than a page number (hotkey_caret, needs page_dots).
---   Drop each forked session's dot below the row and bracket it to the dot of the session it forked from (session_lineage, needs session_state).
+--   Drop each forked session's dot below the row and link it to the dot of the session it forked from (session_lineage, needs session_state).
+--   Link each fork to its parent with a bracket beneath the row or a straight line between the rings (lineage_style, needs session_lineage).
 -- Hand follow_closed_full_screen_space the ranked Spaces with hopOrder, so a closing session hops to the one most in need of you.
 -- Toggle from the shell with `space_position_experiment`; each flag persists across reloads.
--- Pick the session dots' decision style, pending style and focus marker the same way; each style persists too.
+-- Pick the session dots' decision style, pending style, focus marker and lineage style the same way; each style persists too.
 -- Set how long you must be idle before follow_ready switches Spaces the same way, with follow_idle_seconds.
 -- Re-place the bars after a display change or a wake, which move the screens without switching Spaces.
 -- Redraw a beat after each Space change too, so bars of a full-screen Space that just closed get deleted.
@@ -48,6 +49,7 @@ local DEFAULT_STYLES = {
     desktop_dots_size = 'small',
     desktop_dots_style = 'center',
     focus_marker = 'underline',
+    lineage_style = 'line',
     page_dots_side = 'left',
     pending_style = 'pulse',
     swipe_hint_style = 'double',
@@ -57,6 +59,7 @@ local STYLE_CHOICES = {
     desktop_dots_size = { 'full', 'small' },
     desktop_dots_style = { 'center', 'corner' },
     focus_marker = { 'center', 'frame', 'underline' },
+    lineage_style = { 'bracket', 'line' },
     -- Offer the bottom for a display whose camera notch hides the middle of the title bar.
     page_dots_side = { 'bottom', 'left', 'right' },
     pending_style = { 'dashed', 'dot', 'pulse' },
@@ -257,6 +260,8 @@ local LINEAGE = {
     WIDTH = 2.5,
     -- Keep the bracket the gray of an empty ring, so it reads as structure rather than a state.
     COLOR = { white = 0.55, alpha = 1 },
+    -- Stop a straight link short of each ring, so it reads as joining the two rings rather than piercing them.
+    LINK_CLEARANCE = 2,
 }
 -- Grow a row holding a fork by the drop and the bracket's strip beneath it.
 LINEAGE.ROW_GROWTH = LINEAGE.DROP + 2 * LINEAGE.BUS_GAP
@@ -1400,10 +1405,13 @@ function sessionLineage.families(parentOf)
 end
 
 -- Return how far a row with the forks in `parentOf` grows past a plain row, a lane deeper for each bracket stacked under another.
+-- Grow it by the drop alone in the line style, which draws nothing beneath the ages.
 function sessionLineage.growth(parentOf)
     local _, laneCount = sessionLineage.families(parentOf)
     if laneCount == 0 then
         return 0
+    elseif styleOf('lineage_style') == 'line' then
+        return LINEAGE.DROP
     end
     return LINEAGE.ROW_GROWTH + (laneCount - 1) * LINEAGE.LANE_SPACING
 end
@@ -1431,7 +1439,11 @@ function sessionLineage.center(
 end
 
 -- Draw one bracket per parent in `parentOf`: a bus beneath the row in the family's lane, a riser down to it from under the parent's age and one up from it to under each fork's age.
+-- Draw a straight line from each fork's ring to its parent's instead in the line style.
 function sessionLineage.elements(parentOf)
+    if styleOf('lineage_style') == 'line' then
+        return sessionLineage.lines(parentOf)
+    end
     local elements = {}
     for _, family in ipairs(sessionLineage.families(parentOf)) do
         local busY = HORIZONTAL_DOTS_HEIGHT + LINEAGE.DROP + LINEAGE.BUS_GAP + (family.lane - 1) * LINEAGE.LANE_SPACING
@@ -1442,6 +1454,23 @@ function sessionLineage.elements(parentOf)
         local left = sessionLineage.center(family.left, parentOf).x
         local right = sessionLineage.center(family.right, parentOf).x
         elements[#elements + 1] = line({ { x = left, y = busY }, { x = right, y = busY } }, LINEAGE.COLOR, LINEAGE.WIDTH)
+    end
+    return elements
+end
+
+-- Draw a line from the ring of each fork in `parentOf` to its parent's ring, trimmed back from both rings' outer edges.
+function sessionLineage.lines(parentOf)
+    local elements = {}
+    local trim = DOT_SIZE / 2 + LINEAGE.LINK_CLEARANCE
+    for position, parentPosition in pairs(parentOf) do
+        local from = sessionLineage.center(parentPosition, parentOf)
+        local to = sessionLineage.center(position, parentOf)
+        local dx = to.x - from.x
+        local dy = to.y - from.y
+        local length = math.sqrt(dx * dx + dy * dy)
+        local start = { x = from.x + dx / length * trim, y = from.y + dy / length * trim }
+        local finish = { x = to.x - dx / length * trim, y = to.y - dy / length * trim }
+        elements[#elements + 1] = line({ start, finish }, LINEAGE.COLOR, LINEAGE.WIDTH)
     end
     return elements
 end
@@ -1723,6 +1752,7 @@ local function sessionDotsKey(
         styleOf('decision_style'),
         styleOf('pending_style'),
         styleOf('focus_marker'),
+        styleOf('lineage_style'),
         tostring(isEnabled('vertical_dots')),
         tostring(isEnabled('hotkey_caret')),
     }
