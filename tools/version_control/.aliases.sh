@@ -858,6 +858,14 @@ git_diff_words_percent() {
     echo "$((100 * word_bytes / line_bytes))"
 }
 
+git_is_commit() {
+    # Succeed when the argument names a commit rather than a path or flag.
+    git rev-parse \
+        --quiet \
+        --verify \
+        "${1}^{commit}" >/dev/null
+}
+
 git_diff_last() {
     # Display diff of last commit, optionally narrowed by git log flags or a
     # path. Render two kinds of noisy diff so the real change stays readable:
@@ -868,25 +876,35 @@ git_diff_last() {
     #   indentation.
     clear
 
-    # Show conflict markers when a merge or rebase is in progress; the last
-    # commit is unrelated to the conflict that needs attention.
-    if git_diff_conflicts; then
-        return
-    fi
-
     # Pull the alias-level --full out of the arguments before any reach git; it
-    # keeps a whitespace-heavy diff from being collapsed below.
+    # keeps a whitespace-heavy diff from being collapsed below. Note whether a
+    # commit was named, as the `dN` aliases do.
     local full_diff=false
+    local named_commit=false
     local -a log_args
     local arg
     for arg in "${@}"; do
         if [[ "${arg}" == "--full" ]]; then
             full_diff=true
+        elif [[ "${arg}" == "-"* ]]; then
+            log_args+=("${arg}")
+        elif git_is_commit "${arg}"; then
+            named_commit=true
+            log_args+=("${arg}")
         else
             log_args+=("${arg}")
         fi
     done
     set -- "${log_args[@]}"
+
+    # Show conflict markers when a merge or rebase is in progress; the last
+    # commit is unrelated to the conflict that needs attention. Skip them when
+    # a commit was named, since that commit is what was asked for.
+    if ! "${named_commit}"; then
+        if git_diff_conflicts; then
+            return
+        fi
+    fi
 
     # Collapse a whitespace-heavy diff first, so the word-diff check below
     # judges a reindent by its real lines rather than its whitespace noise.
