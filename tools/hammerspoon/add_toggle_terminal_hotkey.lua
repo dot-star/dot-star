@@ -1,3 +1,5 @@
+require('wait_for_modifiers_up')
+
 function toggleTerminal()
     hs.osascript.applescript([[
     set targetApplication to application "Terminal"
@@ -74,33 +76,13 @@ local function logLanding(label)
     end)
 end
 
--- Give up waiting on a modifier still held this long, and switch anyway.
-local MODIFIER_WAIT_SECONDS = 1
-local MODIFIER_POLL_SECONDS = 0.02
-
-local function anyModifierDown()
-    local modifiers = hs.eventtap.checkKeyboardModifiers()
-    for _, name in ipairs({'alt', 'cmd', 'ctrl', 'fn', 'shift'}) do
-        if modifiers[name] then
-            return true
-        end
-    end
-    return false
-end
-
 -- Switch to `space` once every modifier is up: gotoSpace drives Mission Control, which stalls open while the hotkey's Option is still held.
 function goToSpaceOnceModifiersUp(space)
     if ghosttyModifierTimer then
         ghosttyModifierTimer:stop()
     end
-    local deadline = hs.timer.secondsSinceEpoch() + MODIFIER_WAIT_SECONDS
     -- Hold the timer globally: garbage collection drops an unreferenced timer before it fires.
-    ghosttyModifierTimer = hs.timer.doEvery(MODIFIER_POLL_SECONDS, function()
-        local timedOut = hs.timer.secondsSinceEpoch() > deadline
-        if anyModifierDown() and not timedOut then
-            return
-        end
-        ghosttyModifierTimer:stop()
+    ghosttyModifierTimer = waitForModifiersUp.run(function(timedOut)
         ghosttyModifierTimer = nil
         ghosttyLog.i('going to Space ' .. space .. (timedOut and ' (modifier still held)' or ''))
         hs.spaces.gotoSpace(space)
