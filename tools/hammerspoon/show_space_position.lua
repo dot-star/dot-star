@@ -2279,12 +2279,12 @@ local function centersDots(pair)
     return styleOf('desktop_dots_style') == 'center'
 end
 
--- Return whether `pair`'s Space puts its dots in the upper-left corner; a desktop never does, since the Apple menu sits there.
-local function dotsOnLeft(pair)
+-- Return the side a full-screen `pair`'s dots sit on, or nil for a desktop, which places them by desktop_dots_style and never on the left, since the Apple menu sits there.
+local function fullScreenDotsSide(pair)
     if not pair.fullScreen then
-        return false
+        return nil
     end
-    return styleOf('page_dots_side') == 'left'
+    return styleOf('page_dots_side')
 end
 
 -- Return the scale and top inset that fit a row's dots inside `screen`'s menu bar, never growing them past full size.
@@ -2319,7 +2319,7 @@ local function placeEdgeBars(
     local barTop
     if index == 1 then
         barTop = screen:frame().y
-    elseif dotsOnLeft(pair) then
+    elseif fullScreenDotsSide(pair) == 'left' then
         -- Start the left bar below the title bar too, where the dots sit in the upper-left corner, the same as the right bar.
         barTop = frame.y + TITLE_BAR_HEIGHT
     else
@@ -2415,7 +2415,7 @@ local function placeEdgeBars(
         -- Center the row between the menus on the left and the clock and status icons on the right.
         dotsX = frame.x + (frame.w - scale * dotsSize.w) / 2
         dotsY = frame.y + inset
-    elseif dotsOnLeft(pair) then
+    elseif fullScreenDotsSide(pair) == 'left' then
         -- Sit the dots flush against the screen's left edge, leaving the right corner to the clock.
         dotsX = frame.x
     else
@@ -2436,7 +2436,7 @@ local function placeEdgeBars(
     local topBandWidth = frame.w
     if not isEnabled('page_dots') then
         topBandWidth = frame.w
-    elseif dotsOnLeft(pair) then
+    elseif fullScreenDotsSide(pair) == 'left' then
         -- Run the band from the dots' right end to the clock, which keeps the upper-right corner.
         topBandX = dotsX + scale * dotsSize.w
         topBandWidth = frame.x + frame.w - cornerClockWidth(pair) - topBandX
@@ -2474,7 +2474,7 @@ local function placeEdgeBars(
     local firstBand = pageDotsBandFrame(1)
     -- Put the countdown on the dots' inner side, away from the screen edge they sit against, its text hugging the dots.
     local countdownX
-    if dotsOnLeft(pair) then
+    if fullScreenDotsSide(pair) == 'left' then
         countdownX = dotsX + scale * dotsSize.w
         pair.countdown[1].textAlignment = 'left'
     else
