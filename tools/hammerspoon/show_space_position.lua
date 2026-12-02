@@ -254,7 +254,7 @@ local LINEAGE = {
     BUS_GAP = 4,
     -- Stack overlapping brackets' buses far enough apart to read as two lines rather than one thick one.
     LANE_SPACING = 5,
-    WIDTH = 1.5,
+    WIDTH = 2.5,
     -- Keep the bracket the gray of an empty ring, so it reads as structure rather than a state.
     COLOR = { white = 0.55, alpha = 1 },
 }
