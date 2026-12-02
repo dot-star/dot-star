@@ -1,6 +1,12 @@
 """
 Record each session's state word (busy, decision or ready) for `announce_window_state.py`, which Hammerspoon's page dots read.
 
+The word is derived, never set directly: "decision" while any prompt is open,
+else the turn's own word. Each open prompt is one file under the session's
+waiting folder, named for the agent that raised it, because subagents (e.g. an
+`Agent` fork) share their parent's session id. A record per agent keeps one
+agent's finished tool from ending another agent's prompt.
+
 Import-only (no shebang, not executable): the `announce_window_state_*` modules
 import it from the hooks directory, which Python puts on `sys.path` when it runs
 a script there.
@@ -8,8 +14,10 @@ a script there.
 
 import fcntl
 import hashlib
+import shutil
 from collections.abc import Generator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 from announce_window_state_models import Session
@@ -24,6 +32,97 @@ NOTIFICATION_STATES = {
     "idle_prompt": "ready",
     "permission_prompt": "decision",
 }
+
+# Name the main thread's prompts, whose events carry no `agent_id`.
+MAIN_AGENT = "main"
+
+# Name a prompt raised by a notification, which carries no tool to key it by.
+NOTIFICATION_PROMPT = "notification"
+
+
+def agent_of(event: dict[str, Any]) -> str:
+    """
+    Returns the agent that fired the event.
+
+    :param event: Hook payload; a subagent's carries `agent_id`, the main thread's doesn't.
+    :return: The subagent's id, or `MAIN_AGENT`.
+    """
+    return event.get("agent_id") or MAIN_AGENT
+
+
+def prompt_file(
+    session: Session,
+    agent: str,
+    prompt: str,
+) -> Path:
+    """
+    Returns the file marking one open prompt.
+
+    :param session: Claude session the prompt is filed under.
+    :param agent: Agent that raised the prompt (e.g. `MAIN_AGENT`).
+    :param prompt: Tool the prompt asks about (e.g. "Bash"), or `NOTIFICATION_PROMPT`.
+    :return: Path in the session's waiting folder.
+    """
+    return session.waiting_dir / f"{agent}.{prompt}"
+
+
+def open_prompts(session: Session) -> list[Path]:
+    """
+    Returns the files of the session's open prompts.
+
+    :param session: Claude session whose prompts to list.
+    :return: One path per open prompt; empty when nothing waits on the user.
+    """
+    if not session.waiting_dir.is_dir():
+        return []
+
+    return list(session.waiting_dir.iterdir())
+
+
+def open_prompt(
+    session: Session,
+    agent: str,
+    prompt: str,
+) -> None:
+    """
+    Marks a prompt as waiting on the user.
+
+    :param session: Claude session the prompt is filed under.
+    :param agent: Agent that raised the prompt (e.g. `MAIN_AGENT`).
+    :param prompt: Tool the prompt asks about (e.g. "Bash"), or `NOTIFICATION_PROMPT`.
+    """
+    session.waiting_dir.mkdir(parents=True, exist_ok=True)
+    prompt_file(session=session, agent=agent, prompt=prompt).touch()
+
+
+def close_prompt(
+    session: Session,
+    agent: str,
+    prompt: str,
+) -> None:
+    """
+    Marks a prompt as answered.
+
+    :param session: Claude session the prompt is filed under.
+    :param agent: Agent that raised the prompt (e.g. `MAIN_AGENT`).
+    :param prompt: Tool the prompt asks about (e.g. "Bash"), or `NOTIFICATION_PROMPT`.
+    """
+    prompt_file(session=session, agent=agent, prompt=prompt).unlink(missing_ok=True)
+
+
+def close_agent_prompts(
+    session: Session,
+    agent: str,
+) -> None:
+    """
+    Marks every prompt one agent raised as answered.
+
+    :param session: Claude session the prompts are filed under.
+    :param agent: Agent whose prompts to close (e.g. `MAIN_AGENT`).
+    """
+    for path in open_prompts(session=session):
+        if path.name.startswith(f"{agent}."):
+            path.unlink(missing_ok=True)
 
 
 def record_session_state(
@@ -63,6 +162,40 @@ def record_session_state(
         withdraw_notification(session=session)
 
 
+def refresh_session_state(session: Session) -> None:
+    """
+    Record "decision" while any prompt is open, else the turn's word.
+
+    A session that never recorded a turn counts as busy, since an event fired.
+
+    :param session: Claude session whose state to derive.
+    """
+    if open_prompts(session=session):
+        record_session_state(session=session, state="decision")
+        return
+
+    try:
+        turn = session.turn_file.read_text()
+    except OSError:
+        turn = "busy"
+
+    record_session_state(session=session, state=turn)
+
+
+def record_turn(
+    session: Session,
+    turn: str,
+) -> None:
+    """
+    Record the turn's word ("busy" or "ready"), which shows whenever no prompt is open.
+
+    :param session: Claude session the turn is filed under.
+    :param turn: "busy" while Claude works, "ready" once the turn ends.
+    """
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    session.turn_file.write_text(turn)
+
+
 def record_fork_parent(
     session: Session,
     parent_id: str,
@@ -86,72 +219,10 @@ def record_fork_parent(
     temporary.replace(path)
 
 
-def record_waiting_tool(
-    session: Session,
-    event: dict[str, Any],
-) -> None:
-    """
-    Mark the session as waiting on the user to answer a prompt for the event's tool.
-
-    :param session: Claude session the record is filed under.
-    :param event: PermissionRequest or PreToolUse payload naming the tool.
-    """
-    if not session.id:
-        return
-
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    session.waiting_tool_file.write_text(event.get("tool_name", ""))
-    record_session_state(session=session, state="decision")
-
-
-def record_tool_finished(
-    session: Session,
-    event: dict[str, Any],
-) -> None:
-    """
-    Mark the session busy once a tool finishes, unless another tool's prompt still waits.
-
-    Parallel tool calls let a sibling finish while a prompt is up, so only the
-    waiting tool's own result ends the decision. Its name stands in for the
-    call, since its input can change once answered (e.g. `AskUserQuestion`).
-
-    :param session: Claude session the record is filed under.
-    :param event: PostToolUse or PostToolUseFailure payload naming the tool.
-    """
-    try:
-        waiting_tool = session.waiting_tool_file.read_text()
-    except OSError:
-        record_session_state(session=session, state="busy")
-        return
-
-    if waiting_tool != event.get("tool_name", ""):
-        return
-
-    session.waiting_tool_file.unlink(missing_ok=True)
-    record_session_state(session=session, state="busy")
-
-
-def record_turn_state(
-    session: Session,
-    state: str,
-) -> None:
-    """
-    Record a state that ends any prompt the session was waiting on.
-
-    :param session: Claude session the state is filed under.
-    :param state: "busy" on a new prompt, "ready" once the turn ends.
-    """
-    if not session.id:
-        return
-
-    session.waiting_tool_file.unlink(missing_ok=True)
-    record_session_state(session=session, state=state)
-
-
 @contextmanager
 def session_lock(session: Session) -> Generator[None]:
     """
-    Hold the session's lock, so Stop hooks running in parallel can't interleave their state writes.
+    Hold the session's lock, so hooks running in parallel (sibling Stop hooks, several agents' tool events) can't interleave their state writes.
 
     :param session: Claude session whose lock to hold.
     """
@@ -160,6 +231,138 @@ def session_lock(session: Session) -> Generator[None]:
     with open(session.lock_file, "w") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         yield
+
+
+def record_session_started(session: Session) -> None:
+    """
+    Mark a new or resumed session ready, dropping any prompt its last run left open.
+
+    :param session: Claude session that started.
+    """
+    if not session.id:
+        return
+
+    with session_lock(session=session):
+        shutil.rmtree(session.waiting_dir, ignore_errors=True)
+        record_turn(session=session, turn="ready")
+        refresh_session_state(session=session)
+
+
+def record_waiting_tool(
+    session: Session,
+    event: dict[str, Any],
+) -> None:
+    """
+    Mark the event's agent as waiting on the user to answer a prompt for the event's tool.
+
+    Keyed by tool name, since `PermissionRequest` carries no `tool_use_id`.
+
+    :param session: Claude session the record is filed under.
+    :param event: PermissionRequest or PreToolUse payload naming the tool.
+    """
+    if not session.id:
+        return
+
+    with session_lock(session=session):
+        open_prompt(session=session, agent=agent_of(event=event), prompt=event.get("tool_name") or "-")
+        refresh_session_state(session=session)
+
+
+def record_tool_finished(
+    session: Session,
+    event: dict[str, Any],
+) -> None:
+    """
+    Close the agent's prompt for the finished tool and mark the session busy.
+
+    A sibling tool or another agent's tool finishing leaves the prompt open, so
+    only the waiting agent's own call ends it. The tool name stands in for the
+    call, since its input can change once answered (e.g. `AskUserQuestion`).
+
+    :param session: Claude session the record is filed under.
+    :param event: PostToolUse or PostToolUseFailure payload naming the tool.
+    """
+    if not session.id:
+        return
+
+    agent = agent_of(event=event)
+
+    with session_lock(session=session):
+        close_prompt(session=session, agent=agent, prompt=event.get("tool_name") or "-")
+        close_prompt(session=session, agent=agent, prompt=NOTIFICATION_PROMPT)
+        record_turn(session=session, turn="busy")
+        refresh_session_state(session=session)
+
+
+def record_prompt_denied(
+    session: Session,
+    event: dict[str, Any],
+) -> None:
+    """
+    Close the agent's prompt for a tool call the user (or a rule) denied, which never reaches PostToolUse.
+
+    :param session: Claude session the record is filed under.
+    :param event: PermissionDenied payload naming the tool.
+    """
+    if not session.id:
+        return
+
+    agent = agent_of(event=event)
+
+    with session_lock(session=session):
+        close_prompt(session=session, agent=agent, prompt=event.get("tool_name") or "-")
+        close_prompt(session=session, agent=agent, prompt=NOTIFICATION_PROMPT)
+        refresh_session_state(session=session)
+
+
+def record_agent_stopped(
+    session: Session,
+    event: dict[str, Any],
+) -> None:
+    """
+    Close every prompt a finished subagent left open.
+
+    :param session: Claude session the subagent ran in.
+    :param event: SubagentStop payload naming the agent.
+    """
+    if not session.id:
+        return
+
+    with session_lock(session=session):
+        close_agent_prompts(session=session, agent=agent_of(event=event))
+        refresh_session_state(session=session)
+
+
+def record_prompt_submitted(session: Session) -> None:
+    """
+    Mark the session busy on a new prompt, closing every open prompt.
+
+    The user can only submit at the input box, which a permission dialog
+    covers, so any prompt still on file is stale.
+
+    :param session: Claude session the prompt went to.
+    """
+    if not session.id:
+        return
+
+    with session_lock(session=session):
+        shutil.rmtree(session.waiting_dir, ignore_errors=True)
+        record_turn(session=session, turn="busy")
+        refresh_session_state(session=session)
+
+
+def end_main_turn(session: Session) -> None:
+    """
+    Mark the turn ready and close the main thread's prompts, leaving any subagent's open.
+
+    Background subagents outlive the main thread's turn, so a prompt one of
+    them raised still waits on the user. Call with the session lock held.
+
+    :param session: Claude session whose turn ended.
+    """
+    close_agent_prompts(session=session, agent=MAIN_AGENT)
+    record_turn(session=session, turn="ready")
+    refresh_session_state(session=session)
 
 
 def stop_fingerprint(event: dict[str, Any]) -> str:
@@ -194,7 +397,7 @@ def record_stop(
         if blocked == stop_fingerprint(event=event):
             return
 
-        record_turn_state(session=session, state="ready")
+        end_main_turn(session=session)
 
 
 def record_stop_blocked(
@@ -216,12 +419,13 @@ def record_stop_blocked(
 
     with session_lock(session=session):
         session.stop_blocked_file.write_text(stop_fingerprint(event=event))
-        record_session_state(session=session, state="busy")
+        record_turn(session=session, turn="busy")
+        refresh_session_state(session=session)
 
 
 def forget_session(session: Session) -> None:
     """
-    Delete the session's state, window and parent records, so its page dot goes back to no session.
+    Delete the session's state, prompt, window and parent records, so its page dot goes back to no session.
 
     :param session: Claude session whose records to delete.
     """
@@ -231,7 +435,8 @@ def forget_session(session: Session) -> None:
     withdraw_notification(session=session)
     flag_attention(needs_attention=False)
     session.state_file.unlink(missing_ok=True)
-    session.waiting_tool_file.unlink(missing_ok=True)
+    session.turn_file.unlink(missing_ok=True)
+    shutil.rmtree(session.waiting_dir, ignore_errors=True)
     session.stop_blocked_file.unlink(missing_ok=True)
     session.lock_file.unlink(missing_ok=True)
     session.window_file.unlink(missing_ok=True)
@@ -247,16 +452,26 @@ def record_notification_state(
 
     A prompt the user has to answer is a decision; the idle notice only means
     the turn is over. Other notifications (e.g. "auth_success") leave the state alone.
+    A permission prompt's `PermissionRequest` already filed it under the right
+    agent, so a notification only files a prompt when nothing else is open (e.g.
+    an MCP elicitation, which raises no tool event first).
 
     :param session: Claude session the state is filed under.
     :param event: Notification hook payload.
     """
+    if not session.id:
+        return
+
     state = NOTIFICATION_STATES.get(event.get("notification_type", ""))
 
     if state is None:
         return
-    elif state == "ready":
-        record_turn_state(session=session, state=state)
-        return
 
-    record_session_state(session=session, state=state)
+    with session_lock(session=session):
+        if state == "ready":
+            end_main_turn(session=session)
+        elif open_prompts(session=session):
+            refresh_session_state(session=session)
+        else:
+            open_prompt(session=session, agent=agent_of(event=event), prompt=NOTIFICATION_PROMPT)
+            refresh_session_state(session=session)

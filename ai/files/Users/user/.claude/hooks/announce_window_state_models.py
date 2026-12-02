@@ -58,9 +58,14 @@ class Session:
         return self.record_file(suffix="stop_blocked")
 
     @property
-    def waiting_tool_file(self) -> Path:
-        """Returns the file naming the tool whose prompt waits on the user."""
-        return self.record_file(suffix="waiting_tool")
+    def turn_file(self) -> Path:
+        """Returns the file holding the turn's word, which the state shows whenever no prompt is open."""
+        return self.record_file(suffix="turn")
+
+    @property
+    def waiting_dir(self) -> Path:
+        """Returns the folder holding one file per prompt that waits on the user."""
+        return self.record_file(suffix="waiting")
 
     @property
     def window_file(self) -> Path:

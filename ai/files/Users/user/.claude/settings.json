@@ -30,6 +30,16 @@
         ]
       }
     ],
+    "PermissionDenied": [
+      {
+        "hooks": [
+          {
+            "command": "${HOME}/.claude/hooks/announce_window_state.py PermissionDenied",
+            "type": "command"
+          }
+        ]
+      }
+    ],
     "PermissionRequest": [
       {
         "hooks": [
@@ -326,6 +336,16 @@
           }
         ],
         "matcher": ""
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "command": "${HOME}/.claude/hooks/announce_window_state.py SubagentStop",
+            "type": "command"
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [

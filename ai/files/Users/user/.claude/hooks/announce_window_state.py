@@ -14,7 +14,9 @@ argv[1] and the event's JSON payload on stdin:
 
 Each event also records the session's state word (busy, decision or ready) to
 /tmp/claude-state-hook/<session_id>.state for Hammerspoon's page dots, which
-watch that folder; SessionEnd deletes it along with the window record. A session
+watch that folder; SessionEnd deletes it along with the window record. The word
+reads "decision" while any agent in the session (the main thread or a subagent
+such as an `Agent` fork) has a prompt open; see `announce_window_state_records.py`. A session
 forked by `fork_session_on_prompt.sh` also records the session it came from to
 <session_id>.parent, so the dots can bracket the fork to its parent. Once the
 state moves off "decision" (a prompt answered, a new turn, the turn ending),
@@ -58,13 +60,15 @@ from announce_window_state_models import Session
 from announce_window_state_notifications import notify
 from announce_window_state_records import NOTIFICATION_STATES
 from announce_window_state_records import forget_session
+from announce_window_state_records import record_agent_stopped
 from announce_window_state_records import record_fork_parent
 from announce_window_state_records import record_notification_state
-from announce_window_state_records import record_session_state
+from announce_window_state_records import record_prompt_denied
+from announce_window_state_records import record_prompt_submitted
+from announce_window_state_records import record_session_started
 from announce_window_state_records import record_stop
 from announce_window_state_records import record_stop_blocked
 from announce_window_state_records import record_tool_finished
-from announce_window_state_records import record_turn_state
 from announce_window_state_records import record_waiting_tool
 from announce_window_state_scripting import log
 from announce_window_state_title import objective
@@ -141,7 +145,7 @@ def main() -> None:
             capture_window_id(session=session)
             # Record the parent before the state word, whose write is what wakes Hammerspoon's redraw.
             record_fork_parent(session=session, parent_id=os.environ.get("CLAUDE_FORKED_FROM", ""))
-            record_session_state(session=session, state="ready")
+            record_session_started(session=session)
     elif event_name == "Notification":
         log(
             "Notification: objective={!r} type={!r} message={!r}".format(
@@ -152,6 +156,8 @@ def main() -> None:
         # Announce only a notice that leaves the user something to do, never one like "auth_success".
         if event.get("notification_type", "") in NOTIFICATION_STATES:
             on_waiting(session=session, event=event)
+    elif event_name == "PermissionDenied":
+        record_prompt_denied(session=session, event=event)
     elif event_name == "PermissionRequest":
         record_waiting_tool(session=session, event=event)
     elif event_name == "PreToolUse":
@@ -168,8 +174,10 @@ def main() -> None:
         record_stop(session=session, event=event)
     elif event_name == "StopBlocked":
         record_stop_blocked(session=session, event=event)
+    elif event_name == "SubagentStop":
+        record_agent_stopped(session=session, event=event)
     elif event_name == "UserPromptSubmit":
-        record_turn_state(session=session, state="busy")
+        record_prompt_submitted(session=session)
 
 
 if __name__ == "__main__":
