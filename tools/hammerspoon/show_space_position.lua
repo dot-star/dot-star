@@ -272,8 +272,6 @@ local LINEAGE = {
     WIDTH = 2.5,
     -- Keep the bracket the gray of an empty ring, so it reads as structure rather than a state.
     COLOR = { white = 0.55, alpha = 1 },
-    -- Stop a straight link short of each ring, so it reads as joining the two rings rather than piercing them.
-    LINK_CLEARANCE = 2,
 }
 -- Grow a row holding a fork by the drop and the bracket's strip beneath it.
 LINEAGE.ROW_GROWTH = LINEAGE.DROP + 2 * LINEAGE.BUS_GAP
@@ -1489,14 +1487,13 @@ function sessionLineage.elements(parentOf)
     return elements
 end
 
--- Draw a line from the ring of each fork in `parentOf` to its parent's ring, trimmed back from the fork ring's outer edge.
+-- Draw a line from the ring of each fork in `parentOf` to its parent's ring.
 -- Pass each line behind the stroke of every ring it spans, which an aging ring's fading color would otherwise let it show through.
 function sessionLineage.lines(parentOf)
     local elements = {}
     local spanned = {}
-    -- Tuck the line's parent end under the parent's stroke, so the line reads as growing out of that ring.
-    local parentTrim = RING_RADIUS
-    local forkTrim = DOT_SIZE / 2 + LINEAGE.LINK_CLEARANCE
+    -- Tuck both ends under their rings' strokes, so the line reads as joining the two rings.
+    local trim = RING_RADIUS
     for position, parentPosition in pairs(parentOf) do
         for between = math.min(position, parentPosition), math.max(position, parentPosition) do
             spanned[between] = true
@@ -1506,8 +1503,8 @@ function sessionLineage.lines(parentOf)
         local dx = to.x - from.x
         local dy = to.y - from.y
         local length = math.sqrt(dx * dx + dy * dy)
-        local start = { x = from.x + dx / length * parentTrim, y = from.y + dy / length * parentTrim }
-        local finish = { x = to.x - dx / length * forkTrim, y = to.y - dy / length * forkTrim }
+        local start = { x = from.x + dx / length * trim, y = from.y + dy / length * trim }
+        local finish = { x = to.x - dx / length * trim, y = to.y - dy / length * trim }
         elements[#elements + 1] = line({ start, finish }, LINEAGE.COLOR, LINEAGE.WIDTH)
     end
 
