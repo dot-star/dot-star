@@ -109,6 +109,7 @@ Generated from this file, so the index can't drift from it; one parse per sessio
 -
 - Lifts the menu's `[cu]` row into the table so a bare `cu` after the `commit` skill's plain pick list matches too; without it the hook injects nothing and the meaning gets guessed. Differs from the `cu` shell alias (`commit_clean_up`) on purpose: at a pick list the drafts are on screen, and a `Clean up` subject would mislabel a real change.
 - Sits beside `cs` because the two letters swap: `cs` commits what's staged as one commit, `sc` splits the pending work into atomic commits per the one-intent-per-commit principle.
+- Generalizes `sc`: where `sc` presumes the edits split, `ca` lets the commit rules decide, so a single-intent change still lands as one commit.
 -
 - Skips the prune mark, which is all that sets it apart from `xx`: the session stays resumable. Closing from the hook also avoids the keep-or-remove worktree dialog `/exit` shows, which no setting can turn off.
 -
