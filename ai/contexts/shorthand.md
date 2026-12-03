@@ -89,7 +89,7 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
   <!-- shorthand-match: ^tcomp( \d+)+$ -->
 - `harden`, `bake`, `firm` mean "strengthen the rule i just hit" by tightening it in the doc that holds it: `CLAUDE.md`, a `CLAUDE_*.md` sibling or a personal context doc. Promote it into the matching one if it lives in memory. Memory isn't durable enough to harden into.
 - `cod`, `codify` mean "codify the rule" (invoke the `codify` skill): promote a saved memory into a mechanism that fires on its own (a hook, `settings.json` entry, `CLAUDE_*.md` line, shell alias, or skill).
-- `wl`, `wl <x>`, `whitelist`, `whitelist <x>` mean "whitelist the acronyms `check_acronyms.py` just flagged": add each to its `WHITELIST`, then run `check_acronyms_test.sh`. A trailing `<x>` names which ones (`wl FOO BAR`).
+- `wl`, `wl <x>`, `whitelist`, `whitelist <x>` mean "whitelist the acronyms `check_acronyms.py` just flagged": add each to its `WHITELIST`, then run `check_acronyms_test.sh`. A trailing `<x>` names which ones (`wl FOO BAR`). Always run it in a forked background agent, as if paired with `bg`, even when the prompt carries no `bg`.
   - Remove a mixed-case one (`IaC`) from `MIXED_CASE_FLAG` instead.
   - Skip the correction table.
 - `t`, `trim` mean "strip whatever we're working on (a comment, a sentence, a rule, a block of code) to its load-bearing parts": cut non-load-bearing content outright (niceties, rationale, cross-references already obvious from context), not just tighten the wording, while preserving every constraint; flag anything load-bearing that can't be cut rather than dropping it silently.
