@@ -133,6 +133,10 @@ MIXED_CASE_FLAG = {
 
 DICT_PATH = "/usr/share/dict/words"
 
+# Read machine-only acronyms from a gitignored file beside the hook, so they stay
+# off the public repo. One acronym per line; `#` comments.
+LOCAL_WHITELIST_PATH = Path(__file__).resolve().with_name("check_acronyms_whitelist.local.txt")
+
 # Cap the scan at the length real acronyms run to; past it an all-caps token is
 # a file name (README, CHANGELOG) or emphasis, not an acronym to spell out.
 MAX_ACRONYM_LENGTH = 5
@@ -145,6 +149,17 @@ def load_dictionary() -> set[str]:
             return {line.strip().lower() for line in words}
     except OSError:
         return set()
+
+
+def load_local_whitelist() -> set[str]:
+    """Returns the acronyms listed in the local whitelist, or an empty set if it's absent."""
+    try:
+        with open(LOCAL_WHITELIST_PATH, encoding="utf-8") as lines:
+            entries = {line.split("#", 1)[0].strip() for line in lines}
+    except OSError:
+        return set()
+    entries.discard("")
+    return entries
 
 
 def strip_exempt(text: str) -> str:
@@ -166,13 +181,13 @@ def strip_exempt(text: str) -> str:
     return text
 
 
-def find_tokens(prose: str) -> list[str]:
+def find_tokens(prose: str, whitelist: set[str]) -> list[str]:
     """Returns all-caps tokens, keeping a whitelisted hyphenated compound whole."""
     part = r"[A-Z]{2," + str(MAX_ACRONYM_LENGTH) + r"}"
     tokens = []
     for compound, plural in re.findall(r"\b(" + part + r"(?:-" + part + r")*)(s?)\b", prose):
         parts = compound.split("-")
-        if compound in WHITELIST:
+        if compound in whitelist:
             tokens.append(compound)
         elif plural:
             # Skip the last part: its trailing "s" hid it from the scan, as with a lone plural (APIs).
@@ -182,12 +197,12 @@ def find_tokens(prose: str) -> list[str]:
     return tokens
 
 
-def find_offenders(prose: str, dictionary: set[str]) -> list[str]:
+def find_offenders(prose: str, dictionary: set[str], whitelist: set[str]) -> list[str]:
     """Returns unexplained acronyms in order, deduped."""
     offenders = []
     seen = set()
-    for token in find_tokens(prose):
-        if token in WHITELIST:
+    for token in find_tokens(prose=prose, whitelist=whitelist):
+        if token in whitelist:
             continue
         if token.lower() in dictionary:
             continue
@@ -220,7 +235,11 @@ def main() -> int:
     if not msg:
         return 0
 
-    offenders = find_offenders(strip_exempt(msg), load_dictionary())
+    offenders = find_offenders(
+        prose=strip_exempt(msg),
+        dictionary=load_dictionary(),
+        whitelist=WHITELIST | load_local_whitelist(),
+    )
     if not offenders:
         return 0
 

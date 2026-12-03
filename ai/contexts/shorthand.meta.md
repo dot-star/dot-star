@@ -92,6 +92,7 @@ Generated from this file, so the index can't drift from it; one parse per sessio
 - A whitelist edit plus its test run is mechanical and never needs a decision mid-way, so it shouldn't block the conversation it interrupted.
   -
   -
+- A committed entry ships to every machine and to the public repo, so a name that only makes sense on one machine belongs in a file that never leaves that machine.
 -
 -
 -
