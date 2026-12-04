@@ -18,7 +18,9 @@
 -
 -
 -
-  -
+  - The coupling is the defect whatever form it takes: two copies of one number and a check that relies on another check both break when someone edits the far line without knowing the near one depended on it.
+    -
+    - "The filter already limits it" is true until the filter widens, and whoever widens it is looking at the filter, not at the output three lines down. A redundant escape costs nothing; a missing one costs an injection.
   -
   -
 - Naming the source carries the rule past bugs: a warning silenced in config or output corrected by hand is the same patch in another form; the problem returns on the next run.

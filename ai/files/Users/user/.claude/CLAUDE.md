@@ -18,7 +18,9 @@
 - A refactor preserves behavior exactly. Any observable change (return value, status code, error path, output) means it is not a refactor: flag it and get sign-off, never fold it in silently.
 - Stay within the task's scope. Don't opportunistically rewrite, reword, or delete untouched code or comments; a cleanup is its own change.
 - Prefer robust over brittle solutions: favor approaches that tolerate change.
-  - Avoid a hardcoded value that must stay in sync with another; derive it or restructure so the coupling disappears.
+  - Avoid code whose correctness leans on a distant line staying as it is; make each site hold on its own (derive the value, restructure, guard it locally) so a change elsewhere can't break it.
+    - A hardcoded value that must stay in sync with another.
+    - A safeguard skipped because a guard elsewhere covers it today (output left unescaped since an upstream filter limits the value); keep the safeguard where the value is used, so widening that filter can't open a hole.
   - Derive only from what actually drives the value, though. When a number encodes a judgment about the world outside the program (how fast weather moves, how long a person waits before giving up), a commented absolute is its correct form.
   - Deriving that one from a nearby constant that happened to be in scope is worse than a magic number: it reads as principled, so nobody re-examines it.
 - Fix at the source (the cause), not the symptom, whether a bug, a checker warning or bad generated output.
