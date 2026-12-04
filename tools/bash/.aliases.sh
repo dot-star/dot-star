@@ -753,7 +753,16 @@ alias_grep() {
 }
 alias grep="alias_grep"
 
-alias h="history"
+conditional_h() {
+    if [[ -f "${1}" ]]; then
+        # Run `head' when given a file (e.g. "$ h output.log").
+        head "${@}"
+    else
+        # Run `history' otherwise (e.g. "$ h").
+        history "${@}"
+    fi
+}
+alias h="conditional_h"
 
 conditional_j() {
     if [[ -t 0 ]]; then
