@@ -26,11 +26,17 @@ git init \
     other.git
 git init \
     --quiet \
+    --bare \
+    --initial-branch=master \
+    public.git
+git init \
+    --quiet \
     --initial-branch=master \
     repo
 cd repo
 git remote add origin ../origin.git
 git remote add other ../other.git
+git remote add public ../public.git
 git config push.default current
 
 commit() {
@@ -110,6 +116,14 @@ expect_pushed() {
     fi
 }
 
+# Print every ref of every bare remote beside the repo, whichever layout is live.
+remote_refs() {
+    local remote_git
+    for remote_git in ../*.git; do
+        git --git-dir="${remote_git}" for-each-ref
+    done
+}
+
 # Assert `rc_push <args>` refused and left every remote untouched.
 expect_refused() {
     local label="${1}"
@@ -119,14 +133,14 @@ expect_refused() {
     rc_push_guard_stamp
 
     local before
-    before="$(git --git-dir=../origin.git for-each-ref) $(git --git-dir=../other.git for-each-ref)"
+    before="$(remote_refs)"
 
     local output
     output="$(rc_push "$@" 2>&1)"
     local status="${?}"
 
     local after
-    after="$(git --git-dir=../origin.git for-each-ref) $(git --git-dir=../other.git for-each-ref)"
+    after="$(remote_refs)"
 
     if [[ "${status}" -eq 0 ]]; then
         fail "${label}: rc_push succeeded"
@@ -151,6 +165,12 @@ expect_refused "unknown remote" nowhere
 
 git branch --unset-upstream
 expect_refused "no push remote"
+
+# Require a remote named public to be typed out, even when the branch tracks it.
+git config branch.master.remote public
+expect_refused "no args, tracking public"
+expect_pushed "public named" public.git master public
+git config --unset branch.master.remote
 
 # Publish the refused cases' leftovers, so the detached HEAD below is refused
 # for being detached rather than for unpushed master commits under it.

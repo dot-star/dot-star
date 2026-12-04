@@ -2276,6 +2276,13 @@ rc_push() {
         return 1
     elif [[ "$#" -eq 0 ]]; then
         push_remote="$(git for-each-ref --format='%(push:remotename)' "refs/heads/${current_branch}")"
+
+        # Require naming a remote called public, so publishing is always typed
+        # out rather than inherited from the branch's tracking config.
+        if [[ "${push_remote}" == "public" ]]; then
+            echo "refusing to push to \"public\" by default; name it: pus public"
+            return 1
+        fi
     elif [[ "$#" -eq 1 ]]; then
         push_remote="$1"
     elif [[ "$#" -eq 2 ]]; then
