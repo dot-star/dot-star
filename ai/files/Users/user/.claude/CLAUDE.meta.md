@@ -63,6 +63,9 @@
 - A handoff costs the user a context switch: they copy, paste, open a terminal, then relay the result back. This session loses sight of the outcome too. Rules that describe how to hand off read as permission to, so without a stated default sessions reach for the handoff the moment one is described, even when a direct route was open.
 -
 - A flat dir of plainly named files mixes every round, so the user has to work out which files are new. The round prefix sorts each set together and marks the newest. A flat prefix beats a folder per round, since the rounds stay side by side for comparison. Two digits keep `ls` sorting past round 9.
+  - Finder's Quick Look arrows through files in name order, so a name that sorts out of viewing order makes the user hop back and forth. Splitting a pair across two `n` values (defaults in one, changed in the next) puts the other subject's files between the two halves.
+    - With the variant last, the shared subject prefix keeps the pair adjacent, so each arrow press flips between two states of one view.
+    - A bare `_after` sorts ahead of `_before` alphabetically; the digit pins the order the eye wants.
 -
   -
   -
