@@ -240,6 +240,7 @@
   - The word sounds alarming and makes the event seem worse than it was; naming the mechanism tells the reader what happened without that alarm.
 - Scoping the rule to prose left menu rows outside it, so a trimmed menu parenthetical shrank a commit to its bare hash right where the reader decides what to do with it.
   -
+  - Wrapping such a subject in single backticks makes it switch between code and plain text at every inner backtick, and the renderer trims the spaces at each span's edge, which glues neighboring words together. The double-backtick delimiter is CommonMark's own route for code that contains a backtick, and the inner spaces keep a leading or trailing backtick in the subject from merging with the delimiter.
   - A hash looks like the short handle the trim rule keeps, but the subject is the only part a reader recognizes, so trimming it cuts the load-bearing words.
   -
   -
