@@ -48,6 +48,10 @@
             "type": "command"
           },
           {
+            "command": "${HOME}/.claude/hooks/record_session_when_root_edited.sh",
+            "type": "command"
+          },
+          {
             "command": "${HOME}/.claude/hooks/remind_when_edit_thrashes_lines.py",
             "type": "command"
           },
