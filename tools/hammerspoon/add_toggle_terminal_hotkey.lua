@@ -1,5 +1,3 @@
-require('wait_for_modifiers_up')
-
 function toggleTerminal()
     hs.osascript.applescript([[
     set targetApplication to application "Terminal"
@@ -76,29 +74,6 @@ local function logLanding(label)
     end)
 end
 
--- Switch to `space` once every modifier is up: gotoSpace drives Mission Control, which stalls open while the hotkey's Option is still held.
-function goToSpaceOnceModifiersUp(space)
-    if ghosttyModifierTimer then
-        ghosttyModifierTimer:stop()
-    end
-    -- Hold the timer globally: garbage collection drops an unreferenced timer before it fires.
-    ghosttyModifierTimer = waitForModifiersUp.run(function(timedOut)
-        ghosttyModifierTimer = nil
-        ghosttyLog.i('going to Space ' .. space .. (timedOut and ' (modifier still held)' or ''))
-        hs.spaces.gotoSpace(space)
-    end)
-end
-
--- Report whether `space` is already on screen, on any display.
-local function isSpaceVisible(space)
-    for _, activeSpace in pairs(hs.spaces.activeSpaces()) do
-        if activeSpace == space then
-            return true
-        end
-    end
-    return false
-end
-
 -- Focus the remembered Ghostty window when Ghostty isn't frontmost, returning whether it did.
 local function focusLastGhosttyWindow()
     local app = hs.application.get('com.mitchellh.ghostty')
@@ -118,19 +93,10 @@ local function focusLastGhosttyWindow()
         return false
     end
     app:unhide()
-    -- Switch to the window's Space rather than focusing it: focus activates the app, which jumps to its main window's Space.
-    -- Skip focus after the switch too, since it interrupts the Mission Control animation gotoSpace runs.
-    local space = (hs.spaces.windowSpaces(lastGhosttyWindow) or {})[1]
-    if space == nil then
-        ghosttyLog.i('no Space for window, focusing it')
-        lastGhosttyWindow:focus()
-    -- Skip the switch when the Space is already on screen: gotoSpace would still run Mission Control for nothing.
-    elseif isSpaceVisible(space) then
-        ghosttyLog.i('already on Space ' .. space .. ', focusing window')
-        lastGhosttyWindow:focus()
-    else
-        goToSpaceOnceModifiersUp(space)
-    end
+
+    -- Focus the held window, as the page dots do: it slides to the window's Space, where gotoSpace sticks in Mission Control.
+    ghosttyLog.i('focusing window')
+    lastGhosttyWindow:focus()
     logLanding('remembered window')
     return true
 end
