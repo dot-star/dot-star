@@ -1,5 +1,7 @@
 -- Remember each window that gains focus, so a hop can focus a session window on another Space instead of driving Mission Control.
 -- Hold the window objects: hs.window.get only finds windows on the Space in view, while a held object still focuses across Spaces.
+-- Switch Spaces with `rememberedWindows.find(windowId):focus()`, never hs.spaces.gotoSpace: its Mission Control can stick zoomed out on the window picker.
+-- Keep gotoSpace only as the fallback when no window on the target Space is reachable.
 
 -- Poll often enough to catch a window you only pass through on the way somewhere else.
 local POLL_SECONDS = 0.5
