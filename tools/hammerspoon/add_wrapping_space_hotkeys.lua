@@ -85,6 +85,40 @@ local function logPress(event, direction)
     print('wrappingSpaceHotkeys: Ctrl+' .. direction .. ' from ' .. describeSender(senderProcessId))
 end
 
+-- Report whether macOS has a Space to slide to in `direction`, so a press at an end of the list never reads as a dropped switch.
+local function hasNeighbor(direction)
+    local focused, spaces = focusedScreenSpaces()
+    local index = indexOf(spaces, focused)
+    if index == nil then
+        return false
+    elseif direction == 'right' then
+        return index < #spaces
+    elseif direction == 'left' then
+        return index > 1
+    end
+    return false
+end
+
+-- Allow the slide animation time to finish; a Space still unchanged after this means the Dock dropped the switch.
+local switchCheckDelaySeconds = 1
+
+-- Log a press macOS should have acted on but didn't, so the next stuck-Dock spell leaves a timestamp in the console.
+local function checkSwitchHappened(direction)
+    local before = hs.spaces.focusedSpace()
+    if wrappingSpaceHotkeysCheckTimer then
+        wrappingSpaceHotkeysCheckTimer:stop()
+    end
+
+    -- Hold the timer globally: garbage collection drops an unreferenced timer before it fires.
+    wrappingSpaceHotkeysCheckTimer = hs.timer.doAfter(switchCheckDelaySeconds, function()
+        wrappingSpaceHotkeysCheckTimer = nil
+        local after = hs.spaces.focusedSpace()
+        if after == before then
+            print('wrappingSpaceHotkeys: Ctrl+' .. direction .. ' left Space ' .. before .. ' unchanged; macOS dropped the switch')
+        end
+    end)
+end
+
 -- Keep the tap global so garbage collection doesn't stop it.
 wrappingSpaceHotkeysTap = hs.eventtap.new({hs.eventtap.event.types.keyDown}, function(event)
     local direction = directionOf(event:getKeyCode())
@@ -96,10 +130,16 @@ wrappingSpaceHotkeysTap = hs.eventtap.new({hs.eventtap.event.types.keyDown}, fun
     logPress(event, direction)
     local target = wrapTarget(direction)
     if target == nil then
+        if hasNeighbor(direction) then
+            checkSwitchHappened(direction)
+        end
         return false
     end
     print('wrappingSpaceHotkeys: ' .. direction .. ' wraps to Space ' .. target)
-    hs.spaces.gotoSpace(target)
+    local switched, switchError = hs.spaces.gotoSpace(target)
+    if not switched then
+        print('wrappingSpaceHotkeys: wrap to Space ' .. target .. ' failed: ' .. tostring(switchError))
+    end
     return true
 end)
 wrappingSpaceHotkeysTap:start()
