@@ -75,9 +75,9 @@ More patterns from `php-curl-class/examples/` and `tests/`:
 
 ## When creating any new file
 
-1. List the siblings before picking a name: the target directory, plus any load list that will name the file (an `init.lua` `require` block, a bootstrap `source` list). Is there an existing group it belongs in? If yes, match its prefix and its shape (verb-first when the siblings are).
+1. List the siblings before picking a name: the target directory, plus any load list that will name the file (an `init.lua` `require` block, a bootstrap `source` list). Is there an existing group it belongs in? If yes, match its prefix and its shape (verb-first when the siblings are), unless that shape breaks a step below: then the step wins and the siblings are a cleanup, never a template.
 2. Name the second file before settling on the first. If the next sibling can't slot in without renaming this one, the variable part sits in the wrong position: `private-todo.md` forces a second repo's list to become `private-todo-<repo>.md`, while `private-dot-star-todo.md` leaves `private-<repo>-todo.md` free.
 3. Does a sibling name its end of a paired axis (`pre`, `before`, `old`)? Then this file names its own end (`post`, `after`, `new`) instead of taking the bare name.
 4. Does the remainder of the name tell a reader what the file does/contains/supplements? If no, rename until it does.
-5. Does it hold shapes, data, or tests rather than behavior? Then it carries the matching suffix (`_models`, `_table`, `_test`); the bare name is reserved for the behavior.
+5. Does it hold shapes, data, or tests rather than behavior? Then it carries the matching suffix (`_models`, `_table`, `_test`) after the subject, never as a prefix: `billing_test.py`, not `test_billing.py`, even when the siblings or the test runner's default use `test_`. The bare name is reserved for the behavior. `block_misnamed_new_file.py` (a `PreToolUse` hook) denies a new file whose name leads with `test`.
 6. Avoid generic names like `utils.sh`, `notes.txt`, `helper.md`, `misc.md`.

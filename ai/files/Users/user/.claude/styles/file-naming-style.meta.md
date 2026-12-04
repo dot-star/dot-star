@@ -75,9 +75,9 @@
 
 ## When creating any new file
 
-1. Matching a group needs the group in view, and a name picked from memory of the folder misses it. The load list is the stricter neighbor: a directory can mix behavior modules with noun-named helpers, while the load list holds only the files that sit beside the new one in use, so its shape is the one to copy.
+1. Matching a group needs the group in view, and a name picked from memory of the folder misses it. The load list is the stricter neighbor: a directory can mix behavior modules with noun-named helpers, while the load list holds only the files that sit beside the new one in use, so its shape is the one to copy. Copying a sibling's shape only pays when that shape is the preferred one: a folder that predates a rule teaches the old form, and copying it spreads the old form to every new file.
 2.
 3.
 4.
-5.
+5. A `test_` prefix sorts every test into one block, away from the files it tests, and it's the form a sibling or a runner default (`unittest`'s `test*.py`) suggests most often, so the step names it outright. The hook backs the rule for new files only, so rewriting an existing `test_` file stays allowed and renaming that family stays its own cleanup.
 6.

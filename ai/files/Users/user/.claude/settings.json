@@ -181,6 +181,10 @@
       {
         "hooks": [
           {
+            "command": "${HOME}/.claude/hooks/block_misnamed_new_file.py",
+            "type": "command"
+          },
+          {
             "command": "${HOME}/.claude/hooks/remind_style_guide.sh",
             "type": "command"
           }
