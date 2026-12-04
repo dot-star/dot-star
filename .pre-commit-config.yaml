@@ -15,6 +15,13 @@ repos:
         files: ^tools/version_control/check_commit_identity_is_real
         pass_filenames: false
 
+      - id: new-file-names-tests
+        name: new file names tests
+        language: system
+        entry: python3 tools/version_control/check_new_file_names_test.py
+        files: ^(tools/version_control/check_new_file_names|ai/files/Users/user/\.claude/hooks/block_misnamed_new_file)
+        pass_filenames: false
+
       - id: doc-pointers-resolve
         name: doc pointers resolve
         language: system

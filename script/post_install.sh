@@ -31,6 +31,10 @@ git config --global branch.autoSetupMerge simple
 # Block a commit made under a test identity in every repo; a config hook runs alongside each repo's own `pre-commit`.
 git config --global hook.check-commit-identity-is-real.event "pre-commit"
 git config --global hook.check-commit-identity-is-real.command "bash '${DOT_STAR_ROOT}/tools/version_control/check_commit_identity_is_real.sh'"
+
+# Block a commit adding or renaming a file to a name that breaks the naming style in every repo, whatever made the file.
+git config --global hook.check-new-file-names.event "pre-commit"
+git config --global hook.check-new-file-names.command "python3 '${DOT_STAR_ROOT}/tools/version_control/check_new_file_names.py'"
 bt_pop
 
 if [[ "${OSTYPE}" == "darwin"* ]]; then
