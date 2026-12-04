@@ -315,6 +315,31 @@ class TouchedPathsTest(unittest.TestCase):
         ]
         self.assertEqual(touched_paths_from_tool_calls(calls=calls), frozenset())
 
+    def test_counts_files_an_inline_script_writes(self) -> None:
+        """Ensure touched_paths_from_tool_calls counts the file literals of a heredoc or `-c` script that writes."""
+        heredoc = (
+            "cd sub && python3 - <<'EOF'\nimport pathlib\np = pathlib.Path('mod.lua')\np.write_text(p.read_text())\nEOF"
+        )
+        inline = "node -e \"require('fs').writeFileSync('/repo/out.json', '{}')\""
+        calls = [
+            ToolCall(name="Bash", tool_input={"command": heredoc}, cwd=REPO),
+            ToolCall(name="Bash", tool_input={"command": inline}, cwd=REPO),
+        ]
+        self.assertEqual(
+            touched_paths_from_tool_calls(calls=calls),
+            frozenset(["/repo/sub/mod.lua", "/repo/out.json"]),
+        )
+
+    def test_skips_inline_scripts_that_only_read(self) -> None:
+        """Ensure touched_paths_from_tool_calls skips a script with no write call and a heredoc fed to a script file."""
+        reader = "python3 - <<'EOF'\nprint(open('notes.md').read())\nEOF"
+        fed = "python3 tool.py <<'EOF'\nopen('data.txt').write('x')\nEOF"
+        calls = [
+            ToolCall(name="Bash", tool_input={"command": reader}, cwd=REPO),
+            ToolCall(name="Bash", tool_input={"command": fed}, cwd=REPO),
+        ]
+        self.assertEqual(touched_paths_from_tool_calls(calls=calls), frozenset())
+
     def test_resolves_against_each_calls_cwd(self) -> None:
         """Ensure touched_paths_from_tool_calls resolves a relative path against the cwd of its own call."""
         calls = [ToolCall(name="Bash", tool_input={"command": "touch new.py"}, cwd="/other")]

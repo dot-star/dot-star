@@ -196,6 +196,38 @@ WRITING_GIT_SUBCOMMANDS = frozenset(
     ]
 )
 
+# Read a script these interpreters run inline (`-c`, `-e` or a heredoc on stdin) for the files it writes.
+SCRIPT_INTERPRETERS = frozenset(
+    [
+        "node",
+        "perl",
+        "python",
+        "python3",
+        "ruby",
+    ]
+)
+
+# Count an inline script as writing only when it calls one of these, so a script that only reads never vouches for a path.
+SCRIPT_WRITE_CALLS = (
+    ".write(",
+    "os.rename(",
+    "os.replace(",
+    "shutil.copy",
+    "shutil.move(",
+    "write_bytes(",
+    "write_text(",
+    "writeFile(",
+    "writeFileSync(",
+)
+
+# Keep quotes, whitespace and brackets out of a path literal, so `'fs').writeFileSync('` never reads as one.
+SCRIPT_PATH_CHARACTER = r"""[^'"\s()\[\]{},]"""
+
+# Match a quoted literal in an inline script that reads as a file: a `.` or `/` inside.
+SCRIPT_PATH_LITERAL_PATTERN = re.compile(
+    rf"""(?P<quote>['"])(?P<path>{SCRIPT_PATH_CHARACTER}*[./]{SCRIPT_PATH_CHARACTER}*)(?P=quote)"""
+)
+
 # Match a leading `NAME=value` assignment ahead of the program.
 ASSIGNMENT_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
@@ -289,7 +321,7 @@ def decide_bash(
         decisions.extend(
             check_simple_command(simple=expanded, parsed=parsed, context=chain_context, directory=directory)
         )
-        written.update(paths_written_by_simple(simple=expanded, directory=directory))
+        written.update(paths_written_by_simple(simple=expanded, parsed=parsed, directory=directory))
 
     return strongest(decisions=decisions)
 
@@ -1373,6 +1405,8 @@ def paths_written_by(
     and redirect targets. Leaves out every other word, so a `cat`, `grep` or
     `git add` never vouches for a path it only read or staged.
 
+    Counts the file literals of an inline script too, once it calls a write function.
+
     :param command: Earlier Bash command from the transcript.
     :param cwd: Directory that command ran in.
     :return: Absolute, folded paths.
@@ -1383,19 +1417,21 @@ def paths_written_by(
 
     paths: set[str] = set()
     for expanded, directory in walk_commands(parsed=parsed, cwd=cwd):
-        paths.update(paths_written_by_simple(simple=expanded, directory=directory))
+        paths.update(paths_written_by_simple(simple=expanded, parsed=parsed, directory=directory))
 
     return paths
 
 
 def paths_written_by_simple(
     simple: SimpleCommand,
+    parsed: ParsedCommand,
     directory: PurePosixPath | None,
 ) -> set[str]:
     """
     Returns every file one simple command writes, made absolute against its directory.
 
     :param simple: Simple command, chain variables already expanded.
+    :param parsed: Whole parsed command, for the heredoc bodies feeding it.
     :param directory: Directory it runs in, or None when unknown.
     :return: Absolute, folded paths; a relative path in an unknown directory is left out.
     """
@@ -1403,6 +1439,7 @@ def paths_written_by_simple(
     invocation = split_program(simple=simple)
     if invocation is not None:
         words.extend(written_words(invocation=invocation))
+        words.extend(script_written_words(invocation=invocation, simple=simple, parsed=parsed))
 
     paths: set[str] = set()
     for word in words:
@@ -1444,3 +1481,61 @@ def written_words(invocation: Invocation) -> list[str]:
             return []
     else:
         return []
+
+
+def script_written_words(
+    invocation: Invocation,
+    simple: SimpleCommand,
+    parsed: ParsedCommand,
+) -> list[str]:
+    """
+    Returns the file literals an inline script names, when the script calls a write function.
+
+    The hook can't run the script to learn which file it writes, so every file
+    literal in a writing script counts. Over-counting costs a skipped prompt,
+    never a block.
+
+    :param invocation: Program and its arguments.
+    :param simple: Simple command, for the heredocs feeding it.
+    :param parsed: Whole parsed command, for the heredoc bodies.
+    :return: File words (relative or absolute), empty for a script that writes nothing.
+    """
+    script = inline_script(invocation=invocation, simple=simple, parsed=parsed)
+    if script is None:
+        return []
+    elif any(call in script for call in SCRIPT_WRITE_CALLS):
+        return [match.group("path") for match in SCRIPT_PATH_LITERAL_PATTERN.finditer(script)]
+    else:
+        return []
+
+
+def inline_script(
+    invocation: Invocation,
+    simple: SimpleCommand,
+    parsed: ParsedCommand,
+) -> str | None:
+    """
+    Returns the script an interpreter runs inline, from `-c`, `-e` or a heredoc on stdin.
+
+    :param invocation: Program and its arguments.
+    :param simple: Simple command, for the heredocs feeding it.
+    :param parsed: Whole parsed command, for the heredoc bodies.
+    :return: Script text, or None for another program or a script read from a file.
+    """
+    arguments = invocation.arguments
+    heredoc_script = "\n".join(parsed.heredoc_bodies[index] for index in simple.heredoc_indexes)
+    if PurePosixPath(invocation.program).name not in SCRIPT_INTERPRETERS:
+        return None
+    elif "-c" in arguments[:-1]:
+        return arguments[arguments.index("-c") + 1]
+    elif "-e" in arguments[:-1]:
+        return arguments[arguments.index("-e") + 1]
+    elif not simple.heredoc_indexes:
+        return None
+    elif not arguments:
+        return heredoc_script
+    elif arguments[0] != "-":
+        # Skip a heredoc feeding a script file: the body is that script's input, not code.
+        return None
+    else:
+        return heredoc_script
