@@ -24,10 +24,12 @@
   -
   -
 - Naming the source carries the rule past bugs: a warning silenced in config or output corrected by hand is the same patch in another form; the problem returns on the next run.
+  - A baseline or ignore entry reads as a fix because the check goes green, yet the code it flags is unchanged. Entries keyed on a line's text also break on the next edit to that line and hide any new finding along the same path.
+  - Dismissing a warning as a false positive is the step that opens every silencing route, so it carries the burden of proof. "Only used for debugging" holds for one caller; a library function has callers the author never sees.
   -
   - A special-case rule is the same patch applied to instructions: the rule that let the miss through keeps its wording, so the two now disagree and a reader who trusts the original still misses the case. Fixing the original wording covers the case and every case like it.
   -
-  -
+  - The price clause binds before any patch exists: weighing an output change as a cost of the real fix and dropping that fix steers the choice toward the patch just as surely as keeping one.
   -
   -
   -

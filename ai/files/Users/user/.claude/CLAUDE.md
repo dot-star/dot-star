@@ -24,10 +24,12 @@
   - Derive only from what actually drives the value, though. When a number encodes a judgment about the world outside the program (how fast weather moves, how long a person waits before giving up), a commented absolute is its correct form.
   - Deriving that one from a nearby constant that happened to be in scope is worse than a magic number: it reads as principled, so nobody re-examines it.
 - Fix at the source (the cause), not the symptom, whether a bug, a checker warning or bad generated output.
+  - Treat silencing a checker (a baseline entry, ignore list, suppression comment or exclusion) as the symptom patch; fix the code it flags.
+  - Treat "false positive" as a claim to prove: show the flagged input can't reach the sink in any caller before dismissing the warning.
   - When a bug traces back to a fragile approach (parsing output meant for people, special-casing the input that broke), replace the approach; a patch fixes today's input and leaves the next one waiting.
   - When a rule's wording let the miss through, widen or reword that wording; never bolt on a narrower rule for the case that slipped, which leaves the old wording still excluding it.
   - Answer "is this the right fix?" against the cause: a symptom patch is "works, but a patch", then name the real fix.
-  - Count a bigger diff or an output change as the fix's price, never a reason to keep the patch; flag an output change for sign-off per the refactor rule.
+  - Count a bigger diff or an output change as the fix's price, never a reason to rule the fix out or keep the patch; flag an output change for sign-off per the refactor rule.
   - Patch only as a stopgap when the real fix can't land now, marked with a `TODO: Replace ...` naming the cause and the fix.
   - Prefer a tool's machine-readable interface (`--porcelain`, `--format`, `--json`, `-z`); output built for people changes shape without notice.
   - Treat the cause fix as in scope even past the failing line; the scope rule bars unrelated cleanup, not the fix.
