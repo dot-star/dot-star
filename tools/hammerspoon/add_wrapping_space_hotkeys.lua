@@ -20,11 +20,17 @@ local function firstFullScreenSpace(spaces)
     return spaces[1]
 end
 
--- Return the Space to wrap to, or nil when macOS can move in `direction` on its own.
-local function wrapTarget(direction)
+-- Return the focused Space and every Space on its screen, in Mission Control order.
+local function focusedScreenSpaces()
     local focused = hs.spaces.focusedSpace()
     local screen = hs.screen.find(hs.spaces.spaceDisplay(focused)) or hs.screen.mainScreen()
     local spaces = hs.spaces.spacesForScreen(screen) or {}
+    return focused, spaces
+end
+
+-- Return the Space to wrap to, or nil when macOS can move in `direction` on its own.
+local function wrapTarget(direction)
+    local focused, spaces = focusedScreenSpaces()
     local index = indexOf(spaces, focused)
     if index == nil then
         return nil
