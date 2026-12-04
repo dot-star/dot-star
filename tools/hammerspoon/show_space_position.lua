@@ -17,6 +17,7 @@
 --   Mark the dots with letters in the order a closing session hops to them, by state then last seen, so they don't read as the Ctrl+number Space keys; for debugging (follow_order, needs session_state).
 --   Lead each dot's Ctrl+number digit with a ⌃, so it reads as a key to press rather than a page number (hotkey_caret, needs page_dots).
 --   Point an arrow at the focused Space's dot from the screen's middle, below a row along the top and above one along the bottom (focus_arrow, needs page_dots).
+--   Size the focus arrow large, to spot at a glance, or small, matching the column's focus triangle (focus_arrow_size, needs focus_arrow).
 --   Drop each forked session's dot below the row and link it to the dot of the session it forked from (session_lineage, needs session_state).
 --   Link each fork to its parent with a bracket beneath the row or a straight line between the rings (lineage_style, needs session_lineage).
 -- Hand follow_closed_full_screen_space the ranked Spaces with hopOrder, so a closing session hops to the one most in need of you.
@@ -50,6 +51,7 @@ local DEFAULT_STYLES = {
     decision_style = 'heartbeat',
     desktop_dots_size = 'small',
     desktop_dots_style = 'center',
+    focus_arrow_size = 'large',
     focus_marker = 'underline',
     lineage_style = 'line',
     page_dots_side = 'left',
@@ -60,6 +62,7 @@ local STYLE_CHOICES = {
     decision_style = { 'blink', 'flash', 'heartbeat', 'nudge' },
     desktop_dots_size = { 'full', 'small' },
     desktop_dots_style = { 'center', 'corner' },
+    focus_arrow_size = { 'large', 'small' },
     focus_marker = { 'center', 'frame', 'underline' },
     lineage_style = { 'bracket', 'line' },
     -- Offer the bottom for a display whose camera notch hides the middle of the title bar.
@@ -191,11 +194,13 @@ local FOCUS_MARK_COLOR = { white = 1, alpha = 1 }
 local BAND = {
     -- Back the dots band and each follow-order badge in one black, so a badge reads as a notch cut from its ring.
     COLOR = { red = 0, green = 0, blue = 0, alpha = 1 },
-    -- Size the focus arrow to the column's focus triangle, so both read as one mark.
-    -- Hang it off BAND rather than its own local, keeping the chunk under Lua's limit of 200 locals.
+    -- Hang the focus arrow off BAND rather than its own local, keeping the chunk under Lua's limit of 200 locals.
     FOCUS_ARROW = {
-        WIDTH = 14,
-        HEIGHT = 10,
+        -- Size each focus_arrow_size choice: large to spot at a glance, small to read as one mark with the column's focus triangle.
+        SIZES = {
+            large = { WIDTH = 28, HEIGHT = 18 },
+            small = { WIDTH = 14, HEIGHT = 10 },
+        },
         -- Clear the arrow's tip off the row's edge, so it points at the dot rather than touching the canvas.
         GAP = 3,
         -- Outline the arrow in black, so it holds its shape over a light window or wallpaper.
@@ -487,8 +492,8 @@ end
 -- Give it no mouse callback, which leaves it click-through to whatever sits beneath.
 function BAND.newFocusArrow()
     local arrow = BAND.FOCUS_ARROW
-    local margin = arrow.OUTLINE_WIDTH
-    local focusArrow = newOverlay({ x = 0, y = 0, w = arrow.WIDTH + 2 * margin, h = arrow.HEIGHT + 2 * margin }, EDGE_BAR_BEHAVIOR)
+    -- Start it at a placeholder size; BAND.placeFocusArrow sizes it to the focus_arrow_size style.
+    local focusArrow = newOverlay({ x = 0, y = 0, w = 1, h = 1 }, EDGE_BAR_BEHAVIOR)
     focusArrow[1] = {
         type = 'segments',
         action = 'strokeAndFill',
@@ -2403,14 +2408,15 @@ function BAND.placeFocusArrow(
     dotsSize
 )
     local arrow = BAND.FOCUS_ARROW
+    local size = arrow.SIZES[styleOf('focus_arrow_size')]
     local margin = arrow.OUTLINE_WIDTH
-    local width = arrow.WIDTH + 2 * margin
-    local height = arrow.HEIGHT + 2 * margin
+    local width = size.WIDTH + 2 * margin
+    local height = size.HEIGHT + 2 * margin
     local left = margin
-    local right = margin + arrow.WIDTH
-    local middle = margin + arrow.WIDTH / 2
+    local right = margin + size.WIDTH
+    local middle = margin + size.WIDTH / 2
     local top = margin
-    local bottom = margin + arrow.HEIGHT
+    local bottom = margin + size.HEIGHT
     local arrowY
     if fullScreenDotsSide(pair) == 'bottom' then
         pair.focusArrow[1].coordinates = { { x = middle, y = bottom }, { x = right, y = top }, { x = left, y = top } }

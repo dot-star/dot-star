@@ -26,6 +26,8 @@ space_position_experiment() {
         "${hammerspoon_cli}" -c "return showSpacePosition.set('${name}', '${state}')"
     elif [[ "${name}" == "desktop_dots_style" && -n "${state}" ]]; then
         "${hammerspoon_cli}" -c "return showSpacePosition.set('${name}', '${state}')"
+    elif [[ "${name}" == "focus_arrow_size" && -n "${state}" ]]; then
+        "${hammerspoon_cli}" -c "return showSpacePosition.set('${name}', '${state}')"
     elif [[ "${name}" == "focus_marker" && -n "${state}" ]]; then
         "${hammerspoon_cli}" -c "return showSpacePosition.set('${name}', '${state}')"
     elif [[ "${name}" == "page_dots_side" && -n "${state}" ]]; then
@@ -41,6 +43,7 @@ space_position_experiment() {
         echo "       space_position_experiment decision_style <blink|flash|heartbeat|nudge>"
         echo "       space_position_experiment desktop_dots_size <full|small>"
         echo "       space_position_experiment desktop_dots_style <center|corner>"
+        echo "       space_position_experiment focus_arrow_size <large|small>"
         echo "       space_position_experiment focus_marker <center|frame|underline>"
         echo "       space_position_experiment page_dots_side <bottom|left|right>"
         echo "       space_position_experiment pending_style <dashed|dot|pulse>"
