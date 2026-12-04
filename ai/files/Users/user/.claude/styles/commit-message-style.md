@@ -18,7 +18,7 @@ Most commits are subject-only. ~92-94% of hand-written commits across this user'
 - Cut the precise value, token, or mechanism the diff already carries; the subject names *what* changed, not the exact figure/character/method it changed to.
   - ``Fix checklist tree-row indent to one U+3000 full-width space`` → ``Fix checklist tree-row indent``; ``Bump retry timeout from 5s to 30s`` → ``Bump retry timeout``.
   - The reader opens the diff for the how-much; keep only what stays meaningful without it.
-  - This holds even when the change only adds items to a list, enum, or whitelist and cutting them seems to gut the subject: cut them anyway (``Whitelist ET and RSVP acronyms`` → ``Whitelist acronyms``).
+  - This holds even when the change only adds items to a list, enum, or whitelist (an acronym, a person's name) and cutting them seems to gut the subject: cut them anyway (``Whitelist ET and RSVP acronyms`` → ``Whitelist acronyms``; ``Add Alice to reviewers list`` → ``Add reviewer``).
     - A near-empty subject is fine per the short-subject rule above.
     - A bare count like ``two more`` is itself a diff-carried value, so it goes too.
   - Test it by scanning the subject for a digit or a literal the diff shows; cut every hit: ``Show top 5 results only`` → ``Limit shown results``.

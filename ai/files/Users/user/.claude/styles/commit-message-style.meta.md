@@ -18,7 +18,7 @@
 -
   -
   -
-  -
+  - A person's name is a list entry like any other, but naming only values and tokens let one slip into a subject as if it were a new kind of thing. The log also travels further than the diff (`git log` on a shared screen, a status line), so a name kept to the diff stays out of view.
     -
     -
   - A digit is the easiest diff-carried value to spot by eye, so the rule becomes a scan of the draft instead of a judgment recalled from memory.
