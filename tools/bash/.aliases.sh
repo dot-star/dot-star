@@ -1464,28 +1464,38 @@ run_watchman() {
     pattern_to_watch="${2}"
     cmd_to_run="${3}"
     quiet="${4:-false}"
+    run_once_first="${5}"
 
     if ! ${quiet}; then
         echo "run_watchman"
         echo "  loop: ${loop}"
         echo "  pattern_to_watch: ${pattern_to_watch}"
         echo "  cmd_to_run: ${cmd_to_run}"
+        echo "  run_once_first: ${run_once_first}"
     fi
 
     i=0
     watchman_exit_code="0"
+    skip_wait="${run_once_first}"
     while :; do
-        # set -x
-        response="$(
-            watchman-wait \
-                --max-events="1" \
-                --pattern "${pattern_to_watch}" \
-                -- \
-                . \
-                2>&1
-        )"
-        watchman_exit_code="${?}"
-        # set +x
+        if ${skip_wait}; then
+            # Run the command once before waiting, so its current output shows without a save first.
+            skip_wait=false
+            response=""
+            watchman_exit_code="0"
+        else
+            # set -x
+            response="$(
+                watchman-wait \
+                    --max-events="1" \
+                    --pattern "${pattern_to_watch}" \
+                    -- \
+                    . \
+                    2>&1
+            )"
+            watchman_exit_code="${?}"
+            # set +x
+        fi
 
         # Detect when permission is denied even though exit code is unexpectedly 0.
         # Error message: "watchman: watchman command error:
@@ -1665,7 +1675,7 @@ watch_dir() {
         return
     fi
 
-    run_watchman "${loop}" "${pattern_to_watch}" "${cmd_to_run}" "${quiet}"
+    run_watchman "${loop}" "${pattern_to_watch}" "${cmd_to_run}" "${quiet}" false
 }
 alias wd="watch_dir"
 
@@ -1735,7 +1745,7 @@ alias_watch_file() {
         echo "pattern is not root"
     fi
 
-    run_watchman "${loop}" "${pattern_to_watch}" "${cmd_to_run}" "${quiet}"
+    run_watchman "${loop}" "${pattern_to_watch}" "${cmd_to_run}" "${quiet}" true
 }
 alias watch_file="alias_watch_file"
 alias wf="alias_watch_file"
