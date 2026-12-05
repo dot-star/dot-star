@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Draft single-line commit-message options for the currently staged changes (best first), have the user pick one by number from a numbered chat list, then run `git commit -m "<selection>"`. TRIGGER when the user asks for "options"/"choices" for a commit, for "numbered"/"one-liner" commit messages for staged changes, or otherwise asks Claude to draft and commit staged changes in one shot. ALSO TRIGGER when the user accepts a `[c]ommit` follow-up that Claude offered (replies `c`, `cm`, `commit`, or 🚢 mapped to such an option); the accepted offer counts as a request for options, never auto-pick a subject and `git commit -m` directly. SKIP when nothing is staged, when the user is asking only for drafts without committing, or when the user wants a multi-line body (this skill is subject-only).
+description: Draft single-line commit-message options for the currently staged changes (best first), have the user pick one from a `[cN]` list that shows each subject, then run `git commit -m "<selection>"`. TRIGGER when the user asks for "options"/"choices" for a commit, for "numbered"/"one-liner" commit messages for staged changes, or otherwise asks Claude to draft and commit staged changes in one shot. ALSO TRIGGER when the user accepts a `[c]ommit` follow-up that Claude offered (replies `c`, `cm`, `commit`, or 🚢 mapped to such an option); the accepted offer counts as a request for options, never auto-pick a subject and `git commit -m` directly. SKIP when nothing is staged, when the user is asking only for drafts without committing, or when the user wants a multi-line body (this skill is subject-only).
 ---
 
 # Commit
@@ -68,10 +68,11 @@ Each subject must:
 
 Skip Draft and Pick when the user's reply already names a draft: a `c<N>`, `p<N>`, or `L<N>` reply (or its number-first form, `<N>c`) to a worktree menu picks the `[cN]` subject rendered under that menu's commit row. Take that subject verbatim and go straight to Commit; re-listing would ask a question they've answered. Only a bare `c` (or any other unnumbered commit request) gets the list below.
 
-- Render the top 5 drafts as a numbered list in chat, best-first, one full subject per line.
+- Render the top 5 drafts as a 💾 `[cN]` tree in chat, best-first, each row its token then its full subject (`├─ **`[c1]`** Reject uploads larger than 10 MB`).
+  - Never render a token without its subject (`[c1] (commit with draft 1)`), or as a second list restating a numbered one.
 - Stop and wait for the user's reply.
 - Don't route them through `AskUserQuestion`: it caps a question at 4 options, so 5 don't fit.
-- The user picks by number (`3`), or with `<N> iter` to refine draft N before committing.
+- The user picks with `c<N>` or a bare `<N>`, or with `<N> iter` to refine draft N before committing.
 
 ## Commit
 

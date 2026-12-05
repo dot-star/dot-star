@@ -130,5 +130,11 @@
     "msg": "👉 What next?\n  ⚡ now           (ship the build)\n　　 ├─ **`[n1]`** (ship the build to staging)\n　　 └─ **`[n2]`** (ship the build to prod)\n  ☕ **`[d]iscuss`** (talk it through first)",
     "stop": false,
     "expected": "pass"
+  },
+  {
+    "name": "commit pick as a [cN] tree carrying subjects",
+    "msg": "👉 Which subject should I commit with?\n  💾 **`[c]ommit`**\n　　 ├─ **`[c1]`** Reject uploads larger than 10 MB\n　　 ├─ **`[c2]`** Cap upload size at 10 MB\n　　 └─ **`[c3]`** Fix oversized uploads crashing the handler\n  🛠️ **`[i]terate`** (rework a draft first: reply `<N> iter`)",
+    "stop": false,
+    "expected": "pass"
   }
 ]
