@@ -56,6 +56,7 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
   - Print the full id (as in the scratchpad path) beneath it, labeled, without copying it. A peer can't look that id up, since the session list shows only short refs and the ref isn't a prefix of the id.
 - `tell` means "deliver it to that session yourself": send whatever the last message set up for another Claude session (a brief, a handoff, a launch command, a reply to relay) with `SendMessage`, instead of handing it to me to paste.
   - Send to the session the last message named. With none named, run `ListAgents` and pick the live session in the repo the work belongs to; ask whenever more than one is live there.
+  - Resolve a session id (or id prefix) to its name before sending, since `ListAgents` lists names, never ids: match it against `sessionId` in `~/.claude/sessions/*.json` and send to that file's `name`. Call it unreachable only after that lookup comes up empty.
   - Send the brief's full text, never a summary, with `notify_when_idle: true` so the result comes back here.
   - Never hand over work this session was blocked from; route it back to me instead.
   - With no live session to receive it, say so and fall back to the new-terminal launch command from Workflow in `~/.claude/CLAUDE.md`.

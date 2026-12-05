@@ -56,6 +56,7 @@ Generated from this file, so the index can't drift from it; one parse per sessio
   -
 - Copy-pasting a brief from one session into another is the cost the token removes.
   - A message sent to the wrong session lands in that session's work with nothing reporting the miss, so a pick is safe only when one candidate is live.
+  - Session ids are the handle the user sees everywhere else (statusline, scratchpad dir, transcript file), so an id is the natural way to name a target. A send to the raw id fails and reads as "not listed" when the session is live under a derived name, so the lookup comes before any report of unreachability. The sessions file is the one place that pairs both.
   - The receiver sees none of this session's context, so a summary drops what it needs. The idle notice closes the loop, so the sender learns the outcome without polling.
   - A peer running blocked work bypasses the user's permission decision. The harness already forbids it, but one-word delegation makes the slip easy, so the rule sits where the shortcut lives.
   - Workflow already names the launch command as the fallback, so the token reuses that path rather than inventing a second one.
