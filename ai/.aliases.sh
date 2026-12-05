@@ -793,6 +793,9 @@ alias clr="claude_run --resume"
 
 alias clo="claude_run --obj"
 
+# Start a session that commits only the already-staged changes, waiving the worktree that couldn't see them.
+alias cs="claude_run 'cs nwt'"
+
 agy_run() {
     # Run agy (Google Antigravity), or open its install page when it's missing.
     # Usage:
