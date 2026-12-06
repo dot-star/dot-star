@@ -70,6 +70,19 @@ repos:
         entry: python3 script/check_changed_lines_style.py --rule-set=python
         types: [python]
 
+      - id: changed-lines-comments-python
+        name: Python comment gaps and length on changed lines
+        language: system
+        entry: python3 script/check_changed_lines_style.py --rule-set=comments-python
+        types: [python]
+
+      - id: changed-lines-comments-shell
+        name: shell comment gaps and length on changed lines
+        language: system
+        entry: python3 script/check_changed_lines_style.py --rule-set=comments-shell
+        types: [shell]
+        exclude: version_control/git-completion\.bash
+
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6
     hooks:

@@ -26,12 +26,15 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from style_rules_comments import find_comment_violations
 from style_rules_findings import Finding
 from style_rules_markdown_json import find_markdown_json_violations
 from style_rules_python import find_python_violations
 from style_rules_shell import find_shell_violations
 
 RULE_SETS: dict[str, Callable[[list[str]], list[Finding]]] = {
+    "comments-python": lambda lines: find_comment_violations(lines=lines, language="python"),
+    "comments-shell": lambda lines: find_comment_violations(lines=lines, language="shell"),
     "markdown-json": lambda lines: find_markdown_json_violations(lines=lines),
     "python": lambda lines: find_python_violations(lines=lines),
     "shell": lambda lines: find_shell_violations(lines=lines),
