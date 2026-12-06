@@ -10,7 +10,7 @@ Goal: undo a `/try`: pull the (possibly tweaked) tested state back from root int
 ## Preflight
 
 1. Confirm cwd is under `*/worktrees/*`. If not, surface "/untry must be run from inside the worktree the /try originated from" and stop.
-2. Resolve placeholders: `<root>` and `<wt>` as in `/try`, plus `<wt-path>` from `git rev-parse --show-toplevel` (the full path of the worktree, used to cd back after the root-side stash push).
+2. Resolve placeholders: `<root>` and `<wt>` as in `/try`, plus `<wt-path>` from `git rev-parse --show-toplevel` (the full path of the worktree, used to target it after the root-side stash push).
 3. Confirm a `/try` is active for this worktree:
     - `git stash list --grep="try:wt-source:<wt>" --format="%gd"`
    If empty, surface "no /try active for <wt>" and stop.
@@ -20,18 +20,18 @@ Goal: undo a `/try`: pull the (possibly tweaked) tested state back from root int
 ## Ferry back
 
 1. In the root checkout, capture the current (possibly tweaked) state into a stash:
-    - `cd <root> && git stash push --include-untracked --message "try:wt-final:<wt>"`
-   If `cd <root> && git status --porcelain` was empty (user reverted everything during testing), skip this step; nothing to bring back. Note this case in the report so the user knows the worktree will end up empty.
+    - `git -C <root> stash push --include-untracked --message "try:wt-final:<wt>"`
+   If `git -C <root> status --porcelain` was empty (user reverted everything during testing), skip this step; nothing to bring back. Note this case in the report so the user knows the worktree will end up empty.
 2. In the worktree, apply the captured state (only if step 1 produced a stash):
     - `wt_final_ref="$(git stash list --grep="try:wt-final:<wt>" --format="%gd" | head -1)"`
-    - `cd <wt-path> && git stash apply "${wt_final_ref}"`
-   The explicit `cd <wt-path>` is load-bearing: step 1 left cwd in `<root>`, so a bare `git stash apply` chained from there lands the tested state in root, not the worktree, and you end up doing a fixup stash-push-pop to move it back. On conflict (rare; worktree was clean), surface paths and stop without dropping any stash.
+    - `git -C <wt-path> stash apply "${wt_final_ref}"`
+   The explicit `-C <wt-path>` is load-bearing: step 1 worked on `<root>`, so a bare `git stash apply` aimed at the wrong checkout lands the tested state in root, not the worktree, and you end up doing a fixup stash-push-pop to move it back. On conflict (rare; worktree was clean), surface paths and stop without dropping any stash.
 3. Drop the carrier stashes (only those that exist):
     - `git stash drop "${wt_final_ref}"` (if step 1 produced one)
     - `wt_source_ref="$(git stash list --grep="try:wt-source:<wt>" --format="%gd" | head -1)"`
     - `git stash drop "${wt_source_ref}"`
 4. In the root checkout, restore the pre-`/try` edits if they were saved:
     - `root_saved_ref="$(git stash list --grep="try:root-saved:<wt>" --format="%gd" | head -1)"`
-    - If non-empty: `cd <root> && git stash pop "${root_saved_ref}"`
+    - If non-empty: `git -C <root> stash pop "${root_saved_ref}"`
 
 State at end: worktree has the tested state (tweaks preserved). Root is back to its pre-`/try` state. No `try:*:<wt>` stashes remain. The user can now `/commit` in the worktree as usual.
