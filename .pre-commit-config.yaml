@@ -64,6 +64,12 @@ repos:
         entry: python3 script/check_changed_lines_style.py --rule-set=markdown-json
         types: [markdown]
 
+      - id: changed-lines-python
+        name: Python signatures on changed lines
+        language: system
+        entry: python3 script/check_changed_lines_style.py --rule-set=python
+        types: [python]
+
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6
     hooks:
