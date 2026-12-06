@@ -58,6 +58,12 @@ repos:
         types: [shell]
         exclude: version_control/git-completion\.bash
 
+      - id: changed-lines-markdown-json
+        name: markdown JSON samples sorted
+        language: system
+        entry: python3 script/check_changed_lines_style.py --rule-set=markdown-json
+        types: [markdown]
+
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6
     hooks:
