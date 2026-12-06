@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-PreToolUse hook: deny or ask about a tool call that breaks one of the user's checkable rules.
+PreToolUse hook: deny, ask or remind about a tool call that breaks one of the user's checkable rules.
 
 The rules themselves live in `block_rule_breaking_tool_calls_rules.py` (pure,
 tested from strings); this script only reads the payload and, when a rule needs
@@ -195,9 +195,21 @@ def build_output(decision: Decision) -> dict[str, Any]:
     """
     Builds the hook output carrying a decision and its reason.
 
+    A reminder carries `additionalContext` alone, with no `permissionDecision`:
+    `allow` would skip a prompt the call would otherwise get, while an absent
+    decision leaves the normal permission flow in charge.
+
     :param decision: The verdict the rules reached.
     :return: Hook output object ready to serialize to stdout.
     """
+    if decision.verdict == "remind":
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "additionalContext": decision.reason,
+            }
+        }
+
     return {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",

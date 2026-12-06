@@ -128,9 +128,13 @@ class ParseCommandTest(unittest.TestCase):
 class LeadingCdTest(unittest.TestCase):
     """Test the leading `cd` rule."""
 
-    def test_denies_leading_cd(self) -> None:
-        """Ensure decide_bash denies a command line opening with `cd`."""
-        self.assertEqual(verdict_for(command="cd /other && git status", context=PLAIN_CONTEXT), "deny")
+    def test_reminds_on_leading_cd(self) -> None:
+        """Ensure decide_bash only reminds about a command line opening with `cd`, never denies it."""
+        self.assertEqual(verdict_for(command="cd /other && git status", context=PLAIN_CONTEXT), "remind")
+
+    def test_lets_stronger_rule_win_over_reminder(self) -> None:
+        """Ensure decide_bash still denies a blanket `git add` behind a leading `cd`."""
+        self.assertEqual(verdict_for(command="cd /other && git add -A", context=PLAIN_CONTEXT), "deny")
 
     def test_allows_cd_later_in_chain(self) -> None:
         """Ensure decide_bash allows a `cd` that isn't the first command."""
@@ -497,6 +501,21 @@ class HookContractTest(unittest.TestCase):
             }
         )
         self.assertEqual(output, "")
+
+    def test_reminds_without_permission_decision(self) -> None:
+        """Ensure the hook passes a leading-`cd` reminder as context alone, leaving any prompt in place."""
+        output = self.run_hook(
+            payload={
+                "cwd": REPO,
+                "session_id": SESSION_ID,
+                "tool_input": {"command": "cd /other && git status"},
+                "tool_name": "Bash",
+            }
+        )
+        hook_output = json.loads(output)["hookSpecificOutput"]
+        self.assertNotIn("permissionDecision", hook_output)
+        self.assertEqual(hook_output["hookEventName"], "PreToolUse")
+        self.assertIn("absolute path", hook_output["additionalContext"])
 
     def test_reads_touched_paths_from_transcript(self) -> None:
         """Ensure the hook allows `git add` of a path an earlier Edit in the transcript touched."""

@@ -210,7 +210,13 @@ HARNESS_SCRATCHPAD_PATTERN = re.compile(r"^claude-\d+$")
 
 @dataclass(frozen=True)
 class Decision:
-    """Represents a hook verdict: `deny` or `ask`, with the reason the model reads."""
+    """
+    Represents a hook verdict with the reason the model reads.
+
+    `deny` and `ask` set a permission decision. `remind` sets none: the call
+    goes through the normal permission flow and the reason reaches the model
+    as context.
+    """
 
     verdict: str
     reason: str
@@ -415,12 +421,12 @@ def decide_file_write(
 
 def strongest(decisions: Sequence[Decision]) -> Decision | None:
     """
-    Returns the first deny, else the first ask, joining every reason of that verdict.
+    Returns the first deny, else the first ask, else the first reminder, joining every reason of that verdict.
 
     :param decisions: Verdicts the rules reached, in command order.
     :return: One combined verdict, or None when no rule fired.
     """
-    for verdict in ("deny", "ask"):
+    for verdict in ("deny", "ask", "remind"):
         reasons = [decision.reason for decision in decisions if decision.verdict == verdict]
         if reasons:
             return Decision(verdict=verdict, reason="\n\n".join(reasons))
@@ -540,10 +546,13 @@ def skip_wrapper_options(
 
 def check_leading_cd(parsed: ParsedCommand) -> Decision | None:
     """
-    Returns a deny when the command line's first simple command is a `cd` or `pushd`.
+    Returns a reminder when the command line's first simple command is a `cd` or `pushd`.
+
+    A reminder rather than a deny: a leading `cd` costs a permission prompt,
+    not correctness, so the command runs and the habit gets nudged.
 
     :param parsed: Whole parsed command.
-    :return: The deny, or None.
+    :return: The reminder, or None.
     """
     if not parsed.commands:
         return None
@@ -553,11 +562,11 @@ def check_leading_cd(parsed: ParsedCommand) -> Decision | None:
         return None
     elif invocation.program in ("cd", "pushd") and not runs_cwd_bound_command(parsed=parsed):
         return Decision(
-            verdict="deny",
+            verdict="remind",
             reason=(
-                f"Command leads with `{invocation.program}`. Run it from the current directory and pass the other "
-                "directory as an absolute path instead (`git` and most tools accept one); a leading `cd` "
-                "drags an otherwise allowlisted chain into a permission prompt."
+                f"This command led with `{invocation.program}`. A leading `cd` drags an otherwise allowlisted "
+                "chain into a permission prompt; the user's preference is to run from the current directory "
+                "and pass the other directory as an absolute path (`git -C`, `env --chdir`, or the tool's own flag)."
             ),
         )
     else:
