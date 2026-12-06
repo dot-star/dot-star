@@ -72,6 +72,14 @@
           {
             "command": "${HOME}/.claude/hooks/remind_when_personal_context_edited_to_bank_it.sh",
             "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/reload_hammerspoon_when_lua_edited.py",
+            "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/remind_when_todo_leads_with_non_verb.py",
+            "type": "command"
           }
         ],
         "matcher": "Write|Edit"
@@ -140,6 +148,15 @@
           }
         ],
         "matcher": "Write"
+      },
+      {
+        "hooks": [
+          {
+            "command": "${HOME}/.claude/hooks/remind_when_screenshot_skips_retina.py",
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash|Edit|Write"
       }
     ],
     "PostToolUseFailure": [
@@ -194,6 +211,14 @@
           },
           {
             "command": "${HOME}/.claude/hooks/block_rule_breaking_tool_calls.py",
+            "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/ask_when_edit_skips_worktree.py",
+            "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/deny_prune_mark_while_background_tasks_run.py",
             "type": "command"
           }
         ],
@@ -398,6 +423,10 @@
           },
           {
             "command": "${HOME}/.claude/hooks/exit_session_when_close_reply_submitted.sh",
+            "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/inject_switch_debug_recipe_when_switch_mentioned.py",
             "type": "command"
           }
         ]
