@@ -474,7 +474,10 @@ class TempPathTest(unittest.TestCase):
 class HookContractTest(unittest.TestCase):
     """Test the stdin/stdout contract of the hook script."""
 
-    def run_hook(self, payload: dict[str, Any]) -> str:
+    def run_hook(
+        self,
+        payload: dict[str, Any],
+    ) -> str:
         """
         Runs the hook script on a payload and returns its stdout.
 
