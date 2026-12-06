@@ -858,6 +858,49 @@ git_diff_words_percent() {
     echo "$((100 * word_bytes / line_bytes))"
 }
 
+git_diff_switching_to_words() {
+    # Show a diff above an optional banner, switching to a word diff when the
+    # line diff would mostly repeat text that didn't change. Takes the banner
+    # (empty for none), then the git subcommand and arguments that produce the
+    # diff, e.g. `log --max-count=1 --patch`.
+    local banner="${1}"
+    local subcommand="${2}"
+    shift 2
+
+    # Switch to a word diff when the line diff would mostly repeat unchanged text, like a renumbered list.
+    # Set the cutoff where the line diff stops showing mostly real change.
+    local newline=$'\n'
+    local words_percent
+    words_percent="$(git_diff_words_percent "${subcommand}" "${@}")"
+    if [[ -n "${words_percent}" && "${words_percent}" -lt 50 ]]; then
+        set -- --color-words="${GIT_DIFF_WORD_REGEX}" "${@}"
+        banner+="${banner:+${newline}}$(git_diff_banner "word diff" "${words_percent}% of the rewritten text changed")"
+
+        # Page with less: delta reads a word diff's "-" lines as removed and paints over their colors.
+        # Keep the alternate screen (no --no-init) so the trackpad scrolls less.
+        local -x GIT_PAGER="less --quit-if-one-screen --RAW-CONTROL-CHARS"
+
+        # Paint changed words with delta's removed and added line backgrounds, so
+        # a subtle word change stands out as much as a changed line. Take each
+        # background from the last word of its delta style.
+        local minus_style
+        local plus_style
+        minus_style="$(git config --get delta.minus-style)"
+        plus_style="$(git config --get delta.plus-style)"
+        local -x GIT_CONFIG_COUNT=2
+        local -x GIT_CONFIG_KEY_0="color.diff.old"
+        local -x GIT_CONFIG_VALUE_0="normal ${minus_style##* }"
+        local -x GIT_CONFIG_KEY_1="color.diff.new"
+        local -x GIT_CONFIG_VALUE_1="normal ${plus_style##* }"
+    fi
+
+    if [[ -n "${banner}" ]]; then
+        git_diff_paged_with_banner "${banner}" "${subcommand}" "${@}"
+    else
+        git "${subcommand}" "${@}"
+    fi
+}
+
 git_is_commit() {
     # Succeed when the argument names a commit rather than a path or flag.
     git rev-parse \
@@ -913,42 +956,7 @@ git_diff_last() {
         set -- --ignore-all-space "${@}"
     fi
 
-    # Switch to a word diff when the line diff would mostly repeat text that
-    # didn't change, so a renumbered list shows the new numbers rather than
-    # every paragraph twice. Set the cutoff where the line diff stops showing
-    # mostly real change; pure additions and rewrites score near 100 and a
-    # renumbering or a comma fix scores under 20.
-    local newline=$'\n'
-    local words_percent
-    words_percent="$(git_diff_words_percent log --max-count=1 --patch "${@}")"
-    if [[ -n "${words_percent}" && "${words_percent}" -lt 50 ]]; then
-        set -- --color-words="${GIT_DIFF_WORD_REGEX}" "${@}"
-        banner+="${banner:+${newline}}$(git_diff_banner "word diff" "${words_percent}% of the rewritten text changed")"
-
-        # Page with less instead of delta. A word diff has no +/- column, so delta
-        # reads each line opening with "-" as removed and paints over the word colors.
-        # Keep the alternate screen (no --no-init) so the trackpad scrolls less.
-        local -x GIT_PAGER="less --quit-if-one-screen --RAW-CONTROL-CHARS"
-
-        # Paint changed words with delta's removed and added line backgrounds, so
-        # a subtle word change stands out as much as a changed line. Take each
-        # background from the last word of its delta style.
-        local minus_style
-        local plus_style
-        minus_style="$(git config --get delta.minus-style)"
-        plus_style="$(git config --get delta.plus-style)"
-        local -x GIT_CONFIG_COUNT=2
-        local -x GIT_CONFIG_KEY_0="color.diff.old"
-        local -x GIT_CONFIG_VALUE_0="normal ${minus_style##* }"
-        local -x GIT_CONFIG_KEY_1="color.diff.new"
-        local -x GIT_CONFIG_VALUE_1="normal ${plus_style##* }"
-    fi
-
-    if [[ -n "${banner}" ]]; then
-        git_diff_paged_with_banner "${banner}" log --max-count=1 --patch "${@}"
-    else
-        git log --max-count=1 --patch "${@}"
-    fi
+    git_diff_switching_to_words "${banner}" log --max-count=1 --patch "${@}"
 }
 
 git_diff_last_files() {
