@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""
+Check the lines a commit adds against the style rules no formatter enforces.
+
+Each rule set comes from a style guide (`ai/contexts/code-style.md`,
+`ai/files/Users/user/.claude/styles/shell-style.md`). Only findings touching an
+added line are reported, so existing code that predates a rule never blocks a
+commit and nothing gets bulk-rewritten; the touched-code-self-heals principle
+ratchets it as edits come through.
+
+Added lines come from the staged diff, or from the range pre-commit names in
+`PRE_COMMIT_FROM_REF`/`PRE_COMMIT_TO_REF` when it runs with `--from-ref`.
+
+Usage:
+    check_changed_lines_style.py --rule-set=<name> [--all-lines] <file>...
+
+    --all-lines  Report every finding in each file, added or not, to size the
+                 existing backlog.
+"""
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+from style_rules_findings import Finding
+from style_rules_shell import find_shell_violations
+
+RULE_SETS: dict[str, Callable[[list[str]], list[Finding]]] = {
+    "shell": lambda lines: find_shell_violations(lines=lines),
+}
+
+HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+
+
+def parse_added_lines(
+    diff: str,
+) -> set[int]:
+    """
+    Returns the new-file line numbers a zero-context unified diff adds.
+
+    :param diff: Output of `git diff --unified=0` for one file.
+    :return: 1-based line numbers in the new version of the file.
+    """
+    added: set[int] = set()
+    for line in diff.splitlines():
+        match = HUNK_HEADER.match(line)
+        if match is None:
+            continue
+        start = int(match.group(1))
+        count = 1 if match.group(2) is None else int(match.group(2))
+        added.update(range(start, start + count))
+    return added
+
+
+def split_lines_as_git_does(
+    text: str,
+) -> list[str]:
+    """
+    Returns `text` split on newlines alone, so line numbers match the ones git's diff reports.
+
+    `str.splitlines()` also breaks on form feeds and Unicode line separators,
+    which would shift every later line against the diff's numbering.
+
+    :param text: A file's contents.
+    :return: Its lines, without a trailing empty entry for a final newline.
+    """
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    return lines
+
+
+def read_added_lines(
+    path: str,
+) -> set[int]:
+    """
+    Returns the lines of `path` the commit under check adds.
+
+    :param path: Repo-relative path pre-commit passed in.
+    :return: 1-based line numbers added by the staged diff or the named ref range.
+    """
+    from_ref = os.environ.get("PRE_COMMIT_FROM_REF", "")
+    to_ref = os.environ.get("PRE_COMMIT_TO_REF", "")
+    if from_ref and to_ref:
+        revision_args = [f"{from_ref}...{to_ref}"]
+    else:
+        revision_args = ["--cached"]
+    diff = subprocess.run(
+        ["git", "diff", "--no-color", "--no-ext-diff", "--unified=0", *revision_args, "--", path],
+        capture_output=True,
+        check=True,
+        text=True,
+    ).stdout
+    return parse_added_lines(diff=diff)
+
+
+def check_file(
+    path: str,
+    checker: Callable[[list[str]], list[Finding]],
+    all_lines: bool,
+) -> list[Finding]:
+    """
+    Returns the findings in `path` worth reporting.
+
+    :param path: File to check.
+    :param checker: Rule set to run over the file's lines.
+    :param all_lines: True reports every finding; False only those touching an added line.
+    :return: Findings to print.
+    """
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        print(f"{path}: skipped, not UTF-8", file=sys.stderr)
+        return []
+    lines = split_lines_as_git_does(text=text)
+    findings = checker(lines)
+    if all_lines:
+        return findings
+    added = read_added_lines(path=path)
+    kept: list[Finding] = []
+    for finding in findings:
+        if finding.touches(line_numbers=added):
+            kept.append(finding)
+    return kept
+
+
+def main() -> int:
+    """
+    Runs one rule set over the named files and prints each finding.
+
+    :return: Exit status: 1 when any finding was printed, else 0.
+    """
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--rule-set", choices=sorted(RULE_SETS), required=True)
+    parser.add_argument("--all-lines", action="store_true")
+    parser.add_argument("paths", nargs="*")
+    args = parser.parse_args()
+    checker = RULE_SETS[args.rule_set]
+    found_any = False
+    for path in args.paths:
+        for finding in check_file(path=path, checker=checker, all_lines=args.all_lines):
+            found_any = True
+            print(f"{path}:{finding.first_line}: [{finding.rule}] {finding.message}")
+    if found_any:
+        return 1
+    else:
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

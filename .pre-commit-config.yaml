@@ -44,6 +44,20 @@ repos:
         types: [shell]
         exclude: version_control/git-completion\.bash
 
+      - id: changed-lines-style-tests
+        name: changed-lines style tests
+        language: system
+        entry: python3 -m unittest discover --start-directory script --pattern *_test.py
+        files: ^script/(check_changed_lines_style|style_rules_).*\.py$
+        pass_filenames: false
+
+      - id: changed-lines-shell
+        name: shell style on changed lines
+        language: system
+        entry: python3 script/check_changed_lines_style.py --rule-set=shell
+        types: [shell]
+        exclude: version_control/git-completion\.bash
+
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6
     hooks:

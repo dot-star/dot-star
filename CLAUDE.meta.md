@@ -30,6 +30,7 @@
   -
 -
   -
+  - Checking only added lines lets a rule land without rewriting the code that predates it; touched code ratchets into compliance as edits come through.
   - A test that writes to the real repo's config instead of its scratch repo leaves every later session committing as the test.
   -
   -
