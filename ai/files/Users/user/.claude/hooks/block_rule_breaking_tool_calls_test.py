@@ -1,0 +1,580 @@
+#!/usr/bin/env python3
+"""
+Tests for block_rule_breaking_tool_calls: which tool calls each rule stops.
+
+Covers the parser (heredocs and quotes stay data), each rule in the pure rules
+module, and the stdin/stdout decision contract the hook exposes to Claude Code,
+transcript reading included.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from typing import Any
+
+from block_rule_breaking_tool_calls_parse import Redirect
+from block_rule_breaking_tool_calls_parse import parse_command
+from block_rule_breaking_tool_calls_rules import SessionContext
+from block_rule_breaking_tool_calls_rules import ToolCall
+from block_rule_breaking_tool_calls_rules import decide_bash
+from block_rule_breaking_tool_calls_rules import decide_file_write
+from block_rule_breaking_tool_calls_rules import find_text_problems
+from block_rule_breaking_tool_calls_rules import touched_paths_from_tool_calls
+
+HOOK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "block_rule_breaking_tool_calls.py")
+
+SESSION_ID = "12345678-90ab-cdef-1234-567890abcdef"
+
+REPO = "/repo"
+
+
+def make_context(
+    touched_paths: frozenset[str],
+    last_prompt: str | None,
+    skills_since_prompt: frozenset[str],
+    has_transcript: bool,
+) -> SessionContext:
+    """
+    Builds a session context rooted at the fake repo.
+
+    :param touched_paths: Absolute paths the session touched (e.g. `/repo/a.py`).
+    :param last_prompt: Last prompt the user typed, or None.
+    :param skills_since_prompt: Skills run since that prompt (e.g. `commit`).
+    :param has_transcript: Whether the hook could read a transcript.
+    :return: The context.
+    """
+    return SessionContext(
+        cwd=REPO,
+        session_id=SESSION_ID,
+        has_transcript=has_transcript,
+        touched_paths=touched_paths,
+        last_prompt=last_prompt,
+        skills_since_prompt=skills_since_prompt,
+    )
+
+
+PLAIN_CONTEXT = make_context(
+    touched_paths=frozenset(["/repo/edited.py"]),
+    last_prompt="fix the bug",
+    skills_since_prompt=frozenset(),
+    has_transcript=True,
+)
+
+
+def verdict_for(
+    command: str,
+    context: SessionContext,
+) -> str | None:
+    """
+    Returns the verdict `decide_bash` reaches, or None.
+
+    :param command: Bash command to judge.
+    :param context: Session context.
+    :return: `deny`, `ask` or None.
+    """
+    decision = decide_bash(command=command, context=context)
+    return None if decision is None else decision.verdict
+
+
+class ParseCommandTest(unittest.TestCase):
+    """Test the `parse_command` function."""
+
+    def test_splits_on_separators(self) -> None:
+        """Ensure parse_command splits a chain into its simple commands."""
+        parsed = parse_command(command="git status && git log; ls | head")
+        assert parsed is not None
+        self.assertEqual(
+            [simple.words for simple in parsed.commands],
+            [("git", "status"), ("git", "log"), ("ls",), ("head",)],
+        )
+
+    def test_keeps_quoted_separators_in_one_word(self) -> None:
+        """Ensure parse_command keeps a quoted `;` inside its word."""
+        parsed = parse_command(command='git commit -m "Fix a; cd b"')
+        assert parsed is not None
+        self.assertEqual(parsed.commands[0].words, ("git", "commit", "-m", "Fix a; cd b"))
+
+    def test_pulls_heredoc_body_out_as_data(self) -> None:
+        """Ensure parse_command keeps a heredoc body's commands out of the command list."""
+        parsed = parse_command(command="cat > notes.md <<'EOF'\ncd /tmp && rm -rf x\nEOF\necho done")
+        assert parsed is not None
+        self.assertEqual([simple.words for simple in parsed.commands], [("cat",), ("echo", "done")])
+        self.assertEqual(parsed.heredoc_bodies, ("cd /tmp && rm -rf x\n",))
+        self.assertEqual(parsed.commands[0].redirects, (Redirect(operator=">", target="notes.md"),))
+
+    def test_reads_heredoc_inside_quoted_substitution(self) -> None:
+        """Ensure parse_command reads a heredoc nested in `"$(cat <<'EOF' ... )"` with quotes in its body."""
+        command = 'git commit -m "$(cat <<\'EOF\'\nAdd "quoted" bit )\nEOF\n)"'
+        parsed = parse_command(command=command)
+        assert parsed is not None
+        self.assertEqual(len(parsed.commands), 1)
+        self.assertEqual(parsed.heredoc_bodies, ('Add "quoted" bit )\n',))
+
+    def test_returns_none_for_unclosed_quote(self) -> None:
+        """Ensure parse_command returns None when a quote never closes."""
+        self.assertIsNone(parse_command(command="echo 'open"))
+
+    def test_folds_descriptor_into_redirect(self) -> None:
+        """Ensure parse_command reads `2>` as one redirect rather than a `2` word."""
+        parsed = parse_command(command="make 2> /tmp/err")
+        assert parsed is not None
+        self.assertEqual(parsed.commands[0].words, ("make",))
+        self.assertEqual(parsed.commands[0].redirects, (Redirect(operator=">", target="/tmp/err"),))
+
+
+class LeadingCdTest(unittest.TestCase):
+    """Test the leading `cd` rule."""
+
+    def test_denies_leading_cd(self) -> None:
+        """Ensure decide_bash denies a command line opening with `cd`."""
+        self.assertEqual(verdict_for(command="cd /other && git status", context=PLAIN_CONTEXT), "deny")
+
+    def test_allows_cd_later_in_chain(self) -> None:
+        """Ensure decide_bash allows a `cd` that isn't the first command."""
+        self.assertIsNone(verdict_for(command="git status && cd /other", context=PLAIN_CONTEXT))
+
+    def test_allows_cd_ahead_of_cwd_bound_alias(self) -> None:
+        """Ensure decide_bash allows `cd <worktree> && wtd`, since `wtd` takes no path."""
+        self.assertIsNone(verdict_for(command="cd /repo/.claude/worktrees/foo && wtd", context=PLAIN_CONTEXT))
+
+    def test_allows_cd_inside_heredoc(self) -> None:
+        """Ensure decide_bash ignores `cd` written inside a heredoc body."""
+        self.assertIsNone(verdict_for(command="cat <<'EOF'\ncd /x\nEOF", context=PLAIN_CONTEXT))
+
+
+class ChmodTest(unittest.TestCase):
+    """Test the aliased `chmod` rule."""
+
+    def test_denies_numeric_mode(self) -> None:
+        """Ensure decide_bash denies `chmod 600 file`, which the alias swallows."""
+        self.assertEqual(verdict_for(command="chmod 600 file", context=PLAIN_CONTEXT), "deny")
+
+    def test_denies_symbolic_mode_without_leading_sign(self) -> None:
+        """Ensure decide_bash denies `chmod u+x file`, which the alias also swallows."""
+        self.assertEqual(verdict_for(command="chmod u+x file", context=PLAIN_CONTEXT), "deny")
+
+    def test_allows_forms_reaching_real_chmod(self) -> None:
+        """Ensure decide_bash allows `chmod +x`, `\\chmod` and `command chmod`."""
+        for command in ("chmod +x run.sh", "\\chmod 600 file", "command chmod 600 file", "chmod -R 755 dir"):
+            with self.subTest(command=command):
+                self.assertIsNone(verdict_for(command=command, context=PLAIN_CONTEXT))
+
+
+class GitAddTest(unittest.TestCase):
+    """Test the `git add` rule."""
+
+    def test_denies_blanket_forms(self) -> None:
+        """Ensure decide_bash denies every `git add` form that stages unnamed paths."""
+        for command in ("git add -A", "git add --all", "git add .", "git add -u", "git add -Av", "git add --update"):
+            with self.subTest(command=command):
+                self.assertEqual(verdict_for(command=command, context=PLAIN_CONTEXT), "deny")
+
+    def test_denies_cwd_or_parent_as_pathspec(self) -> None:
+        """Ensure decide_bash denies `git add` naming the cwd or a directory above it."""
+        for command in ("git add ..", "git add /repo", "git add -- ./", "git stage -A"):
+            with self.subTest(command=command):
+                self.assertEqual(verdict_for(command=command, context=PLAIN_CONTEXT), "deny")
+
+    def test_denies_pathspec_from_file(self) -> None:
+        """Ensure decide_bash denies `--pathspec-from-file`, whose paths the hook can't see."""
+        for command in ("git add --pathspec-from-file=list.txt", "git add --pathspec-from-file list.txt"):
+            with self.subTest(command=command):
+                self.assertEqual(verdict_for(command=command, context=PLAIN_CONTEXT), "deny")
+
+    def test_asks_for_directory_holding_touched_file(self) -> None:
+        """Ensure decide_bash asks about a directory, which may hold the user's edits beside the session's."""
+        context = make_context(
+            touched_paths=frozenset(["/repo/sub/edited.py"]),
+            last_prompt=None,
+            skills_since_prompt=frozenset(),
+            has_transcript=True,
+        )
+        self.assertEqual(verdict_for(command="git add sub", context=context), "ask")
+
+    def test_sees_through_keywords_and_wrappers(self) -> None:
+        """Ensure decide_bash finds `git add -A` behind shell keywords and wrappers."""
+        for command in (
+            "if true; then git add -A; fi",
+            "env FOO=1 git add -A",
+            "nohup git add -A",
+            "sudo -u me git add -A",
+            "! git add .",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(verdict_for(command=command, context=PLAIN_CONTEXT), "deny")
+
+    def test_allows_wrapper_alone(self) -> None:
+        """Ensure decide_bash handles a wrapper with no program after it."""
+        self.assertIsNone(verdict_for(command="env", context=PLAIN_CONTEXT))
+
+    def test_keeps_subshell_cd_inside_subshell(self) -> None:
+        """Ensure decide_bash drops a `cd` made inside `( ... )` once the subshell ends."""
+        context = make_context(
+            touched_paths=frozenset(["/repo/edited.py"]),
+            last_prompt=None,
+            skills_since_prompt=frozenset(),
+            has_transcript=True,
+        )
+        self.assertIsNone(
+            verdict_for(command="git status && (cd /other && make) && git add edited.py", context=context)
+        )
+
+    def test_allows_touched_path(self) -> None:
+        """Ensure decide_bash allows `git add` of a path the session edited."""
+        self.assertIsNone(verdict_for(command="git add -- edited.py", context=PLAIN_CONTEXT))
+
+    def test_asks_for_untouched_path(self) -> None:
+        """Ensure decide_bash asks before staging a path the session never touched."""
+        self.assertEqual(verdict_for(command="git add -- other.py", context=PLAIN_CONTEXT), "ask")
+
+    def test_resolves_paths_against_dash_c(self) -> None:
+        """Ensure decide_bash resolves `git -C dir add` paths inside that dir."""
+        context = make_context(
+            touched_paths=frozenset(["/repo/sub/edited.py"]),
+            last_prompt=None,
+            skills_since_prompt=frozenset(),
+            has_transcript=True,
+        )
+        self.assertIsNone(verdict_for(command="git -C sub add edited.py", context=context))
+
+    def test_allows_sweeping_flag_scoped_to_touched_paths(self) -> None:
+        """Ensure decide_bash allows `git add -A <path>`, which stages only the named path."""
+        self.assertIsNone(verdict_for(command="git add -A edited.py", context=PLAIN_CONTEXT))
+
+    def test_follows_cd_earlier_in_chain(self) -> None:
+        """Ensure decide_bash resolves `git add` paths against a `cd` earlier in the chain."""
+        context = make_context(
+            touched_paths=frozenset(["/other/edited.py"]),
+            last_prompt=None,
+            skills_since_prompt=frozenset(),
+            has_transcript=True,
+        )
+        self.assertIsNone(verdict_for(command="git status && cd /other && git add edited.py", context=context))
+
+    def test_exempts_scratch_repo_under_tmp(self) -> None:
+        """Ensure decide_bash leaves `git add` alone in a scratch repo under `/tmp`."""
+        self.assertIsNone(verdict_for(command="git -C /tmp/claude/1234567/repo add -A", context=PLAIN_CONTEXT))
+
+    def test_expands_variable_assigned_in_chain(self) -> None:
+        """Ensure decide_bash follows `cd "$T"` to a scratch repo assigned earlier in the chain."""
+        command = 'T="/tmp/claude/1234567/repo"; cd /repo && cd "$T" && git add -A'
+        self.assertIsNone(verdict_for(command=command, context=PLAIN_CONTEXT))
+
+    def test_skips_paths_it_cannot_resolve(self) -> None:
+        """Ensure decide_bash doesn't ask about a path built from a variable."""
+        self.assertIsNone(verdict_for(command='git add "$file"', context=PLAIN_CONTEXT))
+
+    def test_skips_touch_check_without_transcript(self) -> None:
+        """Ensure decide_bash leaves `git add` alone when no transcript was readable."""
+        context = make_context(
+            touched_paths=frozenset(),
+            last_prompt=None,
+            skills_since_prompt=frozenset(),
+            has_transcript=False,
+        )
+        self.assertIsNone(verdict_for(command="git add other.py", context=context))
+
+
+class TouchedPathsTest(unittest.TestCase):
+    """Test the `touched_paths_from_tool_calls` function."""
+
+    def test_counts_edits_and_written_files(self) -> None:
+        """Ensure touched_paths_from_tool_calls counts Edit targets and files Bash commands write."""
+        calls = [
+            ToolCall(name="Edit", tool_input={"file_path": "/repo/a.py"}, cwd=REPO),
+            ToolCall(name="Bash", tool_input={"command": "git mv old.sh new.sh"}, cwd=REPO),
+            ToolCall(name="Bash", tool_input={"command": "sed -i '' 's/x/y/' conf.ini"}, cwd=REPO),
+            ToolCall(name="Bash", tool_input={"command": "echo hi > out.txt"}, cwd=REPO),
+        ]
+        self.assertEqual(
+            touched_paths_from_tool_calls(calls=calls),
+            frozenset(["/repo/a.py", "/repo/old.sh", "/repo/new.sh", "/repo/conf.ini", "/repo/out.txt"]),
+        )
+
+    def test_skips_paths_only_read_or_staged(self) -> None:
+        """Ensure touched_paths_from_tool_calls never counts a path a read or a `git add` named."""
+        calls = [
+            ToolCall(name="Bash", tool_input={"command": "git add other.py"}, cwd=REPO),
+            ToolCall(name="Bash", tool_input={"command": "cat notes.md && git diff -- b.py"}, cwd=REPO),
+        ]
+        self.assertEqual(touched_paths_from_tool_calls(calls=calls), frozenset())
+
+    def test_resolves_against_each_calls_cwd(self) -> None:
+        """Ensure touched_paths_from_tool_calls resolves a relative path against the cwd of its own call."""
+        calls = [ToolCall(name="Bash", tool_input={"command": "touch new.py"}, cwd="/other")]
+        self.assertEqual(touched_paths_from_tool_calls(calls=calls), frozenset(["/other/new.py"]))
+
+
+class CommitMessageTest(unittest.TestCase):
+    """Test the commit and PR text rules."""
+
+    def test_allows_clean_subject(self) -> None:
+        """Ensure decide_bash allows a commit whose subject keeps the style."""
+        self.assertIsNone(verdict_for(command='git commit -m "Add retry cap"', context=PLAIN_CONTEXT))
+
+    def test_denies_each_style_break(self) -> None:
+        """Ensure decide_bash denies a subject breaking each commit-style rule."""
+        for subject in (
+            "Add cap \u2014 finally",
+            "Add retry cap.",
+            "feat: add cap",
+            "Fix: cap",
+            "Surface the cap",
+            "Stop token leak",
+        ):
+            with self.subTest(subject=subject):
+                self.assertEqual(verdict_for(command=f'git commit -m "{subject}"', context=PLAIN_CONTEXT), "deny")
+
+    def test_allows_mark_done(self) -> None:
+        """Ensure decide_bash allows the `Mark <todo> done` exception."""
+        self.assertIsNone(verdict_for(command='git commit -m "Mark cache todo done"', context=PLAIN_CONTEXT))
+
+    def test_reads_heredoc_message(self) -> None:
+        """Ensure decide_bash reads a `$(cat <<'EOF' ... )` message, trailer included."""
+        command = "git commit -m \"$(cat <<'EOF'\nAdd cap\n\nCo-Authored-By: Claude <x@y>\nEOF\n)\""
+        self.assertEqual(verdict_for(command=command, context=PLAIN_CONTEXT), "deny")
+
+    def test_reads_file_from_stdin_heredoc(self) -> None:
+        """Ensure decide_bash reads `git commit -F -` fed by a heredoc."""
+        self.assertEqual(verdict_for(command="git commit -F - <<'EOF'\nfeat: x\nEOF", context=PLAIN_CONTEXT), "deny")
+
+    def test_skips_message_it_cannot_read(self) -> None:
+        """Ensure decide_bash leaves a message built from a variable alone."""
+        self.assertIsNone(verdict_for(command='git commit -m "$subject."', context=PLAIN_CONTEXT))
+
+    def test_denies_claude_trailer_only(self) -> None:
+        """Ensure decide_bash denies a Claude co-author trailer, inline or via `--trailer`, but not a human one."""
+        for command in (
+            'git commit -m "Add cap" -m "Co-Authored-By: Claude <noreply@anthropic.com>"',
+            'git commit -m "Add cap" --trailer "Co-authored-by: Claude <noreply@anthropic.com>"',
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(verdict_for(command=command, context=PLAIN_CONTEXT), "deny")
+
+        human = 'git commit -m "Add cap" -m "Co-authored-by: Pat <pat@example.com>"'
+        self.assertIsNone(verdict_for(command=human, context=PLAIN_CONTEXT))
+
+    def test_reads_pr_title_past_repo_flag(self) -> None:
+        """Ensure decide_bash reads a PR title behind a `-R` flag and a `--body-file=` form."""
+        command = "gh -R me/repo pr create --title 'feat: cap' --body-file=- <<'EOF'\nbody\nEOF"
+        self.assertEqual(verdict_for(command=command, context=PLAIN_CONTEXT), "deny")
+
+    def test_denies_pr_title(self) -> None:
+        """Ensure decide_bash denies a `gh pr create` title breaking the style."""
+        command = 'gh pr create --title "fix: thing" --body "Body"'
+        self.assertEqual(verdict_for(command=command, context=PLAIN_CONTEXT), "deny")
+
+    def test_quotes_offending_text(self) -> None:
+        """Ensure find_text_problems quotes the characters that break each rule."""
+        problems = find_text_problems(subject="chore(x): Clean up.", text="chore(x): Clean up.")
+        self.assertTrue(any("`chore(x):`" in problem for problem in problems))
+        self.assertTrue(any("period" in problem for problem in problems))
+
+
+class CommitSkillTest(unittest.TestCase):
+    """Test the commit-skill rule."""
+
+    def test_denies_raw_commit_after_bare_c(self) -> None:
+        """Ensure decide_bash denies a raw commit right after a bare `c`."""
+        context = make_context(
+            touched_paths=frozenset(),
+            last_prompt="c",
+            skills_since_prompt=frozenset(),
+            has_transcript=True,
+        )
+        self.assertEqual(verdict_for(command='git commit -m "Add cap"', context=context), "deny")
+
+    def test_allows_commit_after_skill(self) -> None:
+        """Ensure decide_bash allows the commit once the commit skill ran."""
+        context = make_context(
+            touched_paths=frozenset(),
+            last_prompt="c",
+            skills_since_prompt=frozenset(["commit"]),
+            has_transcript=True,
+        )
+        self.assertIsNone(verdict_for(command='git commit -m "Add cap"', context=context))
+
+    def test_allows_numbered_pick(self) -> None:
+        """Ensure decide_bash allows a commit after `c2`, which already picked the subject."""
+        context = make_context(
+            touched_paths=frozenset(),
+            last_prompt="c2",
+            skills_since_prompt=frozenset(),
+            has_transcript=True,
+        )
+        self.assertIsNone(verdict_for(command='git commit -m "Add cap"', context=context))
+
+
+class PublicPushTest(unittest.TestCase):
+    """Test the `public` upstream rule."""
+
+    def test_denies_upstream_on_public(self) -> None:
+        """Ensure decide_bash denies setting upstream tracking on the `public` remote."""
+        for command in ("git push -u public master", "git push --set-upstream public", "git branch -u public/master"):
+            with self.subTest(command=command):
+                self.assertEqual(verdict_for(command=command, context=PLAIN_CONTEXT), "deny")
+
+    def test_skips_push_option_values(self) -> None:
+        """Ensure decide_bash never reads a push option's value as the remote."""
+        self.assertIsNone(verdict_for(command="git push -o public -u origin main", context=PLAIN_CONTEXT))
+        self.assertEqual(verdict_for(command="git push -o ci.skip -u public main", context=PLAIN_CONTEXT), "deny")
+
+    def test_allows_plain_push_and_origin_upstream(self) -> None:
+        """Ensure decide_bash allows `git push public` and `-u` on another remote."""
+        for command in ("git push public", "git push -u origin feature"):
+            with self.subTest(command=command):
+                self.assertIsNone(verdict_for(command=command, context=PLAIN_CONTEXT))
+
+
+class TempPathTest(unittest.TestCase):
+    """Test the temp-path rule."""
+
+    def test_denies_stray_redirect_and_tee(self) -> None:
+        """Ensure decide_bash denies a redirect or `tee` into `/tmp` outside the session dir."""
+        for command in (
+            "ls > /tmp/out.txt",
+            "make 2>> /private/tmp/log",
+            "echo x | tee -a /tmp/x",
+            "ls > /tmp/claude/loose.txt",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(verdict_for(command=command, context=PLAIN_CONTEXT), "deny")
+
+    def test_checks_ampersand_redirect_to_file(self) -> None:
+        """Ensure decide_bash checks `>& file` but not a descriptor copy like `2>&1`."""
+        self.assertEqual(verdict_for(command="make >& /tmp/build.log", context=PLAIN_CONTEXT), "deny")
+        self.assertIsNone(verdict_for(command="make 2>&1", context=PLAIN_CONTEXT))
+
+    def test_allows_session_dirs(self) -> None:
+        """Ensure decide_bash allows the session dir, its prune mark, the scratchpad and /dev/null."""
+        for command in (
+            "ls > /tmp/claude/1234567/out.txt",
+            f"ls > /tmp/claude/{SESSION_ID}/out.txt",
+            "ls > /tmp/claude/abcdef1/hook-test-fixture.txt",
+            f"ls > /private/tmp/claude-501/-repo/{SESSION_ID}/scratchpad/x",
+            "ls > /dev/null 2>&1",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(verdict_for(command=command, context=PLAIN_CONTEXT))
+
+    def test_checks_write_targets(self) -> None:
+        """Ensure decide_file_write denies a stray temp file and allows the prune mark."""
+        self.assertIsNotNone(decide_file_write(file_path="/tmp/notes.md", context=PLAIN_CONTEXT))
+        self.assertIsNone(decide_file_write(file_path=f"/tmp/claude/prune_marks/{SESSION_ID}", context=PLAIN_CONTEXT))
+        self.assertIsNone(decide_file_write(file_path="/repo/notes.md", context=PLAIN_CONTEXT))
+
+
+class HookContractTest(unittest.TestCase):
+    """Test the stdin/stdout contract of the hook script."""
+
+    def run_hook(self, payload: dict[str, Any]) -> str:
+        """
+        Runs the hook script on a payload and returns its stdout.
+
+        :param payload: Hook event payload.
+        :return: Everything the hook printed.
+        """
+        completed = subprocess.run(
+            [sys.executable, HOOK_PATH],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return completed.stdout
+
+    def test_prints_nothing_for_a_clean_command(self) -> None:
+        """Ensure the hook prints nothing for a command no rule touches."""
+        output = self.run_hook(
+            payload={
+                "cwd": REPO,
+                "session_id": SESSION_ID,
+                "tool_input": {"command": "git status"},
+                "tool_name": "Bash",
+            }
+        )
+        self.assertEqual(output, "")
+
+    def test_reads_touched_paths_from_transcript(self) -> None:
+        """Ensure the hook allows `git add` of a path an earlier Edit in the transcript touched."""
+        entries = [
+            {"message": {"content": "fix it", "role": "user"}, "type": "user"},
+            {
+                "message": {
+                    "content": [{"input": {"file_path": "/repo/a.py"}, "name": "Edit", "type": "tool_use"}],
+                    "role": "assistant",
+                },
+                "type": "assistant",
+            },
+        ]
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".jsonl", delete=False) as transcript:
+            transcript.write("\n".join(json.dumps(entry) for entry in entries))
+
+        try:
+            payload = {
+                "cwd": REPO,
+                "session_id": SESSION_ID,
+                "tool_input": {"command": "git add a.py b.py"},
+                "tool_name": "Bash",
+                "transcript_path": transcript.name,
+            }
+            decision = json.loads(self.run_hook(payload=payload))["hookSpecificOutput"]
+        finally:
+            os.unlink(transcript.name)
+
+        self.assertEqual(decision["permissionDecision"], "ask")
+        self.assertIn("`b.py`", decision["permissionDecisionReason"])
+        self.assertNotIn("`a.py`", decision["permissionDecisionReason"])
+
+    def test_skips_in_flight_call(self) -> None:
+        """Ensure the hook never lets the in-flight call, already in the transcript, vouch for its own paths."""
+        command = "touch b.py && git add b.py"
+        entries = [
+            {"message": {"content": "fix it", "role": "user"}, "type": "user"},
+            {
+                "cwd": REPO,
+                "message": {
+                    "content": [
+                        {"id": "toolu_1234", "input": {"command": command}, "name": "Bash", "type": "tool_use"}
+                    ],
+                    "role": "assistant",
+                },
+                "type": "assistant",
+            },
+        ]
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".jsonl", delete=False) as transcript:
+            transcript.write("\n".join(json.dumps(entry) for entry in entries))
+
+        try:
+            payload = {
+                "cwd": REPO,
+                "session_id": SESSION_ID,
+                "tool_input": {"command": command},
+                "tool_name": "Bash",
+                "tool_use_id": "toolu_1234",
+                "transcript_path": transcript.name,
+            }
+            decision = json.loads(self.run_hook(payload=payload))["hookSpecificOutput"]
+        finally:
+            os.unlink(transcript.name)
+
+        self.assertEqual(decision["permissionDecision"], "ask")
+
+    def test_denies_stray_write(self) -> None:
+        """Ensure the hook denies a Write to a stray temp path."""
+        output = self.run_hook(
+            payload={
+                "cwd": REPO,
+                "session_id": SESSION_ID,
+                "tool_input": {"content": "x", "file_path": "/tmp/notes.md"},
+                "tool_name": "Write",
+            }
+        )
+        self.assertEqual(json.loads(output)["hookSpecificOutput"]["permissionDecision"], "deny")
+
+
+if __name__ == "__main__":
+    unittest.main()

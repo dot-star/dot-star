@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""
+PreToolUse hook: deny or ask about a tool call that breaks one of the user's checkable rules.
+
+The rules themselves live in `block_rule_breaking_tool_calls_rules.py` (pure,
+tested from strings); this script only reads the payload and, when a rule needs
+session history, the transcript. Bash calls get every rule; Write and Edit calls
+get the temp-path rule only.
+
+The transcript supplies two facts: which paths the session already touched (so
+`git add` of a path it never touched asks first) and the last prompt plus the
+skills run since (so a bare `c` accepting a commit offer goes through the
+`commit` skill). A transcript that's missing or unreadable turns those two
+rules off rather than guessing.
+
+Usage:
+    Wired in settings.json as a PreToolUse hook with a Bash matcher and again
+    with a Write|Edit matcher.
+"""
+
+import json
+import sys
+from collections.abc import Iterator
+from typing import Any
+
+from block_rule_breaking_tool_calls_rules import Decision
+from block_rule_breaking_tool_calls_rules import SessionContext
+from block_rule_breaking_tool_calls_rules import ToolCall
+from block_rule_breaking_tool_calls_rules import decide_bash
+from block_rule_breaking_tool_calls_rules import decide_file_write
+from block_rule_breaking_tool_calls_rules import touched_paths_from_tool_calls
+
+
+def read_transcript(transcript_path: str) -> list[dict[str, Any]] | None:
+    """
+    Returns the transcript's entries in order.
+
+    :param transcript_path: Path the hook payload names (a JSONL file).
+    :return: Parsed entries, or None when the file can't be read.
+    """
+    try:
+        with open(transcript_path, encoding="utf-8") as transcript:
+            lines = transcript.readlines()
+    except OSError:
+        return None
+
+    entries: list[dict[str, Any]] = []
+    for line in lines:
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+
+        if isinstance(entry, dict):
+            entries.append(entry)
+
+    return entries
+
+
+def content_blocks(entry: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """
+    Yields each content block of a transcript entry's message.
+
+    :param entry: Transcript entry (e.g. an assistant turn).
+    :return: The message's blocks; a plain-string message yields a single text block.
+    """
+    message = entry.get("message")
+    if not isinstance(message, dict):
+        return
+
+    content = message.get("content")
+    if isinstance(content, str):
+        yield {"type": "text", "text": content}
+    elif isinstance(content, list):
+        for block in content:
+            if isinstance(block, dict):
+                yield block
+
+
+def prompt_text(entry: dict[str, Any]) -> str | None:
+    """
+    Returns the text a user typed, or None for a user entry carrying tool results.
+
+    :param entry: Transcript entry.
+    :return: The prompt text, or None when the entry isn't a typed prompt.
+    """
+    if entry.get("type") != "user" or entry.get("isMeta") or entry.get("isSidechain"):
+        return None
+
+    texts: list[str] = []
+    for block in content_blocks(entry=entry):
+        if block.get("type") == "tool_result":
+            return None
+        elif block.get("type") == "text" and isinstance(block.get("text"), str):
+            texts.append(block["text"])
+
+    if texts:
+        return "\n".join(texts)
+    else:
+        return None
+
+
+def string_field(
+    payload: dict[str, Any],
+    key: str,
+) -> str:
+    """
+    Returns a payload field when it holds a string.
+
+    :param payload: Hook payload from stdin.
+    :param key: Field name (e.g. `cwd`).
+    :return: The value, or "" when it's missing or not a string.
+    """
+    value = payload.get(key)
+    if isinstance(value, str):
+        return value
+    else:
+        return ""
+
+
+def build_context(
+    payload: dict[str, Any],
+    needs_transcript: bool,
+) -> SessionContext:
+    """
+    Builds the session context the rules judge against.
+
+    :param payload: Hook payload from stdin.
+    :param needs_transcript: Whether any rule needs history; skips the read when not.
+    :return: The context.
+    """
+    cwd = string_field(payload=payload, key="cwd")
+    session_id = string_field(payload=payload, key="session_id")
+    transcript_path = payload.get("transcript_path")
+    entries = (
+        read_transcript(transcript_path=transcript_path)
+        if needs_transcript and isinstance(transcript_path, str)
+        else None
+    )
+
+    if entries is None:
+        return SessionContext(
+            cwd=cwd,
+            session_id=session_id,
+            has_transcript=False,
+            touched_paths=frozenset(),
+            last_prompt=None,
+            skills_since_prompt=frozenset(),
+        )
+
+    # Leave out the in-flight call, which the transcript may already hold, so it never vouches for itself.
+    in_flight_id = payload.get("tool_use_id")
+    calls: list[ToolCall] = []
+    last_prompt: str | None = None
+    skills: set[str] = set()
+    for entry in entries:
+        prompt = prompt_text(entry=entry)
+        if prompt is not None:
+            last_prompt = prompt
+            skills = set()
+            continue
+
+        if entry.get("type") != "assistant" or entry.get("isSidechain"):
+            continue
+
+        for block in content_blocks(entry=entry):
+            if block.get("type") != "tool_use" or not isinstance(block.get("input"), dict):
+                continue
+
+            if block.get("id") is not None and block.get("id") == in_flight_id:
+                continue
+
+            entry_cwd = entry.get("cwd")
+            calls.append(
+                ToolCall(
+                    name=str(block.get("name")),
+                    tool_input=block["input"],
+                    cwd=entry_cwd if isinstance(entry_cwd, str) else cwd,
+                )
+            )
+            if block.get("name") == "Skill":
+                skills.add(str(block["input"].get("skill", "")))
+
+    return SessionContext(
+        cwd=cwd,
+        session_id=session_id,
+        has_transcript=True,
+        touched_paths=touched_paths_from_tool_calls(calls=calls),
+        last_prompt=last_prompt,
+        skills_since_prompt=frozenset(skills),
+    )
+
+
+def build_output(decision: Decision) -> dict[str, Any]:
+    """
+    Builds the hook output carrying a decision and its reason.
+
+    :param decision: The verdict the rules reached.
+    :return: Hook output object ready to serialize to stdout.
+    """
+    return {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": decision.verdict,
+            "permissionDecisionReason": decision.reason,
+        }
+    }
+
+
+def decide(payload: dict[str, Any]) -> Decision | None:
+    """
+    Returns the verdict for one hook payload.
+
+    :param payload: Hook payload from stdin.
+    :return: The verdict, or None to fall through to the normal permission flow.
+    """
+    tool_name = payload.get("tool_name")
+    tool_input = payload.get("tool_input")
+    if not isinstance(tool_input, dict):
+        return None
+
+    if tool_name == "Bash":
+        command = tool_input.get("command")
+        if not isinstance(command, str):
+            return None
+
+        # Read the transcript only for the git rules that need history; most calls never touch git.
+        needs_transcript = "git" in command
+        return decide_bash(command=command, context=build_context(payload=payload, needs_transcript=needs_transcript))
+    elif tool_name in ("Edit", "MultiEdit", "Write"):
+        file_path = tool_input.get("file_path")
+        if not isinstance(file_path, str):
+            return None
+
+        return decide_file_write(file_path=file_path, context=build_context(payload=payload, needs_transcript=False))
+    else:
+        return None
+
+
+def main() -> None:
+    """Read the hook payload on stdin and print a decision when a rule fires."""
+    try:
+        payload = json.load(sys.stdin)
+    except (json.JSONDecodeError, ValueError):
+        # Fall through to the normal permission flow when stdin is not valid JSON.
+        return
+
+    if not isinstance(payload, dict):
+        return
+
+    decision = decide(payload=payload)
+    if decision is None:
+        # Print nothing so the call falls through to the normal permission flow.
+        return
+
+    json.dump(
+        build_output(decision=decision),
+        sys.stdout,
+        separators=(",", ":"),
+    )
+
+
+if __name__ == "__main__":
+    main()
