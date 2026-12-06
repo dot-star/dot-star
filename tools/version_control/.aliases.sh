@@ -1042,6 +1042,109 @@ alias vdf="git_edit_last_files"
 alias vdfl="git_edit_last_files"
 alias vdflf="git_edit_last_files"
 
+git_versions() {
+    # Build one throwaway repo per candidate version of a tracked file, so
+    # `cd version_N && git diff` shows exactly that candidate against the file
+    # as committed. A loose copy would diff as nothing, and a worktree would
+    # register on the real repo.
+    # Usage:
+    #   $ versions <out-dir> <tracked-file> <candidate-file>...
+    if [[ "${#}" -lt 3 ]]; then
+        echo "Usage: versions <out-dir> <tracked-file> <candidate-file>..." >&2
+        return 2
+    fi
+
+    local out_dir="${1}"
+    local tracked_file="${2}"
+    shift 2
+
+    if [[ ! -f "${tracked_file}" ]]; then
+        echo "No such file: ${tracked_file}" >&2
+        return 1
+    fi
+
+    # Resolve a symlink to the file it points at, so a dotfile linked in from
+    # its repo (e.g. ~/.claude/CLAUDE.md) finds that repo.
+    tracked_file="$(realpath "${tracked_file}")"
+
+    local repo_root
+    repo_root="$(command git -C "$(dirname "${tracked_file}")" rev-parse --show-toplevel 2>/dev/null)"
+    if [[ -z "${repo_root}" ]]; then
+        echo "Not inside a git repository: ${tracked_file}" >&2
+        return 1
+    fi
+
+    local tracked_path
+    tracked_path="$(command git -C "$(dirname "${tracked_file}")" ls-files --full-name -- "$(basename "${tracked_file}")")"
+    if [[ -z "${tracked_path}" ]]; then
+        echo "Not tracked by git: ${tracked_file}" >&2
+        return 1
+    fi
+
+    local baseline
+    baseline="$(mktemp)"
+    if ! command git -C "${repo_root}" show "HEAD:${tracked_path}" >"${baseline}"; then
+        echo "Not in the last commit: ${tracked_path}" >&2
+        rm -f "${baseline}"
+        return 1
+    fi
+
+    # Keep the extension so the diff driver and syntax highlighting still apply.
+    local file_name
+    local extension=""
+    file_name="$(basename "${tracked_path}")"
+    if [[ "${file_name}" == *"."* ]]; then
+        extension=".${file_name##*.}"
+    fi
+
+    mkdir -p "${out_dir}"
+    out_dir="$(realpath "${out_dir}")"
+
+    # Declare the loop's variables once; zsh prints a variable that `local` redeclares.
+    local index=0
+    local candidate
+    local version_dir
+    local version_file
+    local added
+    local removed
+    for candidate in "${@}"; do
+        index=$((index + 1))
+        version_dir="${out_dir}/version_${index}"
+        version_file="version${index}${extension}"
+
+        # Skip a candidate that matches the committed file; its repo would show an empty diff.
+        if cmp --silent "${candidate}" "${baseline}"; then
+            echo "version_${index}: ${candidate} matches the committed file; no repo built"
+            continue
+        fi
+
+        # Refuse to overwrite a repo from an earlier run.
+        if [[ -e "${version_dir}" ]]; then
+            echo "Already exists, not overwriting: ${version_dir}" >&2
+            continue
+        fi
+
+        command git init --quiet "${version_dir}"
+        cp "${baseline}" "${version_dir}/${version_file}"
+        command git -C "${version_dir}" add -- "${version_file}"
+        command git \
+            -C "${version_dir}" \
+            -c user.name="versions" \
+            -c user.email="versions@localhost" \
+            commit \
+            --quiet \
+            --no-verify \
+            --message="Add committed ${tracked_path}"
+        cp "${candidate}" "${version_dir}/${version_file}"
+
+        read -r added removed _ < <(command git -C "${version_dir}" diff --numstat)
+        echo "${version_dir} (${added}+, ${removed}-; ${candidate})"
+    done
+
+    rm -f "${baseline}"
+}
+alias versions="git_versions"
+
 git_ignore() {
     touch .gitignore
     vim .gitignore
