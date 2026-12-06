@@ -226,6 +226,15 @@ class GitAddTest(unittest.TestCase):
             verdict_for(command="git status && (cd /other && make) && git add edited.py", context=context)
         )
 
+    def test_counts_write_earlier_in_chain(self) -> None:
+        """Ensure decide_bash allows `git add` of a file an earlier command in the same chain wrote."""
+        command = 'F=conf.json && jq . "$F" > /tmp/claude/1234567/new.json && mv /tmp/claude/1234567/new.json "$F" && git add -- "$F"'
+        self.assertIsNone(verdict_for(command=command, context=PLAIN_CONTEXT))
+
+    def test_still_asks_when_chain_only_reads(self) -> None:
+        """Ensure decide_bash never lets a read earlier in the chain vouch for a path."""
+        self.assertEqual(verdict_for(command="cat other.py && git add -- other.py", context=PLAIN_CONTEXT), "ask")
+
     def test_allows_touched_path(self) -> None:
         """Ensure decide_bash allows `git add` of a path the session edited."""
         self.assertIsNone(verdict_for(command="git add -- edited.py", context=PLAIN_CONTEXT))
@@ -583,7 +592,8 @@ class HookContractTest(unittest.TestCase):
 
     def test_skips_in_flight_call(self) -> None:
         """Ensure the hook never lets the in-flight call, already in the transcript, vouch for its own paths."""
-        command = "touch b.py && git add b.py"
+        # The write comes after the `git add`, so only the transcript copy of this call could vouch for it.
+        command = "git add b.py && touch b.py"
         entries = [
             {"message": {"content": "fix it", "role": "user"}, "type": "user"},
             {

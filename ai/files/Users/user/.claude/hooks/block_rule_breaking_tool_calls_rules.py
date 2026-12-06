@@ -20,6 +20,7 @@ Each rule started as prose in `~/.claude/CLAUDE.md`, a style guide or a memory:
 
 import re
 from collections.abc import Iterable
+from collections.abc import Iterator
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import replace
@@ -281,8 +282,33 @@ def decide_bash(
     if leading_cd is not None:
         decisions.append(leading_cd)
 
-    # Keep one (directory, variables) frame per subshell depth, so a `cd` inside `( ... )` ends with it.
-    frames: list[tuple[PurePosixPath | None, dict[str, str]]] = [(PurePosixPath(context.cwd), {})]
+    # Count a file an earlier command in this same chain writes (`mv new "$F" && git add "$F"`) as touched.
+    written: set[str] = set()
+    for expanded, directory in walk_commands(parsed=parsed, cwd=context.cwd):
+        chain_context = replace(context, touched_paths=context.touched_paths | written)
+        decisions.extend(
+            check_simple_command(simple=expanded, parsed=parsed, context=chain_context, directory=directory)
+        )
+        written.update(paths_written_by_simple(simple=expanded, directory=directory))
+
+    return strongest(decisions=decisions)
+
+
+def walk_commands(
+    parsed: ParsedCommand,
+    cwd: str,
+) -> Iterator[tuple[SimpleCommand, PurePosixPath | None]]:
+    """
+    Yields each simple command with chain variables expanded, beside the directory it runs in.
+
+    Follows `cd` and literal `NAME=value` assignments through the chain, keeping one
+    frame per subshell depth so a `cd` inside `( ... )` ends with it.
+
+    :param parsed: Whole parsed command.
+    :param cwd: Directory the command line starts in.
+    :return: Pairs of (expanded simple command, directory or None when unknown).
+    """
+    frames: list[tuple[PurePosixPath | None, dict[str, str]]] = [(PurePosixPath(cwd), {})]
     for simple in parsed.commands:
         while len(frames) <= simple.subshell_depth:
             directory, variables = frames[-1]
@@ -291,13 +317,11 @@ def decide_bash(
         del frames[simple.subshell_depth + 1 :]
         directory, variables = frames[-1]
         expanded = expand_variables(simple=simple, variables=variables)
-        decisions.extend(check_simple_command(simple=expanded, parsed=parsed, context=context, directory=directory))
+        yield expanded, directory
         frames[-1] = (
             directory_after(simple=expanded, directory=directory),
             {**variables, **assigned_variables(simple=expanded)},
         )
-
-    return strongest(decisions=decisions)
 
 
 def assigned_variables(simple: SimpleCommand) -> dict[str, str]:
@@ -1358,19 +1382,36 @@ def paths_written_by(
         return set()
 
     paths: set[str] = set()
-    for simple in parsed.commands:
-        words = [redirect.target for redirect in simple.redirects if ">" in redirect.operator]
-        invocation = split_program(simple=simple)
-        if invocation is not None:
-            words.extend(written_words(invocation=invocation))
+    for expanded, directory in walk_commands(parsed=parsed, cwd=cwd):
+        paths.update(paths_written_by_simple(simple=expanded, directory=directory))
 
-        for word in words:
-            if not is_literal_path(word=word) or not word:
-                continue
-            elif word.startswith("/"):
-                paths.add(normalize(path=word))
-            else:
-                paths.add(normalize(path=PurePosixPath(cwd) / word))
+    return paths
+
+
+def paths_written_by_simple(
+    simple: SimpleCommand,
+    directory: PurePosixPath | None,
+) -> set[str]:
+    """
+    Returns every file one simple command writes, made absolute against its directory.
+
+    :param simple: Simple command, chain variables already expanded.
+    :param directory: Directory it runs in, or None when unknown.
+    :return: Absolute, folded paths; a relative path in an unknown directory is left out.
+    """
+    words = [redirect.target for redirect in simple.redirects if ">" in redirect.operator]
+    invocation = split_program(simple=simple)
+    if invocation is not None:
+        words.extend(written_words(invocation=invocation))
+
+    paths: set[str] = set()
+    for word in words:
+        if not word or not is_literal_path(word=word):
+            continue
+        elif word.startswith("/"):
+            paths.add(normalize(path=word))
+        elif directory is not None:
+            paths.add(normalize(path=directory / word))
 
     return paths
 
