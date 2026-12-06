@@ -860,12 +860,14 @@ git_diff_words_percent() {
 
 git_diff_switching_to_words() {
     # Show a diff above an optional banner, switching to a word diff when the
-    # line diff would mostly repeat text that didn't change. Takes the banner
-    # (empty for none), then the git subcommand and arguments that produce the
-    # diff, e.g. `log --max-count=1 --patch`.
-    local banner="${1}"
-    local subcommand="${2}"
-    shift 2
+    # line diff would mostly repeat text that didn't change. Takes whether to
+    # announce the git command it runs (true or false), the banner (empty for
+    # none), then the git subcommand and arguments that produce the diff, e.g.
+    # `log --max-count=1 --patch`.
+    local announce="${1}"
+    local banner="${2}"
+    local subcommand="${3}"
+    shift 3
 
     # Switch to a word diff when the line diff would mostly repeat unchanged text, like a renumbered list.
     # Set the cutoff where the line diff stops showing mostly real change.
@@ -892,6 +894,18 @@ git_diff_switching_to_words() {
         local -x GIT_CONFIG_VALUE_0="normal ${minus_style##* }"
         local -x GIT_CONFIG_KEY_1="color.diff.new"
         local -x GIT_CONFIG_VALUE_1="normal ${plus_style##* }"
+    fi
+
+    # Announce the command with its final arguments, so the line names the
+    # word diff and whitespace flags actually in play. Route it through the
+    # pager with the banner, so it stays on screen while paging.
+    if "${announce}"; then
+        local command_line="git ${subcommand} $*"
+        if [[ -n "${banner}" ]]; then
+            banner+="${newline}${newline}${command_line}"
+        else
+            echo "${command_line}"
+        fi
     fi
 
     if [[ -n "${banner}" ]]; then
@@ -956,7 +970,7 @@ git_diff_last() {
         set -- --ignore-all-space "${@}"
     fi
 
-    git_diff_switching_to_words "${banner}" log --max-count=1 --patch "${@}"
+    git_diff_switching_to_words false "${banner}" log --max-count=1 --patch "${@}"
 }
 
 git_diff_last_files() {
@@ -1234,11 +1248,12 @@ git_stash_show() {
 }
 
 git_show() {
-    # Show the specified git commit.
+    # Show the specified git commit, as a word diff when it mostly rewords
+    # long lines, the way `dfl` does.
     # Usage:
     #   $ show <commit-hash>
     #   $ show <commit-hash>:path/to/file.txt
-    git show "${@}"
+    git_diff_switching_to_words false "" show "${@}"
 }
 
 git_shows() {
@@ -1434,21 +1449,17 @@ rc_commit_no_verify() {
 git_diff_announced() {
     # Echo a git diff command, then run it, so the output names which diff it
     # shows. Collapse a whitespace-heavy diff with --ignore-all-space unless
-    # full_diff is true; the echoed line then carries the added flag.
+    # full_diff is true; the echoed line then carries the added flag. Show a
+    # mostly reworded diff as a word diff, the way `dfl` does.
     local full_diff="${1}"
     shift
 
-    # Route the banner and the echoed command through the pager with the
-    # diff, so they stay on screen while paging.
-    local banner
+    local banner=""
     if ! "${full_diff}" && banner="$(git_diff_hiding_whitespace "${@}")"; then
         set -- "${1}" --ignore-all-space "${@:2}"
-        git_diff_paged_with_banner "${banner}"$'\n\n'"git $*" "${@}"
-        return
     fi
 
-    echo "git $*"
-    git "$@"
+    git_diff_switching_to_words true "${banner}" "${@}"
 }
 
 rc_diff() {
