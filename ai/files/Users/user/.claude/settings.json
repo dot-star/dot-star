@@ -316,6 +316,15 @@
       {
         "hooks": [
           {
+            "command": "${HOME}/.claude/hooks/check_output_style.py",
+            "type": "command"
+          }
+        ],
+        "matcher": ""
+      },
+      {
+        "hooks": [
+          {
             "command": "${HOME}/.claude/hooks/chime_when_reply_ready_to_review.sh",
             "type": "command"
           }
