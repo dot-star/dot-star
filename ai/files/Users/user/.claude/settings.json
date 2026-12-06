@@ -174,6 +174,10 @@
           {
             "command": "${HOME}/.claude/hooks/ask_before_each_github_comment.py",
             "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/block_rule_breaking_tool_calls.py",
+            "type": "command"
           }
         ],
         "matcher": "Bash"
@@ -186,6 +190,10 @@
           },
           {
             "command": "${HOME}/.claude/hooks/remind_style_guide.sh",
+            "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/block_rule_breaking_tool_calls.py",
             "type": "command"
           }
         ],
