@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""
+Tests for reload_hammerspoon_when_lua_edited: which edits trigger a reload and which console lines report a failed load.
+
+The reload itself needs a running Hammerspoon, so the hook test covers only
+payloads that must never reach it.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from reload_hammerspoon_when_lua_edited_rules import console_lines_since
+from reload_hammerspoon_when_lua_edited_rules import error_lines
+from reload_hammerspoon_when_lua_edited_rules import is_live_hammerspoon_lua
+from reload_hammerspoon_when_lua_edited_rules import load_finished
+from reload_hammerspoon_when_lua_edited_rules import reload_report
+
+HOOK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "reload_hammerspoon_when_lua_edited.py")
+
+CONSOLE = """2026-01-02 10:00:00: -- Loading extension: wifi
+2026-01-02 10:00:01: *** ERROR: /old/init.lua:3: stale error
+2026-01-02 10:00:05: -- Loading extension: keycodes
+2026-01-02 10:00:05: *** ERROR: /foo/dots.lua:12: attempt to index a nil value
+stack traceback:
+\t[C]: in ?
+2026-01-02 10:00:06: -- Done."""
+
+
+class IsLiveHammerspoonLuaTest(unittest.TestCase):
+    """Test the `is_live_hammerspoon_lua` function."""
+
+    def setUp(self) -> None:
+        """Create a stand-in live directory with one module."""
+        self.scratch = tempfile.TemporaryDirectory()
+        self.live_root = os.path.join(os.path.realpath(self.scratch.name), "hammerspoon")
+        os.mkdir(self.live_root)
+
+    def tearDown(self) -> None:
+        """Remove the stand-in directory."""
+        self.scratch.cleanup()
+
+    def test_accepts_a_live_module(self) -> None:
+        """Ensure is_live_hammerspoon_lua accepts a Lua file under the live directory."""
+        self.assertTrue(is_live_hammerspoon_lua(os.path.join(self.live_root, "dots.lua"), live_root=self.live_root))
+
+    def test_rejects_a_worktree_copy(self) -> None:
+        """Ensure is_live_hammerspoon_lua rejects a Lua file outside the live directory."""
+        self.assertFalse(
+            is_live_hammerspoon_lua("/r/foo/.claude/worktrees/bar/tools/hammerspoon/dots.lua", live_root=self.live_root)
+        )
+
+    def test_rejects_a_non_lua_file(self) -> None:
+        """Ensure is_live_hammerspoon_lua rejects a non-Lua file in the live directory."""
+        self.assertFalse(is_live_hammerspoon_lua(os.path.join(self.live_root, "README.md"), live_root=self.live_root))
+
+    def test_rejects_a_sibling_with_a_shared_prefix(self) -> None:
+        """Ensure is_live_hammerspoon_lua rejects a directory whose name only starts like the live one."""
+        self.assertFalse(is_live_hammerspoon_lua(self.live_root + "_old/dots.lua", live_root=self.live_root))
+
+
+class ConsoleLinesSinceTest(unittest.TestCase):
+    """Test the `console_lines_since` function."""
+
+    def test_keeps_lines_from_the_reload_on(self) -> None:
+        """Ensure console_lines_since drops lines stamped before the reload began."""
+        lines = console_lines_since(CONSOLE, started="2026-01-02 10:00:05")
+        self.assertEqual(lines[0], "2026-01-02 10:00:05: -- Loading extension: keycodes")
+
+    def test_keeps_unstamped_continuations(self) -> None:
+        """Ensure console_lines_since keeps a traceback line under its stamped parent."""
+        lines = console_lines_since(CONSOLE, started="2026-01-02 10:00:05")
+        self.assertIn("stack traceback:", lines)
+
+
+class ErrorLinesTest(unittest.TestCase):
+    """Test the `error_lines` and `load_finished` functions."""
+
+    def test_finds_only_errors_since_the_reload(self) -> None:
+        """Ensure error_lines skips the stale error from before the reload."""
+        lines = console_lines_since(CONSOLE, started="2026-01-02 10:00:05")
+        errors = error_lines(lines)
+        self.assertEqual(len(errors), 2)
+        self.assertNotIn("stale", "".join(errors))
+
+    def test_reports_a_clean_load_as_finished(self) -> None:
+        """Ensure load_finished reads `-- Done.` as the end of a clean load."""
+        self.assertTrue(load_finished(["2026-01-02 10:00:06: -- Done."]))
+
+    def test_waits_while_loading(self) -> None:
+        """Ensure load_finished keeps waiting while modules still load."""
+        self.assertFalse(load_finished(["2026-01-02 10:00:05: -- Loading extension: wifi"]))
+
+
+class ReloadReportTest(unittest.TestCase):
+    """Covers reload_report: clean, failed, unfinished and unanswered loads."""
+
+    def test_stays_silent_for_a_clean_finished_load(self) -> None:
+        self.assertIsNone(reload_report("init.lua", ["-- Loading extension: wifi", "-- Done."]))
+
+    def test_reports_errors_from_a_load_that_never_finished(self) -> None:
+        report = reload_report("init.lua", ["*** ERROR: /a/init.lua:3: boom"])
+        self.assertIn("/a/init.lua:3: boom", report or "")
+
+    def test_reports_a_timed_out_load_as_unconfirmed(self) -> None:
+        self.assertIn("unconfirmed", reload_report("init.lua", ["-- Loading extension: wifi"]) or "")
+
+    def test_reports_an_unanswered_console_as_unconfirmed(self) -> None:
+        self.assertIn("unconfirmed", reload_report("init.lua", None) or "")
+
+
+class HookContractTest(unittest.TestCase):
+    """Test the hook's stdin/stdout contract on payloads that must not reload."""
+
+    def run_hook(
+        self,
+        file_path: str,
+    ) -> str:
+        """
+        Runs the hook for an Edit of a file.
+
+        :param file_path: Edited file.
+        :return: The hook's stdout.
+        """
+        payload = {"tool_input": {"file_path": file_path, "new_string": "x", "old_string": "y"}, "tool_name": "Edit"}
+        result = subprocess.run(
+            [
+                sys.executable,
+                HOOK_PATH,
+            ],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return result.stdout
+
+    def test_stays_silent_for_a_worktree_lua_edit(self) -> None:
+        """Ensure the hook leaves Hammerspoon alone for a Lua edit outside the live tree."""
+        self.assertEqual(self.run_hook("/r/foo/.claude/worktrees/bar/tools/hammerspoon/dots.lua"), "")
+
+    def test_stays_silent_for_a_non_lua_edit(self) -> None:
+        """Ensure the hook leaves Hammerspoon alone for a non-Lua edit."""
+        self.assertEqual(self.run_hook("/tmp/notes.md"), "")
+
+
+if __name__ == "__main__":
+    unittest.main()
