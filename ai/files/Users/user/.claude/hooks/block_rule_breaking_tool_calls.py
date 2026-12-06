@@ -160,7 +160,9 @@ def build_context(
             skills = set()
             continue
 
-        if entry.get("type") != "assistant" or entry.get("isSidechain"):
+        # Keep sidechain entries: a subagent's own transcript marks every entry as one, so skipping them
+        # would hide each edit the subagent made from its own `git add`.
+        if entry.get("type") != "assistant":
             continue
 
         for block in content_blocks(entry=entry):

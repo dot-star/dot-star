@@ -551,6 +551,36 @@ class HookContractTest(unittest.TestCase):
         self.assertIn("`b.py`", decision["permissionDecisionReason"])
         self.assertNotIn("`a.py`", decision["permissionDecisionReason"])
 
+    def test_counts_subagent_edits(self) -> None:
+        """Ensure the hook counts edits from a subagent transcript, whose entries are all sidechain."""
+        entries = [
+            {"isSidechain": True, "message": {"content": "brief", "role": "user"}, "type": "user"},
+            {
+                "isSidechain": True,
+                "message": {
+                    "content": [{"input": {"file_path": "/repo/a.py"}, "name": "Write", "type": "tool_use"}],
+                    "role": "assistant",
+                },
+                "type": "assistant",
+            },
+        ]
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".jsonl", delete=False) as transcript:
+            transcript.write("\n".join(json.dumps(entry) for entry in entries))
+
+        try:
+            payload = {
+                "cwd": REPO,
+                "session_id": SESSION_ID,
+                "tool_input": {"command": "git add -- a.py"},
+                "tool_name": "Bash",
+                "transcript_path": transcript.name,
+            }
+            output = self.run_hook(payload=payload)
+        finally:
+            os.unlink(transcript.name)
+
+        self.assertEqual(output, "")
+
     def test_skips_in_flight_call(self) -> None:
         """Ensure the hook never lets the in-flight call, already in the transcript, vouch for its own paths."""
         command = "touch b.py && git add b.py"
