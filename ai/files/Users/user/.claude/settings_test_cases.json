@@ -19,6 +19,12 @@
     {"cmd": "gh api repos/owner/name -f title=x", "expected": "ask", "name": "gh api -f"},
     {"cmd": "gh api graphql -F query=@mutation.graphql", "expected": "ask", "name": "gh api -F from a file"},
     {"cmd": "gh api repos/owner/name --input body.json", "expected": "ask", "name": "gh api --input"},
+    {"cmd": "gh gist create notes.md", "expected": "ask", "name": "gh gist create posts to others"},
+    {"cmd": "gh issue create --title x --body y", "expected": "ask", "name": "gh issue create posts to others"},
+    {"cmd": "gh issue edit 12 --title x", "expected": "ask", "name": "gh issue edit posts to others"},
+    {"cmd": "gh issue close 12", "expected": "ask", "name": "gh issue close posts to others"},
+    {"cmd": "gh release create v1.0.0", "expected": "ask", "name": "gh release create posts to others"},
+    {"cmd": "gh release upload v1.0.0 dist.tar.gz", "expected": "ask", "name": "gh release upload posts to others"},
 
     {"cmd": "gh pr merge 1", "expected": "deny", "name": "gh pr merge"},
     {"cmd": "git log --oneline && gh pr close 1", "expected": "deny", "name": "deny wins anywhere in a chain"},

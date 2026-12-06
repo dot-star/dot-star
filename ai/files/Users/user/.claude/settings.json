@@ -512,9 +512,18 @@
       "Bash(gh api* -F*)",
       "Bash(gh api* -X*)",
       "Bash(gh api* -f*)",
+      "Bash(gh gist create:*)",
+      "Bash(gh gist edit:*)",
+      "Bash(gh issue close:*)",
+      "Bash(gh issue create:*)",
+      "Bash(gh issue edit:*)",
+      "Bash(gh issue reopen:*)",
       "Bash(gh pr checkout:*)",
       "Bash(gh pr create:*)",
-      "Bash(gh pr edit:*)"
+      "Bash(gh pr edit:*)",
+      "Bash(gh release create:*)",
+      "Bash(gh release edit:*)",
+      "Bash(gh release upload:*)"
     ],
     "deny": [
       "Bash(gh pr close:*)",
