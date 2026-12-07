@@ -15,6 +15,23 @@ import unittest
 CHECK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_new_file_names.py")
 
 
+def isolated_environment() -> dict[str, str]:
+    """
+    Returns the environment minus the variables that pin git to the outer repository.
+
+    A commit hook runs with `GIT_DIR` and friends set, which would aim the
+    scratch repo's `git init` at the real repo and turn it bare.
+
+    :return: A copy of `os.environ` without `GIT_*` keys.
+    """
+    environment: dict[str, str] = {}
+    for key, value in os.environ.items():
+        if key.startswith("GIT_"):
+            continue
+        environment[key] = value
+    return environment
+
+
 def git(
     repo: str,
     args: list[str],
@@ -24,6 +41,7 @@ def git(
         ["git", "-C", repo, "-c", "user.name=Placeholder", "-c", "user.email=placeholder@localhost", *args],
         capture_output=True,
         check=True,
+        env=isolated_environment(),
     )
 
 
@@ -51,7 +69,7 @@ class CheckNewFileNamesPutTestLastTest(unittest.TestCase):
             [sys.executable, CHECK_PATH],
             cwd=self.repo,
             check=False,
-            env={**os.environ, "TMPDIR": self.other_temp},
+            env={**isolated_environment(), "TMPDIR": self.other_temp},
             capture_output=True,
             text=True,
         )
