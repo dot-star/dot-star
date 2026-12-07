@@ -2370,12 +2370,12 @@ local function centersDots(pair)
     return styleOf('desktop_dots_style') == 'center'
 end
 
--- Return the side a full-screen `pair`'s dots sit on, or nil for a desktop, which places them by desktop_dots_style and never on the left, since the Apple menu sits there.
-local function fullScreenDotsSide(pair)
-    if not pair.fullScreen then
-        return nil
+-- Return the side `pair`'s dots sit on: a full-screen Space's page_dots_side, or nil for a desktop, which places them by desktop_dots_style and never on the left, since the Apple menu sits there.
+local function dotsSide(pair)
+    if pair.fullScreen then
+        return styleOf('page_dots_side')
     end
-    return styleOf('page_dots_side')
+    return nil
 end
 
 -- Return the scale and top inset that fit a row's dots inside `screen`'s menu bar, never growing them past full size.
@@ -2418,7 +2418,7 @@ function BAND.placeFocusArrow(
     local top = margin
     local bottom = margin + size.HEIGHT
     local arrowY
-    if fullScreenDotsSide(pair) == 'bottom' then
+    if dotsSide(pair) == 'bottom' then
         pair.focusArrow[1].coordinates = { { x = middle, y = bottom }, { x = right, y = top }, { x = left, y = top } }
         arrowY = dotsY - scale * (arrow.GAP + height)
     else
@@ -2446,7 +2446,7 @@ local function placeEdgeBars(
     local barTop
     if index == 1 then
         barTop = screen:frame().y
-    elseif fullScreenDotsSide(pair) == 'left' then
+    elseif dotsSide(pair) == 'left' then
         -- Start the left bar below the title bar too, where the dots sit in the upper-left corner, the same as the right bar.
         barTop = frame.y + TITLE_BAR_HEIGHT
     else
@@ -2542,10 +2542,10 @@ local function placeEdgeBars(
         -- Center the row between the menus on the left and the clock and status icons on the right.
         dotsX = frame.x + (frame.w - scale * dotsSize.w) / 2
         dotsY = frame.y + inset
-    elseif fullScreenDotsSide(pair) == 'left' then
+    elseif dotsSide(pair) == 'left' then
         -- Sit the dots flush against the screen's left edge, leaving the right corner to the clock.
         dotsX = frame.x
-    elseif fullScreenDotsSide(pair) == 'bottom' then
+    elseif dotsSide(pair) == 'bottom' then
         -- Center the row just above the bottom band, so the band runs unbroken beneath it.
         dotsX = frame.x + (frame.w - dotsSize.w) / 2
         dotsY = frame.y + frame.h - BAND_HEIGHT - dotsSize.h
@@ -2568,11 +2568,11 @@ local function placeEdgeBars(
     local topBandWidth = frame.w
     if not isEnabled('page_dots') then
         topBandWidth = frame.w
-    elseif fullScreenDotsSide(pair) == 'left' then
+    elseif dotsSide(pair) == 'left' then
         -- Run the band from the dots' right end to the clock, which keeps the upper-right corner.
         topBandX = dotsX + scale * dotsSize.w
         topBandWidth = frame.x + frame.w - cornerClockWidth(pair) - topBandX
-    elseif fullScreenDotsSide(pair) == 'bottom' then
+    elseif dotsSide(pair) == 'bottom' then
         -- Run the band from the left edge to the clock, with no dots left along the top to stop at.
         topBandWidth = frame.w - cornerClockWidth(pair)
     else
@@ -2609,7 +2609,7 @@ local function placeEdgeBars(
     local firstBand = pageDotsBandFrame(1)
     -- Put the countdown on the dots' inner side, away from the screen edge they sit against, its text hugging the dots.
     local countdownX
-    if fullScreenDotsSide(pair) == 'left' then
+    if dotsSide(pair) == 'left' then
         countdownX = dotsX + scale * dotsSize.w
         pair.countdown[1].textAlignment = 'left'
     else
