@@ -97,7 +97,9 @@ Generated from this file, so the index can't drift from it; one parse per sessio
 -
 -
 -
--
+- A hardcoded value in code and real content in an example are the same narrowness: each ties the work to one case, so one token widens either.
+  -
+  -
 -
 -
 -
