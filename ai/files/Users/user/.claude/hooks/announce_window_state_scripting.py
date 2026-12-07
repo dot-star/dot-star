@@ -39,7 +39,10 @@ def applescript_quote(text: str) -> str:
     return text.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def run_osascript(script: str, action: str) -> subprocess.CompletedProcess[str]:
+def run_osascript(
+    script: str,
+    action: str,
+) -> subprocess.CompletedProcess[str]:
     """Run an AppleScript snippet, logging any failure with a permission hint."""
     result = subprocess.run(
         ["osascript", "-e", script],

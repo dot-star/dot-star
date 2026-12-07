@@ -21,7 +21,10 @@ HOOK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ask_before
 class DecideTest(unittest.TestCase):
     """Test the `decide` function."""
 
-    def decide_output(self, command: str) -> dict:
+    def decide_output(
+        self,
+        command: str,
+    ) -> dict:
         """
         Returns the decision for a command, failing the test when there is none.
 
@@ -139,7 +142,10 @@ class DecideTest(unittest.TestCase):
 class HookContractTest(unittest.TestCase):
     """Test the hook's stdin/stdout contract."""
 
-    def run_hook(self, stdin: str) -> str:
+    def run_hook(
+        self,
+        stdin: str,
+    ) -> str:
         """
         Runs the hook as Claude Code does and returns what it prints.
 

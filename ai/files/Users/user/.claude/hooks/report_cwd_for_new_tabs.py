@@ -77,7 +77,10 @@ def cwd_url(cwd: str) -> str:
     return f"kitty-shell-cwd://{host}{cwd}"
 
 
-def session_marker(session_id: str, name: str) -> str | None:
+def session_marker(
+    session_id: str,
+    name: str,
+) -> str | None:
     """
     Return the directory a session marker names, or None when there is none.
 
@@ -104,7 +107,10 @@ def session_marker(session_id: str, name: str) -> str | None:
     return directory
 
 
-def report_cwd(tty: str, cwd: str) -> None:
+def report_cwd(
+    tty: str,
+    cwd: str,
+) -> None:
     """
     Write the OSC 7 sequence for `cwd` straight to the session's tty, logging any failure.
 

@@ -221,7 +221,10 @@ class MainReminderTest(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), "")
 
 
-def thrashes(before: str, after: str) -> bool:
+def thrashes(
+    before: str,
+    after: str,
+) -> bool:
     """
     Returns whether the hook would flag an edit from one text to another.
 
@@ -249,7 +252,11 @@ def edited_file(content: str) -> Generator[str]:
         os.unlink(path)
 
 
-def edit_payload(path: str, old_string: str, new_string: str) -> dict[str, Any]:
+def edit_payload(
+    path: str,
+    old_string: str,
+    new_string: str,
+) -> dict[str, Any]:
     """
     Builds the PostToolUse payload for an Edit call.
 

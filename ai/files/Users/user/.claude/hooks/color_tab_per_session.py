@@ -114,7 +114,10 @@ def log(message: str) -> None:
     append_log(LOG_FILE, message)
 
 
-def run_osascript(script: str, action: str) -> subprocess.CompletedProcess[str]:
+def run_osascript(
+    script: str,
+    action: str,
+) -> subprocess.CompletedProcess[str]:
     """Run an AppleScript snippet, logging any failure with a permission hint."""
     result = subprocess.run(
         ["osascript", "-e", script],
@@ -134,12 +137,19 @@ def run_osascript(script: str, action: str) -> subprocess.CompletedProcess[str]:
     return result
 
 
-def tell_tab(tty: str, body: str, action: str) -> subprocess.CompletedProcess[str]:
+def tell_tab(
+    tty: str,
+    body: str,
+    action: str,
+) -> subprocess.CompletedProcess[str]:
     """Run an AppleScript body against the Terminal tab that owns `tty`."""
     return run_osascript(TAB_SCRIPT.format(tty=tty, body=body), action)
 
 
-def read_tab(tty: str, expression: str) -> str | None:
+def read_tab(
+    tty: str,
+    expression: str,
+) -> str | None:
     """Return an AppleScript property of the session's tab, or None if unreadable."""
     result = tell_tab(tty, f"return {expression}", f"read {expression}")
 
@@ -187,14 +197,22 @@ def selected_modes() -> set[str]:
     return modes
 
 
-def hsv_to_rgb(hue: float, saturation: float, value: float, depth: int) -> list[int]:
+def hsv_to_rgb(
+    hue: float,
+    saturation: float,
+    value: float,
+    depth: int,
+) -> list[int]:
     """Convert an HSV color to an integer RGB triple scaled to `depth` (e.g. 255)."""
     channels = colorsys.hsv_to_rgb(hue / 360.0, saturation, value)
 
     return [round(channel * depth) for channel in channels]
 
 
-def apply_profile(tty: str, profile: str) -> None:
+def apply_profile(
+    tty: str,
+    profile: str,
+) -> None:
     """Switch the session's tab to a named Terminal profile."""
     tell_tab(
         tty,
@@ -203,7 +221,10 @@ def apply_profile(tty: str, profile: str) -> None:
     )
 
 
-def apply_background(tty: str, rgb: list[int] | list[str]) -> None:
+def apply_background(
+    tty: str,
+    rgb: list[int] | list[str],
+) -> None:
     """Repaint the session's tab background with a 16-bit-per-channel RGB triple."""
     tell_tab(
         tty,
@@ -212,7 +233,11 @@ def apply_background(tty: str, rgb: list[int] | list[str]) -> None:
     )
 
 
-def write_osc(tty: str, payload: str, action: str) -> None:
+def write_osc(
+    tty: str,
+    payload: str,
+    action: str,
+) -> None:
     """
     Write an escape sequence straight to the session's tty, logging any failure.
 
@@ -226,7 +251,10 @@ def write_osc(tty: str, payload: str, action: str) -> None:
         log(f"{action} failed (write to {tty}): {error}")
 
 
-def apply_background_osc(tty: str, rgb: list[int]) -> None:
+def apply_background_osc(
+    tty: str,
+    rgb: list[int],
+) -> None:
     """
     Repaint the session's pane background through OSC 11.
 

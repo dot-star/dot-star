@@ -95,7 +95,10 @@ class SessionStartTest(unittest.TestCase):
             self.addCleanup(patcher.stop)
         self.session_id = "12345678-90ab-cdef-1234-567890abcdef"
 
-    def run_session_start(self, source: str) -> None:
+    def run_session_start(
+        self,
+        source: str,
+    ) -> None:
         """Run the hook on a SessionStart event from the given source."""
         event = json.dumps({"session_id": self.session_id, "source": source})
         with mock.patch.object(sys, "stdin", io.StringIO(event)):
@@ -138,7 +141,10 @@ class StopTest(unittest.TestCase):
         self.session_id = "12345678-90ab-cdef-1234-567890abcdef"
         window_file(self.session_id).write_text("1234")
 
-    def run_stop(self, front_window: str | None) -> None:
+    def run_stop(
+        self,
+        front_window: str | None,
+    ) -> None:
         """
         Run the hook on a Stop event whose reply renders a commit menu.
 

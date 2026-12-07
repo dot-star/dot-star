@@ -181,7 +181,10 @@ def strip_exempt(text: str) -> str:
     return text
 
 
-def find_tokens(prose: str, whitelist: set[str]) -> list[str]:
+def find_tokens(
+    prose: str,
+    whitelist: set[str],
+) -> list[str]:
     """Returns all-caps tokens, keeping a whitelisted hyphenated compound whole."""
     part = r"[A-Z]{2," + str(MAX_ACRONYM_LENGTH) + r"}"
     tokens = []
@@ -197,7 +200,11 @@ def find_tokens(prose: str, whitelist: set[str]) -> list[str]:
     return tokens
 
 
-def find_offenders(prose: str, dictionary: set[str], whitelist: set[str]) -> list[str]:
+def find_offenders(
+    prose: str,
+    dictionary: set[str],
+    whitelist: set[str],
+) -> list[str]:
     """Returns unexplained acronyms in order, deduped."""
     offenders = []
     seen = set()

@@ -254,7 +254,11 @@ class DescribeDriftTest(unittest.TestCase):
 class HookContractTest(unittest.TestCase):
     """End-to-end stdin/stdout contract of the hook script."""
 
-    def run_hook(self, tool_name: str, file_path: str) -> str:
+    def run_hook(
+        self,
+        tool_name: str,
+        file_path: str,
+    ) -> str:
         """
         Returns the hook's stdout for one tool payload.
 
@@ -272,7 +276,11 @@ class HookContractTest(unittest.TestCase):
         )
         return result.stdout
 
-    def write(self, path: str, text: str) -> None:
+    def write(
+        self,
+        path: str,
+        text: str,
+    ) -> None:
         """
         Writes a fixture file.
 
@@ -282,7 +290,10 @@ class HookContractTest(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(text)
 
-    def make_contexts_dir(self, root: str) -> str:
+    def make_contexts_dir(
+        self,
+        root: str,
+    ) -> str:
         """
         Creates an `ai/contexts/` directory, where every doc is an instruction doc.
 

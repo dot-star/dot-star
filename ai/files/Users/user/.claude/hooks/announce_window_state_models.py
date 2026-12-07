@@ -18,7 +18,10 @@ class Session:
 
     id: str
 
-    def record_file(self, suffix: str) -> Path:
+    def record_file(
+        self,
+        suffix: str,
+    ) -> Path:
         """
         Returns the session's record file with the given suffix.
 

@@ -116,7 +116,10 @@ def line_shape(line: str) -> str:
     return (indent + match.group(0)).rstrip()
 
 
-def lines_match(doc_line: str, meta_line: str) -> bool:
+def lines_match(
+    doc_line: str,
+    meta_line: str,
+) -> bool:
     """
     Returns whether a meta line keeps the format of the doc line it explains.
 
@@ -191,7 +194,10 @@ def code_lines_match(
     return doc_indent == meta_indent
 
 
-def find_mismatches(doc_text: str, meta_text: str) -> list[int]:
+def find_mismatches(
+    doc_text: str,
+    meta_text: str,
+) -> list[int]:
     """
     Returns the 1-based numbers of the lines whose shapes disagree.
 
@@ -220,7 +226,12 @@ def find_mismatches(doc_text: str, meta_text: str) -> list[int]:
     return mismatches
 
 
-def describe_drift(doc_path: str, meta_path: str, doc_text: str, meta_text: str | None) -> str | None:
+def describe_drift(
+    doc_path: str,
+    meta_path: str,
+    doc_text: str,
+    meta_text: str | None,
+) -> str | None:
     """
     Returns the reminder text for a pair out of step, or None when it lines up.
 
@@ -278,7 +289,10 @@ def find_credits(meta_text: str) -> list[int]:
     return credited
 
 
-def describe_credits(meta_path: str, meta_text: str | None) -> str | None:
+def describe_credits(
+    meta_path: str,
+    meta_text: str | None,
+) -> str | None:
     """
     Returns the reminder text for credited or dated reasoning, or None when there is none.
 

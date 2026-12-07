@@ -99,7 +99,11 @@ def window_file(session_id: str) -> Path:
     return STATE_DIR / f"{session_id}.ghostty_window"
 
 
-def run_osascript(script: str, args: list[str], action: str) -> str | None:
+def run_osascript(
+    script: str,
+    args: list[str],
+    action: str,
+) -> str | None:
     """
     Run an AppleScript `on run argv` handler, returning its result or None on failure.
 
@@ -170,7 +174,10 @@ def staged_listing(directory: str) -> list[str]:
     return result.stdout.splitlines()
 
 
-def rows_needed(lines: list[str], columns: int) -> int:
+def rows_needed(
+    lines: list[str],
+    columns: int,
+) -> int:
     """
     Returns the pane rows that show every line, wrapped at the pane's width, plus the prompt under them.
 
@@ -202,7 +209,10 @@ def tty_size(tty: str) -> os.terminal_size:
         os.close(descriptor)
 
 
-def wait_for_rows_change(tty: str, rows: int) -> int:
+def wait_for_rows_change(
+    tty: str,
+    rows: int,
+) -> int:
     """
     Returns a tty's row count once it moves off a known value, or that value after `RESIZE_SETTLE_SECONDS`.
 
@@ -223,7 +233,12 @@ def wait_for_rows_change(tty: str, rows: int) -> int:
     return rows
 
 
-def fit_status_pane(terminal_id: str, tty: str, top_rows: int, top_rows_wanted: int) -> None:
+def fit_status_pane(
+    terminal_id: str,
+    tty: str,
+    top_rows: int,
+    top_rows_wanted: int,
+) -> None:
     """
     Nudge the split divider until claude's pane is a target height, leaving the rest to the status pane.
 
@@ -271,7 +286,11 @@ def fit_status_pane(terminal_id: str, tty: str, top_rows: int, top_rows_wanted: 
     log(f"status pane still {top_rows_wanted - top_rows} rows off after {MAX_RESIZE_STEPS} nudges")
 
 
-def open_status_split(window_id: str, directory: str, staged: list[str]) -> None:
+def open_status_split(
+    window_id: str,
+    directory: str,
+    staged: list[str],
+) -> None:
     """
     Split a pane listing the staged files below claude's, unless claude's tab already has a second pane.
 
@@ -338,7 +357,10 @@ def open_status_split(window_id: str, directory: str, staged: list[str]) -> None
     fit_status_pane(terminal_id, tty, top_rows, tab.lines - DIVIDER_ROWS - status_rows)
 
 
-def open_status_tab(window_id: str, directory: str) -> None:
+def open_status_tab(
+    window_id: str,
+    directory: str,
+) -> None:
     """
     Open a background tab showing `s`, unless the session window already has a second tab.
 

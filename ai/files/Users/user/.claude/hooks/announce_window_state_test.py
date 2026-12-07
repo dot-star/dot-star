@@ -43,7 +43,10 @@ class NotificationTest(unittest.TestCase):
         self.on_waiting = on_waiting.start()
         self.addCleanup(on_waiting.stop)
 
-    def notify(self, event: dict[str, Any]) -> None:
+    def notify(
+        self,
+        event: dict[str, Any],
+    ) -> None:
         """
         Runs the hook on a Notification event.
 

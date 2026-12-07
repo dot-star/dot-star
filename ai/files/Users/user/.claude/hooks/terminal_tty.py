@@ -24,7 +24,10 @@ STATE_DIR = Path("/tmp/claude-state-hook")
 IN_TERMINAL_APP = os.environ.get("TERM_PROGRAM") == "Apple_Terminal"
 
 
-def append_log(log_file: Path, message: str) -> None:
+def append_log(
+    log_file: Path,
+    message: str,
+) -> None:
     """
     Append a timestamped diagnostic line so soft failures stay visible.
 
@@ -57,7 +60,10 @@ def controlling_tty() -> str | None:
     return "/dev/" + name
 
 
-def write_to_terminal(tty: str, payload: str) -> OSError | None:
+def write_to_terminal(
+    tty: str,
+    payload: str,
+) -> OSError | None:
     """
     Write raw bytes straight to the session's tty.
 

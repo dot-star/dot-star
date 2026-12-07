@@ -27,7 +27,10 @@ CONTEXTS_DIR = os.path.join(HOOKS_DIR, "..", "..", "..", "..", "..", "..", "ai",
 DOC_PATH = os.path.realpath(os.path.join(CONTEXTS_DIR, "shorthand.md"))
 
 
-def write_transcript(directory: str, assistant_text: str) -> str:
+def write_transcript(
+    directory: str,
+    assistant_text: str,
+) -> str:
     """
     Writes a one-turn transcript whose assistant message carries the given text.
 
@@ -65,7 +68,11 @@ class ParseDocTest(unittest.TestCase):
 class BuildContextTest(unittest.TestCase):
     """Test the `build_context` function."""
 
-    def assert_injects(self, prompt: str, expected_lead: str) -> None:
+    def assert_injects(
+        self,
+        prompt: str,
+        expected_lead: str,
+    ) -> None:
         """
         Asserts the prompt injects the entry that opens with the given lead.
 
@@ -201,7 +208,12 @@ class BuildIndexTest(unittest.TestCase):
 class HookContractTest(unittest.TestCase):
     """Test the hook's stdin/stdout contract."""
 
-    def run_hook(self, payload: dict[str, str], contexts_dir: str, *args: str) -> str:
+    def run_hook(
+        self,
+        payload: dict[str, str],
+        contexts_dir: str,
+        *args: str,
+    ) -> str:
         """
         Runs the hook as Claude Code would and returns its stdout.
 

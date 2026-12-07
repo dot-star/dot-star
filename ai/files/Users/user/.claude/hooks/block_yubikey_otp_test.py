@@ -67,7 +67,10 @@ class ContainsOtpTest(unittest.TestCase):
 class HookContractTest(unittest.TestCase):
     """Test the hook's stdin/stdout contract with Claude Code."""
 
-    def run_hook(self, stdin: str) -> str:
+    def run_hook(
+        self,
+        stdin: str,
+    ) -> str:
         """
         Runs the hook as Claude Code would and returns what it printed.
 

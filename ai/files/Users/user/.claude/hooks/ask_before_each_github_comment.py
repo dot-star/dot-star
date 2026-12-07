@@ -170,7 +170,10 @@ def read_file_for_display(path: str) -> str:
         return f"[can't read {path}; check the file before approving]"
 
 
-def describe_field(flag: str, value: str) -> str:
+def describe_field(
+    flag: str,
+    value: str,
+) -> str:
     """
     Returns one `gh api` request field rendered for the approval prompt.
 
@@ -298,7 +301,10 @@ def describe_post(tokens: list[str]) -> str | None:
     return None
 
 
-def build_decision(decision: str, reason: str) -> dict:
+def build_decision(
+    decision: str,
+    reason: str,
+) -> dict:
     """
     Builds the hook output carrying a permission decision.
 

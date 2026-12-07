@@ -38,7 +38,11 @@ MIN_LONG_LINE_LENGTH = 300
 MIN_KEPT_WIDTH = 0.75
 
 
-def lines_around_edit(original: str, old_string: str, new_string: str) -> tuple[str, str] | None:
+def lines_around_edit(
+    original: str,
+    old_string: str,
+    new_string: str,
+) -> tuple[str, str] | None:
     """
     Returns the full lines an edit touched, as they read before and after it.
 
@@ -74,7 +78,11 @@ def lines_around_edit(original: str, old_string: str, new_string: str) -> tuple[
     return before, after
 
 
-def rebuild_original(current: str, old_string: str, new_string: str) -> str | None:
+def rebuild_original(
+    current: str,
+    old_string: str,
+    new_string: str,
+) -> str | None:
     """
     Returns the file as it read before the edit, undoing the edit at the new text's first match.
 
@@ -96,7 +104,10 @@ def rebuild_original(current: str, old_string: str, new_string: str) -> str | No
     return current[:start] + old_string + current[start + len(new_string) :]
 
 
-def changed_lines(before: str, after: str) -> tuple[list[str], list[str]]:
+def changed_lines(
+    before: str,
+    after: str,
+) -> tuple[list[str], list[str]]:
     """
     Returns the lines a line diff would mark as removed and added.
 
@@ -117,7 +128,10 @@ def changed_lines(before: str, after: str) -> tuple[list[str], list[str]]:
     return removed, added
 
 
-def measure_churn(removed: list[str], added: list[str]) -> tuple[int, int]:
+def measure_churn(
+    removed: list[str],
+    added: list[str],
+) -> tuple[int, int]:
     """
     Returns how much the line diff and the word diff each change.
 
@@ -140,7 +154,10 @@ def measure_churn(removed: list[str], added: list[str]) -> tuple[int, int]:
     return line_churn, word_churn
 
 
-def keeps_line_shape(removed: list[str], added: list[str]) -> bool:
+def keeps_line_shape(
+    removed: list[str],
+    added: list[str],
+) -> bool:
     """
     Returns whether the edit left the lines shaped as they were.
 
@@ -160,7 +177,10 @@ def keeps_line_shape(removed: list[str], added: list[str]) -> bool:
     return longest_added >= MIN_KEPT_WIDTH * longest_removed
 
 
-def moves_line_breaks(removed: list[str], added: list[str]) -> bool:
+def moves_line_breaks(
+    removed: list[str],
+    added: list[str],
+) -> bool:
     """
     Returns whether most paired lines now end on a different word, as a reflow does.
 
@@ -183,7 +203,10 @@ def moves_line_breaks(removed: list[str], added: list[str]) -> bool:
     return moved * 2 > len(pairs)
 
 
-def is_thrashing(removed: list[str], added: list[str]) -> bool:
+def is_thrashing(
+    removed: list[str],
+    added: list[str],
+) -> bool:
     """
     Returns whether the line diff dwarfs the words that actually changed.
 
@@ -204,7 +227,11 @@ def is_thrashing(removed: list[str], added: list[str]) -> bool:
     return longest >= MIN_LONG_LINE_LENGTH or moves_line_breaks(removed, added)
 
 
-def build_reminder(file_path: str, line_churn: int, word_churn: int) -> dict[str, dict[str, str]]:
+def build_reminder(
+    file_path: str,
+    line_churn: int,
+    word_churn: int,
+) -> dict[str, dict[str, str]]:
     """
     Builds the reminder naming the file and the churn gap.
 

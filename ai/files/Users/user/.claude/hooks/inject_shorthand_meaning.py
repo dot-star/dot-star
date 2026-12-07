@@ -105,7 +105,10 @@ def doc_path() -> str:
     return os.path.realpath(os.path.join(contexts_dir, DOC_NAME))
 
 
-def token_to_pattern(token: str, whole_message: bool) -> re.Pattern[str]:
+def token_to_pattern(
+    token: str,
+    whole_message: bool,
+) -> re.Pattern[str]:
     """
     Compiles a backticked token into a case-insensitive pattern.
 
@@ -129,7 +132,10 @@ def token_to_pattern(token: str, whole_message: bool) -> re.Pattern[str]:
         return re.compile(rf"(?<!\w){body}(?!\w)", re.IGNORECASE)
 
 
-def parse_section(lines: Iterable[str], whole_message: bool) -> list[Entry]:
+def parse_section(
+    lines: Iterable[str],
+    whole_message: bool,
+) -> list[Entry]:
     """
     Splits a section's lines into entries, one per top-level bullet.
 
@@ -227,7 +233,10 @@ def offered_options(message: str) -> set[str]:
     return options
 
 
-def match_whole(prompt: str, entries: Iterable[Entry]) -> list[Entry]:
+def match_whole(
+    prompt: str,
+    entries: Iterable[Entry],
+) -> list[Entry]:
     """
     Returns the entries whose patterns match the whole prompt.
 
@@ -247,7 +256,11 @@ def match_whole(prompt: str, entries: Iterable[Entry]) -> list[Entry]:
     return matched
 
 
-def match_clauses(prompt: str, entries: Iterable[Entry], transcript_path: str) -> list[Entry]:
+def match_clauses(
+    prompt: str,
+    entries: Iterable[Entry],
+    transcript_path: str,
+) -> list[Entry]:
     """
     Returns the whole-message entries matched by a `;`-separated clause.
 
@@ -273,7 +286,10 @@ def match_clauses(prompt: str, entries: Iterable[Entry], transcript_path: str) -
     return matched
 
 
-def match_in_message(prompt: str, entries: Iterable[Entry]) -> list[Entry]:
+def match_in_message(
+    prompt: str,
+    entries: Iterable[Entry],
+) -> list[Entry]:
     """
     Returns the entries whose tokens appear as words inside the prompt.
 
@@ -292,7 +308,11 @@ def match_in_message(prompt: str, entries: Iterable[Entry]) -> list[Entry]:
     return matched
 
 
-def build_context(prompt: str, transcript_path: str, path: str) -> str:
+def build_context(
+    prompt: str,
+    transcript_path: str,
+    path: str,
+) -> str:
     """
     Builds the context to inject for a prompt.
 
@@ -389,7 +409,10 @@ def build_index(path: str) -> str:
     return "\n".join(lines)
 
 
-def write_index(session_id: str, context: str) -> None:
+def write_index(
+    session_id: str,
+    context: str,
+) -> None:
     """
     Writes the injected index to the session tmp dir for inspection.
 

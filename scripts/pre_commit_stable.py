@@ -27,7 +27,10 @@ from pre_commit.util import cmd_output
 _original_get_best_candidate_tag = git.get_best_candidate_tag
 
 
-def get_best_stable_candidate_tag(rev: str, git_repo: str) -> str:
+def get_best_stable_candidate_tag(
+    rev: str,
+    git_repo: str,
+) -> str:
     """
     Returns the highest non-prerelease PEP 440 tag in a hook's repo clone.
 

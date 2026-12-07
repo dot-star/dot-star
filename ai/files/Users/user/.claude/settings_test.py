@@ -104,7 +104,10 @@ def split_subcommands(command: str) -> list[str]:
     return subcommands
 
 
-def matches_section(subcommand: str, rules: Iterable[str]) -> bool:
+def matches_section(
+    subcommand: str,
+    rules: Iterable[str],
+) -> bool:
     """
     Reports whether a subcommand matches any Bash rule in one section.
 
@@ -118,7 +121,10 @@ def matches_section(subcommand: str, rules: Iterable[str]) -> bool:
     return False
 
 
-def evaluate(command: str, permissions: Mapping[str, list[str]]) -> str:
+def evaluate(
+    command: str,
+    permissions: Mapping[str, list[str]],
+) -> str:
     """
     Returns the outcome a rule set gives a command.
 
@@ -184,7 +190,10 @@ def hook_commands(settings: Mapping[str, Any]) -> list[str]:
     return commands
 
 
-def resolve_hook_script(command: str, settings_dir: Path) -> Path | None:
+def resolve_hook_script(
+    command: str,
+    settings_dir: Path,
+) -> Path | None:
     """
     Returns the repository path a hook command runs, when it names one.
 
@@ -203,7 +212,11 @@ def resolve_hook_script(command: str, settings_dir: Path) -> Path | None:
     return None
 
 
-def check_key_order(node: object, label: str, results: list[Result]) -> None:
+def check_key_order(
+    node: object,
+    label: str,
+    results: list[Result],
+) -> None:
     """
     Records whether every object in a settings file has code-point-sorted keys.
 
@@ -225,7 +238,11 @@ def check_key_order(node: object, label: str, results: list[Result]) -> None:
             check_key_order(value, f"{label}[{index}]", results)
 
 
-def check_shape(settings: Mapping[str, Any], settings_dir: Path, results: list[Result]) -> None:
+def check_shape(
+    settings: Mapping[str, Any],
+    settings_dir: Path,
+    results: list[Result],
+) -> None:
     """
     Records the shape invariants for one settings file.
 
@@ -296,7 +313,10 @@ def check_behavior(
             results.append(("FAIL", case["name"], f"expected={expected} got={actual}"))
 
 
-def run(settings_path: Path, results: list[Result]) -> None:
+def run(
+    settings_path: Path,
+    results: list[Result],
+) -> None:
     """
     Runs both layers over one settings file.
 
