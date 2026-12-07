@@ -25,20 +25,78 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
+from style_rules_comments import CAP_RULE
+from style_rules_comments import GAP_RULE
 from style_rules_comments import find_comment_violations
 from style_rules_findings import Finding
+from style_rules_markdown_json import RULE as MARKDOWN_JSON_RULE
 from style_rules_markdown_json import find_markdown_json_violations
+from style_rules_python import DEFAULT_RULE
+from style_rules_python import ONE_PER_LINE_RULE
 from style_rules_python import find_python_violations
+from style_rules_shell import CURL_RULE
+from style_rules_shell import LOCAL_RULE
+from style_rules_shell import ONE_LINER_RULE
 from style_rules_shell import find_shell_violations
 
-RULE_SETS: dict[str, Callable[[list[str]], list[Finding]]] = {
-    "comments-python": lambda lines: find_comment_violations(lines=lines, language="python"),
-    "comments-shell": lambda lines: find_comment_violations(lines=lines, language="shell"),
-    "markdown-json": lambda lines: find_markdown_json_violations(lines=lines),
-    "python": lambda lines: find_python_violations(lines=lines),
-    "shell": lambda lines: find_shell_violations(lines=lines),
+
+@dataclass(frozen=True)
+class RuleSet:
+    """Represents one rule set: the checker that runs it and every rule id it can report."""
+
+    checker: Callable[[list[str]], list[Finding]]
+    rules: frozenset[str]
+
+
+RULE_SETS: dict[str, RuleSet] = {
+    "comments-python": RuleSet(
+        checker=lambda lines: find_comment_violations(lines=lines, language="python"),
+        rules=frozenset(
+            {
+                CAP_RULE,
+                GAP_RULE,
+            }
+        ),
+    ),
+    "comments-shell": RuleSet(
+        checker=lambda lines: find_comment_violations(lines=lines, language="shell"),
+        rules=frozenset(
+            {
+                CAP_RULE,
+                GAP_RULE,
+            }
+        ),
+    ),
+    "markdown-json": RuleSet(
+        checker=lambda lines: find_markdown_json_violations(lines=lines),
+        rules=frozenset(
+            {
+                MARKDOWN_JSON_RULE,
+            }
+        ),
+    ),
+    "python": RuleSet(
+        checker=lambda lines: find_python_violations(lines=lines),
+        rules=frozenset(
+            {
+                DEFAULT_RULE,
+                ONE_PER_LINE_RULE,
+            }
+        ),
+    ),
+    "shell": RuleSet(
+        checker=lambda lines: find_shell_violations(lines=lines),
+        rules=frozenset(
+            {
+                CURL_RULE,
+                LOCAL_RULE,
+                ONE_LINER_RULE,
+            }
+        ),
+    ),
 }
 
 HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
@@ -189,7 +247,7 @@ def main() -> int:
     parser.add_argument("--all-lines", action="store_true")
     parser.add_argument("paths", nargs="*")
     args = parser.parse_args()
-    checker = RULE_SETS[args.rule_set]
+    checker = RULE_SETS[args.rule_set].checker
     if not args.all_lines and lacks_added_lines_source(paths=args.paths):
         print(
             "Nothing staged and no ref range, so no line counts as added."
