@@ -89,14 +89,20 @@ open_fork_window() {
     if parent_address=$(claude_session_address); then
         command_line+=" CLAUDE_FORKED_FROM_ADDRESS=$(shell_quote "${parent_address}")"
     fi
-    # Launch through `claude_run` rather than `claude`, so the window minimizes and
-    # closes once the fork's session ends, the same as `cl`.
-    command_line+=" claude_run"
     if [ -n "${task}" ]; then
         if ! task_file=$(save_fork_task "$(claude_session_dir "${session_id}")" "${task}"); then
             printf '%s' "fork couldn't save the task to the session tmp dir."
             return 1
         fi
+
+        # Point the fork's prompt hook at the task file, so the task's arrival as the fork's first prompt can't fork again.
+        command_line+=" CLAUDE_FORK_TASK_FILE=$(shell_quote "${task_file}")"
+    fi
+
+    # Launch through `claude_run` rather than `claude`, so the window minimizes and
+    # closes once the fork's session ends, the same as `cl`.
+    command_line+=" claude_run"
+    if [ -n "${task}" ]; then
         command_line+=" $(fork_task_argument "${task_file}")"
     fi
 

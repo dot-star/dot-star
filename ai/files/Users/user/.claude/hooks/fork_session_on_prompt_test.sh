@@ -28,6 +28,7 @@ run_test() {
     local label="$1"
     local prompt="$2"
     local expect="$3"
+    local task_file="$4"
     local out
     local actual
 
@@ -37,7 +38,8 @@ run_test() {
             --null-input \
             --arg prompt "${prompt}" \
             '{prompt: $prompt, session_id: "12345678-90ab-cdef-1234-567890abcdef", transcript_path: "/tmp/transcript.jsonl", cwd: "/tmp"}' |
-            TERM_PROGRAM=not-ghostty \
+            CLAUDE_FORK_TASK_FILE="${task_file}" \
+                TERM_PROGRAM=not-ghostty \
                 "${HOOK}"
     )
 
@@ -77,13 +79,30 @@ do
         last_section="${expected}"
     fi
 
-    run_test "${name}" "${prompt}" "${expected}"
+    run_test "${name}" "${prompt}" "${expected}" ""
 done < <(
     command jq \
         --raw-output0 \
         '.[] | .name, .prompt, .expected' \
         "${CASES}"
 )
+
+# Hand the fork its task file, as open_fork_window does, then send the task as the fork's first and second prompt.
+task_file=$(mktemp)
+trap 'rm -f "${task_file}"' EXIT
+printf '%s' "miss" >"${task_file}"
+
+echo ""
+echo "== Fork lets the handed-over task through once, then forks on it again =="
+run_test "handed-over miss as the fork's first prompt" "miss" "pass-through" "${task_file}"
+if [[ -e "${task_file}" ]]; then
+    fails=$((fails + 1))
+    printf "  FAIL  task file still there after the first prompt\n"
+else
+    passes=$((passes + 1))
+    printf "  PASS  task file deleted after the first prompt\n"
+fi
+run_test "miss typed later in the fork" "miss" "fork" "${task_file}"
 
 echo ""
 echo "== Summary: ${passes} passed, ${fails} failed =="

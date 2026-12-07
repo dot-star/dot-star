@@ -38,6 +38,19 @@ block() {
     exit 0
 }
 
+# Let a fork's first prompt, the task its parent handed over, through once and delete the task file.
+# Skip matching it as a trigger, which would fork the fork without end.
+pass_handed_over_task() {
+    if [ -z "${CLAUDE_FORK_TASK_FILE:-}" ]; then
+        return 0
+    elif [ ! -f "${CLAUDE_FORK_TASK_FILE}" ]; then
+        return 0
+    fi
+
+    rm -f -- "${CLAUDE_FORK_TASK_FILE}"
+    exit 0
+}
+
 # Fork with the typed task when the prompt is a fork command.
 fork_typed_task() {
     local prompt_lower
@@ -72,4 +85,5 @@ fork_typed_task() {
     block "Forked into a new window (${start_dir})."
 }
 
+pass_handed_over_task
 fork_typed_task
