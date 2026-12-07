@@ -12,8 +12,16 @@
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-HOOK="${SCRIPT_DIR}/check_bracket_prefix.sh"
 CASES="${SCRIPT_DIR}/check_bracket_prefix_test_cases.json"
+
+# Run a copy of the hook beside a stub announce_window_state.py, so a blocked
+# case never retitles the real window or writes to its log.
+stub_dir="$(mktemp -d)"
+trap 'rm -rf "${stub_dir}"' EXIT
+cp "${SCRIPT_DIR}/check_bracket_prefix.sh" "${stub_dir}/"
+printf '#!/usr/bin/env bash\ncat >/dev/null\n' >"${stub_dir}/announce_window_state.py"
+chmod +x "${stub_dir}/announce_window_state.py"
+HOOK="${stub_dir}/check_bracket_prefix.sh"
 
 passes=0
 fails=0
