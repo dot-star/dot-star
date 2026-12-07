@@ -10,6 +10,7 @@ ratchets it as edits come through.
 
 Added lines come from the staged diff, or from the range pre-commit names in
 `PRE_COMMIT_FROM_REF`/`PRE_COMMIT_TO_REF` when it runs with `--from-ref`.
+A run with neither fails rather than passing files it never read.
 
 Usage:
     check_changed_lines_style.py --rule-set=<name> [--all-lines] <file>...
@@ -81,6 +82,38 @@ def split_lines_as_git_does(
     return lines
 
 
+def has_ref_range() -> bool:
+    """
+    Returns whether pre-commit named a ref range to read added lines from.
+
+    :return: True when both `PRE_COMMIT_FROM_REF` and `PRE_COMMIT_TO_REF` are set.
+    """
+    from_ref = os.environ.get("PRE_COMMIT_FROM_REF", "")
+    to_ref = os.environ.get("PRE_COMMIT_TO_REF", "")
+    return bool(from_ref) and bool(to_ref)
+
+
+def read_diff(
+    path: str,
+) -> str:
+    """
+    Returns the zero-context diff of `path` in the commit under check.
+
+    :param path: Repo-relative path pre-commit passed in.
+    :return: The staged diff, or the named ref range's diff.
+    """
+    if has_ref_range():
+        revision_args = [f"{os.environ['PRE_COMMIT_FROM_REF']}...{os.environ['PRE_COMMIT_TO_REF']}"]
+    else:
+        revision_args = ["--cached"]
+    return subprocess.run(
+        ["git", "diff", "--no-color", "--no-ext-diff", "--unified=0", *revision_args, "--", path],
+        capture_output=True,
+        check=True,
+        text=True,
+    ).stdout
+
+
 def read_added_lines(
     path: str,
 ) -> set[int]:
@@ -90,19 +123,29 @@ def read_added_lines(
     :param path: Repo-relative path pre-commit passed in.
     :return: 1-based line numbers added by the staged diff or the named ref range.
     """
-    from_ref = os.environ.get("PRE_COMMIT_FROM_REF", "")
-    to_ref = os.environ.get("PRE_COMMIT_TO_REF", "")
-    if from_ref and to_ref:
-        revision_args = [f"{from_ref}...{to_ref}"]
-    else:
-        revision_args = ["--cached"]
-    diff = subprocess.run(
-        ["git", "diff", "--no-color", "--no-ext-diff", "--unified=0", *revision_args, "--", path],
-        capture_output=True,
-        check=True,
-        text=True,
-    ).stdout
-    return parse_added_lines(diff=diff)
+    return parse_added_lines(diff=read_diff(path=path))
+
+
+def lacks_added_lines_source(
+    paths: list[str],
+) -> bool:
+    """
+    Returns whether no line of `paths` could count as added, so a pass would check nothing.
+
+    An `--all-files` run outside a commit (CI, a manual run) stages nothing,
+    which would otherwise pass every file unread.
+
+    :param paths: Files pre-commit passed in.
+    :return: True when there is no ref range and none of the files has a staged diff.
+    """
+    if not paths or has_ref_range():
+        return False
+
+    for path in paths:
+        if read_diff(path=path):
+            return False
+
+    return True
 
 
 def check_file(
@@ -139,7 +182,7 @@ def main() -> int:
     """
     Runs one rule set over the named files and prints each finding.
 
-    :return: Exit status: 1 when any finding was printed, else 0.
+    :return: Exit status: 2 when nothing could count as added, 1 when any finding was printed, else 0.
     """
     parser = argparse.ArgumentParser()
     parser.add_argument("--rule-set", choices=sorted(RULE_SETS), required=True)
@@ -147,6 +190,13 @@ def main() -> int:
     parser.add_argument("paths", nargs="*")
     args = parser.parse_args()
     checker = RULE_SETS[args.rule_set]
+    if not args.all_lines and lacks_added_lines_source(paths=args.paths):
+        print(
+            "Nothing staged and no ref range, so no line counts as added."
+            ' Run pre-commit with "--from-ref" and "--to-ref", or pass "--all-lines".',
+            file=sys.stderr,
+        )
+        return 2
     found_any = False
     for path in args.paths:
         for finding in check_file(path=path, checker=checker, all_lines=args.all_lines):

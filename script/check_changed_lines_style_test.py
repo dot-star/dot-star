@@ -124,11 +124,46 @@ class StagedRunTest(unittest.TestCase):
         self.git("add", "foo.sh")
         self.git("commit", "--quiet", "--message", "Add foo")
 
-        quiet = self.run_check(path="foo.sh", extra_args=[])
         backlog = self.run_check(path="foo.sh", extra_args=["--all-lines"])
 
-        self.assertEqual(quiet.returncode, 0)
         self.assertEqual(backlog.returncode, 1)
+
+    def test_fails_when_nothing_counts_as_added(self) -> None:
+        """Ensure a run with nothing staged and no ref range fails instead of passing unread files."""
+        script = self.repo / "foo.sh"
+        script.write_text("f() {\n    local a b\n}\n", encoding="utf-8")
+        self.git("add", "foo.sh")
+        self.git("commit", "--quiet", "--message", "Add foo")
+
+        result = self.run_check(path="foo.sh", extra_args=[])
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--from-ref", result.stderr)
+
+    def test_reads_added_lines_from_the_ref_range(self) -> None:
+        """Ensure a ref range reports the line its commits add, with nothing staged."""
+        script = self.repo / "foo.sh"
+        script.write_text("f() {\n    local a b\n}\n", encoding="utf-8")
+        self.git("add", "foo.sh")
+        self.git("commit", "--quiet", "--message", "Add foo")
+        script.write_text("f() {\n    local a b\n    local c d\n}\n", encoding="utf-8")
+        self.git("commit", "--quiet", "--all", "--message", "Add second local")
+        environment = isolated_environment()
+        environment["PRE_COMMIT_FROM_REF"] = "HEAD~1"
+        environment["PRE_COMMIT_TO_REF"] = "HEAD"
+
+        result = subprocess.run(
+            ["python3", str(SCRIPT_PATH), "--rule-set=shell", "foo.sh"],
+            capture_output=True,
+            check=False,
+            cwd=self.repo,
+            env=environment,
+            text=True,
+        )
+
+        self.assertEqual(
+            result.stdout.splitlines(), ["foo.sh:3: [shell-one-local-per-line] declare one variable per `local`"]
+        )
 
 
 if __name__ == "__main__":

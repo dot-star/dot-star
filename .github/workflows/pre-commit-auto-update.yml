@@ -35,6 +35,10 @@ jobs:
           python scripts/pre_commit_stable.py autoupdate
 
       - name: Run pre-commit
+        env:
+          # Tell the changed-lines checks this run adds no commits; only bumped formatters rewrite files.
+          PRE_COMMIT_FROM_REF: HEAD
+          PRE_COMMIT_TO_REF: HEAD
         run: |
           # Let a bumped formatter rewrite files, then confirm a second pass is clean.
           if ! pre-commit run --all-files; then
