@@ -461,6 +461,7 @@
   -
   -
   -
+  - Typing a `cd` per candidate is the step left between building the repos and reading their diffs; a tab per repo leaves only `d`. Focus returns to the session's tab so the reply carrying the paths stays in view.
   -
 -
   -
