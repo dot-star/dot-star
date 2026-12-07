@@ -3,11 +3,8 @@ alias zshrc="vim ${HOME}/.zshrc"
 # Avoid duplicate history entries.
 setopt hist_ignore_all_dups
 
-# Recover from a removed cwd: cd up to the nearest existing ancestor when PWD
-# no longer exists, and re-emit OSC 7 so Terminal.app's "Same Working Directory"
-# tracker forgets the dead path. Without this, removing the cwd (e.g. wtd, wtp,
-# manual `git worktree remove`) leaves the shell stuck in a phantom dir and
-# pastes `## cd <dead-path> ##` into every new tab opened from here.
+# Recover from a removed cwd: cd to the nearest existing ancestor and re-emit
+# OSC 7, so new tabs from here stop trying to cd into the dead path.
 recover_dead_cwd() {
     if [[ -d "${PWD}" ]]; then
         return
@@ -28,9 +25,8 @@ autoload -Uz add-zsh-hook
 add-zsh-hook precmd recover_dead_cwd
 
 # Count each command line run, so `rc_push_guard` can tell whether `s` ran
-# right before `pus`. Preexec skips empty lines, so a bare Enter doesn't count.
-# Start at 0 so the first prompt's automatic `s` stamps a count too; keep the
-# running count when the file is re-sourced, so a stale stamp can't match again.
+# right before `pus`; preexec skips empty lines. Start at 0 so the first
+# prompt's `s` stamps too, keeping the count across a re-source.
 : "${DOTSTAR_COMMAND_LINE_COUNT:=0}"
 count_command_lines() {
     DOTSTAR_COMMAND_LINE_COUNT=$((DOTSTAR_COMMAND_LINE_COUNT + 1))

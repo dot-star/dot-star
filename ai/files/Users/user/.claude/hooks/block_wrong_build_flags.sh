@@ -15,8 +15,8 @@ cmd=$(command jq --raw-output '.tool_input.command')
 gnu_long_flag_after_bsd_tool='(^|[[:space:]|;&(])(awk|sed|xargs)([[:space:]]+-[[:alnum:]]+)*[[:space:]]+--[[:alpha:]]'
 
 # Match a BSD-only short flag the same way, bundled cluster (date -jf) included.
-# `-j` and `-v` have no GNU counterpart at all; `-f` exists in both stat builds
-# but means "format" only on BSD, so key it on the `%` format string after it.
+# `-j` and `-v` have no GNU counterpart; `-f` means "format" only on BSD
+# stat, so key it on the `%` after it.
 bsd_only_flag_after_date='(^|[[:space:]|;&(])date([[:space:]]+-[[:alnum:]]+)*[[:space:]]+-[[:alnum:]]*[jv]'
 bsd_only_flag_after_stat='(^|[[:space:]|;&(])stat([[:space:]]+-[[:alnum:]]+)*[[:space:]]+-[[:alnum:]]*f[[:space:]]+.?%'
 

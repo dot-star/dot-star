@@ -31,10 +31,9 @@ import shlex
 import sys
 from pathlib import Path
 
-# Split the command into its separate commands on these characters. Count a
-# newline, since a multi-line command runs each line as its own command, and a
-# subshell parenthesis, since `$(...)` runs a command whose output the approval
-# prompt can't show.
+# Split the command into separate commands on these characters, counting a
+# newline (each line runs on its own) and a paren, since `$(...)` runs a
+# command the approval prompt can't show.
 SEPARATOR_CHARACTERS = ";&|\n()"
 
 # Name each `gh` subcommand that posts its body as a comment.

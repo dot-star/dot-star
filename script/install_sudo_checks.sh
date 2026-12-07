@@ -26,12 +26,9 @@ dot_star_ipython3_missing() {
     ! command -v ipython3 >/dev/null
 }
 
-# Probe a tool that does real work, not `xcodebuild -version`: the version
-# query answers whatever the license state, so it can't see the pending
-# agreement. `xcrun --find clang` is what Homebrew's own
-# `check_xcode_license_approved` probes.
-# Match only the license message, so a machine where `xcrun` fails for its own
-# reasons (no Xcode, command line tools only) gets no password prompt.
+# Probe a tool that does real work, as Homebrew's `check_xcode_license_approved`
+# does; `xcodebuild -version` answers whatever the license state. Match only the
+# license message, so a machine lacking Xcode gets no password prompt.
 dot_star_xcode_license_pending() {
     local xcrun_status
     xcrun_status="$(/usr/bin/xcrun --find clang 2>&1)"

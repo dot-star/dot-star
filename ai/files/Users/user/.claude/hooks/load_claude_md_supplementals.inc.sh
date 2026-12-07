@@ -14,22 +14,19 @@ CLAUDE_SUPPLEMENTAL_CAP_BYTES=10000
 # already gone.
 CLAUDE_SUPPLEMENTAL_WARN_BYTES=9000
 
-# List keywords one per line inside a single marker block for readable diffs:
+# List `claude-mention` keywords one per line for readable diffs:
 #     <!-- claude-mention:
 #         deploy
 #         rollback
 #         release
 #     -->
-# Accept a single-line too:
+# Accept one line too:
 #     <!-- claude-mention: deploy, rollback -->
-# Drop anything from " # " onward, so an opaque pattern can carry its intent:
+# Drop " # " onward to annotate; "C#" stays a keyword:
 #     <!-- claude-mention:
 #         # Comment a whole line, or trail one after a keyword.
 #         (^|[^[:alnum:]_])ci([^[:alnum:]_]|$)  # match "ci", not "cite"
 #     -->
-# Space both sides of the "#" to comment; "C#" and "#hashtag" stay keywords.
-# Emit one comma-separated string either way; splitting and matching is the
-# caller's job.
 
 # Echo "<file><tab><keywords>" for each given context file carrying a
 # `claude-mention` marker, in argument order, reading them all in one awk pass.
@@ -112,9 +109,8 @@ claude_supplemental_mention_keywords() {
 }
 
 # Echo the <name> of every SessionStart entry in settings.json that runs this
-# loader as `load_claude_md_supplementals.sh <name>`, one per line. Each such
-# CLAUDE_<name>.md gets its own hook output, and so its own size cap, so
-# settings.json stays the one list of which files load alone.
+# loader as `load_claude_md_supplementals.sh <name>`, one per line. Each gets
+# its own hook output and size cap; settings.json stays the one list.
 claude_supplemental_solo_names() {
     local claude_dir="${CLAUDE_SUPPLEMENTAL_DIR:-${HOME}/.claude}"
 
@@ -130,14 +126,9 @@ claude_supplemental_solo_names() {
     fi
 }
 
-# Assemble ~/.claude/CLAUDE_*.md supplementals in version-sort order into two
-# globals: CLAUDE_SUPPLEMENTAL_CONTEXT (the payload, one provenance header per
-# file) and CLAUDE_SUPPLEMENTAL_FILES (space-separated basenames). Given a
-# <name>, take only CLAUDE_<name>.md; given none, take every file except the
-# solo ones, so no file loads twice. Skip an unreadable entry (e.g. a dangling
-# symlink left by a since-moved file) so one stale link can't abort a `set -e`
-# caller. Shared by the SessionStart loader (which emits the payload) and the
-# statusline (which measures it), so the two agree byte-for-byte.
+# Assemble ~/.claude/CLAUDE_*.md in version-sort order into two globals, taking
+# only CLAUDE_<name>.md given a <name>, else all but the solo files. Skip an
+# unreadable entry: a dangling link mustn't abort a `set -e` caller.
 claude_supplemental_assemble() {
     local name="${1:-}"
     local claude_dir="${CLAUDE_SUPPLEMENTAL_DIR:-${HOME}/.claude}"

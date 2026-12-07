@@ -66,8 +66,8 @@ if [[ -z "${claude_pid}" ]]; then
 fi
 
 # Keep a pruned session open while it would strand commits GitHub only takes
-# through a pull request, unless an `xx` forced the close. Delete the mark, so
-# the stop after the model answers doesn't close it anyway.
+# through a pull request, unless `xx` forced the close. Delete the mark so the
+# next stop doesn't close it anyway.
 if [[ "${trigger}" == "stop hook" ]]; then
     unshipped=""
     if ! is_forced_close "${session_id}"; then

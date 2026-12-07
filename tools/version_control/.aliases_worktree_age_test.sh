@@ -61,9 +61,9 @@ git \
     --allow-empty \
     --message="Seed the test repo"
 
-# Add one worktree per sample, on the auto-generated `worktree-<name>` branch
-# name so the branch column stays out of the way, then backdate its HEAD. The
-# age comes from HEAD's mtime, which is what the table ranks and prints.
+# Add one worktree per sample on its auto-generated `worktree-<name>` branch,
+# keeping the branch column empty, then backdate HEAD's mtime, which the table
+# ranks and prints.
 for sample in "${samples[@]}"; do
     name="${sample%%:*}"
     seconds_ago="${sample##*:}"

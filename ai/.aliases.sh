@@ -553,8 +553,8 @@ claude_run() {
     fi
 
     # Name a marker the SessionStart hook writes the session id into, so the
-    # cleanup below can tell a session that ran from a picker that exited 0
-    # without starting one, and hand the follow that session's window.
+    # cleanup can tell a started session from a picker that exited 0 without one,
+    # and hand the follow its window.
     local started_marker="${TMPDIR:-/tmp}/claude_run_started.$$"
     rm --force -- "${started_marker}"
 
@@ -591,17 +591,11 @@ claude_run() {
         elif [[ "$1" =~ ${uuid_pattern} ]]; then
             claude --resume "$@"
 
-        # Inside a worktree, continue its own last session for a bare `cl` or
-        # `--resume` rather than opening a picker listing every session in the
-        # repo. Start fresh when the worktree has hosted none yet, since
-        # `--continue` exits with "No conversation found to continue" instead of
-        # falling back on its own. Leave that error on screen for `--resume`,
-        # which asked for an existing session:
+        # Continue the worktree's last session for a bare `cl` or `--resume`.
+        # Start a bare `cl` fresh when there is none, since `--continue` won't:
         #   $ cl     (run inside a worktree)
         #   $ clr    (run inside a worktree)
-        #
-        # Resume a session that moved in with EnterWorktree from the main
-        # checkout instead, since claude files it there, when it's the newest.
+        # Prefer a newer session EnterWorktree filed under the main checkout.
         elif [[ -n "${inside_worktree}" && ("$1" == "--resume" || -n "${bare_invocation}") ]]; then
             moved_in_session="$(newest_moved_in_session "${toplevel}" "${main_checkout}")"
             if [[ -n "${moved_in_session}" ]]; then
@@ -628,10 +622,9 @@ claude_run() {
     )
     local claude_status=$?
 
-    # Count a run as finished only when a session started and claude quit
-    # cleanly or on a close the session requested. A picker that bails (e.g. on
-    # a session from another directory) exits 0 too, and its message has to
-    # stay on screen.
+    # Count a run as finished only when a session started and claude quit cleanly
+    # or on a requested close. A picker that bails exits 0 too, and its message
+    # has to stay on screen.
     local close_requested=""
     if [[ -e "${close_requested_marker}" ]]; then
         close_requested=1
@@ -677,11 +670,9 @@ claude_run() {
 
     rm --force -- "${committed_repos_file}"
 
-    # Minimize the window out of the way during the cleanup when the session
-    # finished with nothing left to push, since the shell then closes it
-    # anyway. Leave anything else on screen. Skip the hop after a requested
-    # close, since the close hook already left the Space; the minimize then
-    # skips itself once focus sits on another window.
+    # Minimize the window during cleanup when the session finished with nothing
+    # to push, since the shell closes it anyway. Skip after a requested close:
+    # the close hook already left the Space.
     if [[ -n "${session_finished}" && -z "${unpushed_repos}" ]]; then
         if [[ -z "${close_requested}" ]]; then
             # Set up the hop before the minimize, while the window still holds its full-screen Space.
@@ -899,9 +890,9 @@ claude_build_commit_prompt() {
                 --allow-empty
     )"
 
-    # Encode untrusted input as JSON string values so jq escapes it; the model
-    # gets clearly-delimited data fields a crafted diff or message can't escape.
-    # Pipe the diff and prompt in on stdin; Linux caps one argument at 128 KiB.
+    # Encode untrusted input as JSON string values so jq escapes it and a crafted
+    # diff can't break out of its field. Pipe it on stdin; Linux caps one argument
+    # at 128 KiB.
     printf '%s' "${commit_diff}" |
         \jq --raw-input \
             --slurp \
@@ -963,14 +954,9 @@ EOF
             "${diff_budget}"
     )"
 
-    # Draft with no tools: writing a commit message needs none, so an injection
-    # in the diff or context can't drive tool execution. Pair --tools "" with
-    # --strict-mcp-config; the former leaves MCP and connector tools loaded.
-    #
-    # The model returns a JSON array, often wrapped in prose or ```json fences
-    # (especially when it flags injected text), so try every [ ... ] span of the
-    # whole reply and keep the first that parses as a list of strings. Drop stray
-    # commentary, bracketed or not, and tolerate a list spread over many lines.
+    # Draft with no tools so an injected diff can't drive any; --tools "" alone
+    # leaves MCP tools loaded, hence --strict-mcp-config.
+    # Keep the first bracketed span that parses as a string list; replies wrap it in prose.
     response="$(
         printf '%s' "${prompt}" |
             claude \

@@ -82,11 +82,9 @@ for index in "${!marked_files[@]}"; do
     file="${marked_files[${index}]}"
     sentinel="${sentinel_dir}/referenced-${file##*/}"
 
-    # Match the prompt against any one of the marker's comma-separated keywords,
-    # each an extended-regex pattern (case-insensitive). A plain word still works
-    # as a literal substring; metacharacters are active, so author boundaries
-    # portably: prefer (^|[^[:alnum:]_])word([^[:alnum:]_]|$) over \b (GNU-only)
-    # or [[:<:]] (BSD-only), since dot-star runs on both macOS and Ubuntu.
+    # Match the prompt against any marker keyword, each a case-insensitive
+    # extended regex. Write boundaries portably, (^|[^[:alnum:]_])word([^[:alnum:]_]|$),
+    # since \b is GNU-only and [[:<:]] BSD-only.
     matched=""
     IFS=',' read -ra keyword_terms <<<"${keywords[${index}]}"
     IFS=',' read -ra keyword_terms_lower <<<"${keywords_lower[${index}]}"
@@ -110,9 +108,8 @@ for index in "${!marked_files[@]}"; do
         continue
     fi
 
-    # Resolve the symlink so the pointer names the real file. Some context docs
-    # symlink into another repo, and Edit/Write refuse to write through a
-    # symlink, so a pointer at the link path can be read but never edited.
+    # Resolve the symlink so the pointer names the real file: Edit/Write refuse
+    # to write through a link, so a link-path pointer can't be edited.
     target=$(readlink -f "${file}")
 
     title=$(sed -n 's/^# *//p' "${file}" | head -n 1)

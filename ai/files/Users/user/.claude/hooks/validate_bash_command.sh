@@ -124,13 +124,9 @@ tokenize() {
     return 0
 }
 
-# Accept one `gh api <endpoint>` carrying no flag beyond --paginate and --jq,
-# the two that cannot turn the request into a write. Reject every other flag
-# rather than classify it: -X, -F, -f and --input already write, and gh keeps
-# adding flags, so an unrecognized one prompts instead of riding in free.
-#
-# The caller dispatches on a literal `gh api ` prefix, so tokens 0 and 1 are
-# always `gh` and `api`; the scan starts past them.
+# Accept one `gh api <endpoint>` carrying no flag beyond the read-only
+# --paginate and --jq. Reject any other rather than classify it, so a new gh
+# flag prompts. Start past `gh api`, which the caller matched.
 is_gh_api_read() {
     local index=2
     local endpoints=0
@@ -248,9 +244,8 @@ is_read_only_command() {
 }
 
 # Report whether a command in the line is a `git commit` carrying `--all` or
-# `-a`, alone or bundled (`-am`), which sweeps unreviewed edits into the
-# commit. Ignore the phrase inside an argument (`grep "git commit -a"`), which
-# commits nothing.
+# `-a`, alone or bundled (`-am`), sweeping in unreviewed edits. Ignore the phrase
+# inside an argument (`grep "git commit -a"`), which commits nothing.
 runs_git_commit_all() {
     local all_flag='(^|[[:space:]])(--all|-[[:alnum:]]*a[[:alnum:]]*)([[:space:]]|$)'
     local segment
@@ -300,9 +295,8 @@ elif runs_git_commit_all "${cmd}"; then
     emit_decision ask "git commit -a sweeps in every tracked edit; stage paths by name instead"
 fi
 
-# Wave the line through only when every command in it reads. One command that
-# writes, or one the safe-list does not cover, hands the whole line back to the
-# normal permission flow rather than allowing the reads around it.
+# Wave the line through only when every command in it reads. One that writes,
+# or that the safe-list misses, hands the whole line to the normal prompt.
 split_commands "${cmd}"
 
 if [[ "${#segments[@]}" -eq 0 ]]; then

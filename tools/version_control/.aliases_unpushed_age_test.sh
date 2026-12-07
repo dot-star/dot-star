@@ -13,12 +13,9 @@ set -euo pipefail
 checkout="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 version_control_aliases="${checkout}/tools/version_control/.aliases.sh"
 
-# Name each sample commit and the age its committer date gets backdated to,
-# oldest first so the listing's newest-first order falls out of the loop. Stay
-# under the listing's nine-row cap so every sample gets a row.
-# Back a below-the-boundary age off by ten seconds rather than one: the age is
-# measured again at render, so the commits and the render itself have to fit in
-# the gap or the sample ages out of the tier it is asserting.
+# Name each sample commit and its backdated age, oldest first so the listing's
+# newest-first order falls out; stay under the row cap. Back a
+# below-boundary age off with slack, since render re-measures the age.
 samples=(
     "months:10368000"
     "days:172800"

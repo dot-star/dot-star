@@ -349,10 +349,9 @@ better_cd() {
         exit_code="${?}"
 
         if [[ "${exit_code}" -ne 0 ]]; then
-            # The fzf picker below needs a terminal. In a non-interactive shell
-            # (scripts, Claude's bash subshell) there's nothing to pick from, so
-            # re-run the cd to surface its error and return its exit code instead
-            # of silently leaving the caller in the wrong directory.
+            # Re-run the cd to surface its error and exit code when there's no
+            # terminal for the fzf picker (scripts, Claude's shell), rather than
+            # silently leaving the caller in the wrong directory.
             if [[ ! -t 0 ]]; then
                 builtin cd "${directory}"
                 return "${?}"
@@ -494,8 +493,7 @@ first_diff_line() {
     fi
 
     # Pull "c" out of the "@@ -a,b +c,d @@" header: the hunk's start line in
-    # the working copy. A deletion-only hunk reports the line above the cut,
-    # which is 0 when the cut starts at the top of the file.
+    # the working copy, or the line above the cut for a deletion-only hunk (0 at the top).
     first_changed_line="$(echo "${hunk_header}" | sed 's/^@@ -[0-9,]* +\([0-9]*\).*/\1/')"
 
     if [[ "${first_changed_line}" -lt 1 ]]; then
@@ -665,19 +663,16 @@ edit() {
             pushed_dir=true
         fi
 
-        # Open each file at its first changed line through the editor's own
-        # command line tool. "open -a" takes no line number, so it lands at the
-        # top of the file and leaves the diff to be hunted down by hand.
+        # Open each file at its first changed line through the editor's own CLI;
+        # "open -a" takes no line number.
         editor_cli="/Applications/${MY_OPEN_EDITOR}/Contents/Resources/app/bin/code"
 
         if [[ ! -z "${result}" ]] && [[ -x "${editor_cli}" ]]; then
             opened_pairs=""
             echo "${result}" | while read -r file_to_edit; do
                 # Open a ".meta.md" file and its doc as one side-by-side diff
-                # when "ea" was used, so the two panes scroll together. Skip
-                # the second member of a pair already opened.
-                # Keep the editor off the loop's stdin. Without this, the first
-                # call swallows the remaining file names.
+                # when "ea" was used, skipping a pair's second member.
+                # Keep the editor off the loop's stdin, or it swallows the file names.
                 if [[ "${EDIT_SELECT_ALL}" == true ]] && pair_base="$(meta_pair_base "${file_to_edit}")"; then
                     if [[ "${opened_pairs}" == *$'\n'"${pair_base}"$'\n'* ]]; then
                         continue
@@ -1666,14 +1661,9 @@ watch_dir() {
     elif [[ $# -eq 1 ]]; then
         loop=true
 
-        # Use a glob pattern (not a regular expression) that excludes period-prefixed files which would otherwise cause
-        # endless triggering. For example, using watchman-make with --pattern "**" and --run "phpunit [...]" causes a
-        # cache file (".phpunit.result.cache") to be continually updated and a another execution.
-        #
-        # Update: Use the "**" pattern so that recursive matching works. Even though changes to files like
-        # .phpunit.result.cache will be detected, an additional check has been added to ignore changes to files starting
-        # with a period. Using the '[!\.]*' pattern correctly ignores changes to files starting with periods, but
-        # doesn't correct detect changes to files within directories.
+        # Watch with the recursive "**" glob and skip period-prefixed files in
+        # the loop, since a cache file like ".phpunit.result.cache" would retrigger
+        # endlessly; '[!\.]*' skips those but misses files inside directories.
         pattern_to_watch='**'
         command_or_file_name="${1}"
         cmd_to_run="$(get_command_for_file_type "${command_or_file_name}")"
@@ -2075,20 +2065,9 @@ alias rc="realpath_copy_to_clipboard"
 alias_man() {
     # Open man pages as html when on a Mac.
     if [[ "${OSTYPE}" == "darwin"* ]]; then
-        # Open man pages as html.
-        # Previously man pages were opened as pdfs in the Preview application
-        # using the following command:
-        #   man -t "${@}" | open -f -a Preview
-        # However, the minus signs in the resulting pdf were rendered using
-        # U+2212 (e2 88 92) instead of the desired U+002d (2d). This causes the
-        # program options to not be searchable (e.g. a text search for
-        # "--verbose" returns no results). Render to html so that text searches
-        # for program options using dashes works as expected. So open the
-        # resulting html file in a web browser so that program options are
-        # searchable using dashes. While this allows for successful text
-        # searching, any selected option still copies the incorrect characters
-        # to the clipboard so use `sed' to replace instaces of "&minus;" with
-        # dashes.
+        # Open man pages as html rather than a Preview pdf, whose minus signs
+        # render as U+2212, so a search for "--verbose" finds nothing. Swap
+        # "&minus;" for dashes with `sed`, since copying still yields it.
         man_file_path="$(\man --path "${1}" 2>/dev/null)"
         exit_code="${?}"
         if [[ "${exit_code}" -ne 0 ]]; then
@@ -2272,15 +2251,9 @@ git_worktree_cd() {
         total_count="$(echo "${indexed_list}" | wc -l | tr -d ' ')"
         num_width="${#total_count}"
 
-        # Build TSV with path hidden in column 1 and a colored display in column 2+.
-        # fzf shows only the display, but returns the full line so we can recover the path.
-        # The leading index matches the row number `wt N` accepts and stays
-        # stable across grep filters since it's assigned before filtering. The
-        # parenthetical fades from 256-color 255 (white) at the newest visible
-        # row down to 239 (gray) at the oldest, linearly by rank.
-        # max_name is computed inside awk because bash's `read` with IFS=$'\t'
-        # collapses consecutive tabs (tab is whitespace IFS), which would eat
-        # the empty branch_kept column.
+        # Build TSV: the path hidden in column 1, a colored display after; fzf
+        # returns the whole line. Compute max_name in awk, since bash's `read`
+        # collapses consecutive tabs and would eat the empty branch_kept column.
         local display_list
         display_list="$(
             echo "${source_list}" |
@@ -2318,11 +2291,9 @@ git_worktree_cd() {
                 '
         )"
 
-        # Preview the highlighted worktree's status and `d`-style diff: prefer
-        # staged when present, else show unstaged. {1} is the hidden path column.
-        # `truncate_long` clips overlong lines so `:wrap` doesn't blow up the
-        # preview on minified diffs or lockfile churn; the trailing reset closes
-        # any ANSI color sequence cut mid-line.
+        # Preview the highlighted worktree's status and `d`-style diff, staged
+        # first. `truncate_long` clips minified lines so `:wrap` stays usable;
+        # the trailing reset closes a color cut mid-line.
         local preview_cmd='
             if ! cd {1}; then
                 exit
@@ -2405,10 +2376,9 @@ git_worktree_list_all() {
         return 1
     fi
 
-    # Rebind digit aliases `1`..`N` to `cd <worktree-path>` so the user can jump
-    # to the Nth worktree by typing its index, the same way `s` does. Rebinding
-    # matters even when `s` already bound them: rows are ranked by recency, so a
-    # stale binding can point at a different worktree than the row now shows.
+    # Rebind digit aliases `1`..`N` to `cd <worktree-path>`, as `s` does, even
+    # when `s` already bound them: rows rank by recency, so a stale binding can
+    # name another worktree.
     local idx=1
     local entry
     while read -r entry; do
@@ -2449,12 +2419,10 @@ git_worktree_done() {
         return 1
     fi
 
-    # Refuse if the worktree has uncommitted or untracked changes. Carve-out:
-    # an untracked .claude/settings.local.json is Claude Code's runtime
-    # permissions file, never user work; ignore it. Other untracked files
-    # still gate, since wtd removes the worktree and would silently delete them.
-    # List untracked files individually (--untracked-files=all); otherwise git
-    # collapses a fully-untracked .claude/ to "?? .claude/" and the carve-out misses.
+    # Refuse if the worktree has uncommitted or untracked changes, since wtd
+    # deletes it; ignore an untracked .claude/settings.local.json, the runtime
+    # permissions file. List untracked files individually, so the carve-out
+    # still matches when .claude/ is wholly untracked.
     local dirty
     dirty="$(git status --porcelain --untracked-files=all | grep --invert-match '^?? \.claude/settings\.local\.json$' || true)"
     if [[ -n "${dirty}" ]]; then
@@ -2492,9 +2460,9 @@ git_worktree_done() {
         return 1
     fi
 
-    # Try the FF; if it's blocked by unrelated dirty files in the main checkout,
-    # stash them and retry. Pop the stash after `git worktree remove` so a pop
-    # conflict resolves in a tidy state, not with a leftover worktree.
+    # Retry the fast-forward after stashing unrelated dirty files in the main
+    # checkout. Pop the stash after `git worktree remove`, so a pop conflict
+    # meets a tidy state.
     local stashed=0
     local ff_output
     local ff_status
@@ -2598,11 +2566,9 @@ git_worktree_promote() {
         return 1
     fi
 
-    # Capture whether the worktree has staged or unstaged changes to tracked
-    # files. Don't gate on it here: a plain fast-forward promotes only committed
-    # work and leaves the worktree in place, so a dirty tree is harmless. Only
-    # the diverged/rebase path gates on it, once the default branch is known.
-    # Untracked files never gate: rebase has its own untracked-overwrite check.
+    # Capture whether tracked files are dirty without gating: a plain
+    # fast-forward promotes only commits. Gate on it only on the rebase path.
+    # Leave untracked files to rebase's own overwrite check.
     local dirty
     dirty="$(git status --porcelain | grep --invert-match '^?? ' || true)"
 
@@ -2620,10 +2586,8 @@ git_worktree_promote() {
         return 1
     fi
 
-    # Gate a dirty worktree only when a rebase is unavoidable. When the default
-    # branch isn't an ancestor of HEAD the branch has diverged and must be
-    # rebased onto it before it can fast-forward, and rebase refuses to run with
-    # a dirty tree; a plain fast-forward needs no such thing.
+    # Gate a dirty worktree only when a rebase is unavoidable: a diverged branch
+    # must rebase before it can fast-forward, and rebase refuses a dirty tree.
     if ! git merge-base --is-ancestor "${default_branch}" HEAD; then
         if [[ -n "${dirty}" ]]; then
             echo "branch \"${branch}\" has diverged from ${default_branch} and needs a rebase, but the worktree has uncommitted changes; commit or stash them first"

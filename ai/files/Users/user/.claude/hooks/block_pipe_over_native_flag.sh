@@ -9,16 +9,14 @@ set -u
 cmd=$(command jq --raw-output '.tool_input.command')
 
 # Match a `gh api` fetch piped into a transform it already carries a flag for.
-# Anchor on the pipe so a `base64` or `jq` naming itself elsewhere in the
-# command (an endpoint path, a folded `@base64d` expression) doesn't trip the
-# hook.
+# Anchor on the pipe, so `base64` or `jq` named elsewhere (an endpoint, a
+# folded `@base64d`) doesn't trip it.
 gh_api_piped_to_base64='(^|[[:space:]|;&(])gh[[:space:]]+api[[:space:]].*\|[[:space:]]*base64([[:space:]]|$)'
 gh_api_piped_to_jq='(^|[[:space:]|;&(])gh[[:space:]]+api[[:space:]].*\|[[:space:]]*jq([[:space:]]|$)'
 
-# Match a `git log` listing piped into head, where --max-count does the same
-# truncation. Require --oneline ahead of the pipe and allow no stage between
-# the two: head counts lines, so the swap holds only while each commit prints
-# on one line and nothing downstream has reshaped the listing first.
+# Match a `git log --oneline` listing piped straight into head, which
+# --max-count replaces. Allow no stage between: head counts lines, so the swap
+# holds only while each commit prints one unreshaped line.
 git_log_piped_to_head='(^|[[:space:]|;&(])git[[:space:]]+log[^|]*--oneline[^|]*\|[[:space:]]*head([[:space:]]|$)'
 
 # Exclude a --graph listing from that match. The graph prefixes continuation

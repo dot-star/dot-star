@@ -143,8 +143,8 @@ if [ -f "${DOT_STAR_ROOT}/.git" ]; then
     exit 1
 fi
 
-# Hold a lock for the whole run, so shells opened together after a pull don't race each other's brew and git config writes.
-# Point a symlink at this process ID: creating one is atomic and its target names the holder.
+# Hold a lock for the whole run, so shells opened together after a pull don't race their brew and git writes.
+# Point a symlink at this process ID: creating one is atomic and names the holder.
 install_lock="${HOME}/.dot-star-install.lock"
 if ! ln -s "$$" "${install_lock}" 2>/dev/null; then
     lock_holder="$(readlink "${install_lock}")"
@@ -238,12 +238,9 @@ if [ -L "${HOME}/.claude/CLAUDE_commit-message-style.md" ]; then
     unlink "${HOME}/.claude/CLAUDE_commit-message-style.md"
 fi
 
-# Install Claude Code skills, commands, hooks, and styles by symlinking the
-# parent dirs. New files in the repo show up automatically, and any unexpected
-# entry under ~/.claude/{skills,commands,hooks,styles} surfaces as untracked
-# in `git status`. The first loop migrates the prior per-entry-symlink layout:
-# drop legacy symlinks and the now-empty parent so the directory symlink can
-# land.
+# Install Claude Code skills, commands, hooks and styles by symlinking the
+# parent dirs, so new repo files show up on their own. Migrate the old
+# per-entry layout first: drop its symlinks and the emptied parent.
 for parent in "${HOME}/.claude/skills" "${HOME}/.claude/commands" "${HOME}/.claude/hooks" "${HOME}/.claude/styles"; do
     if [ -d "${parent}" ] && [ ! -L "${parent}" ]; then
         for legacy in "${parent}"/*; do
@@ -282,13 +279,9 @@ setup_bootstrap() {
 ${script}
 ${footer}"
 
-    # Rewrite the block where it already sits, dropping any duplicate block or
-    # stray footer, and append it only when the file carries no block yet.
-    # Stripping and re-appending instead would relocate the block to the end of
-    # the file whenever another installer had appended below it, churning the
-    # diff of the repo that tracks these rc files. Write back through a redirect,
-    # not `sed -i`/`mv`: both break a symlinked rc file (e.g. a ~/.zshrc linked
-    # into another repo) and `sed -i` errors on symlinks outright.
+    # Rewrite the block in place, appending only when none exists; re-appending
+    # would move it below other installers' lines and churn the tracking repo.
+    # Write through a redirect: `sed -i` and `mv` break a symlinked rc file.
     if [ -e "${filename}" ]; then
         # Anchor a first-time block only; a block already in the file keeps its spot.
         # Pass the header through --regexp, never as a positional: a `--` comment leader reads as a flag.
@@ -349,7 +342,7 @@ ${footer}"
 }
 
 # Drop each line outside a Lua file's dot-star block that repeats a `require` the block makes.
-# Lua loads a module name once, so an earlier require loads a stale machine copy and the block gets that copy back.
+# Lua loads a module once, so an earlier require would load a stale copy.
 drop_requires_shadowing_block() {
     local filename="${1}"
     local block_name="${2}"
@@ -411,11 +404,9 @@ ensure_symlink "${DOT_STAR}/tools/zsh/.zshrc" "${HOME}/.zshrc"
 # zsh reads ~/.zshrc directly for interactive shells, so source the spine inline (no login-shell dance like bash).
 setup_bootstrap "${HOME}/.zshrc" '[[ -r ~/.dot-star/bootstrap/.bash_profile ]] && source ~/.dot-star/bootstrap/.bash_profile'
 
-# Paint the git branch synchronously. oh-my-zsh's async git prompt serves the
-# previous directory's branch on the first paint after a cd and repaints once
-# the real one lands, so a wrapped prompt keeps both copies on screen.
-# Anchor the block above the oh-my-zsh source line: lib/git.zsh reads the zstyle
-# while oh-my-zsh loads, so the spine's own block at the end of the file is too late.
+# Paint the git branch synchronously: oh-my-zsh's async prompt first paints the
+# previous directory's branch after a cd. Anchor the block above the oh-my-zsh
+# source line, since lib/git.zsh reads the zstyle while loading.
 setup_bootstrap \
     "${HOME}/.zshrc" \
     "zstyle ':omz:alpha:lib:git' async-prompt no" \

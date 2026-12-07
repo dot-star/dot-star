@@ -208,10 +208,8 @@ diff_line_numbers() {
 }
 alias diff_line_numbers="diff_line_numbers"
 
-# Wrap jq command to allow debugging a jq filter interactively.
-# To use, run `jq $filename'. Press return when the desired filter has been
-# entered. The entered filter will be displayed and put in the clipboard for
-# immediate use.
+# Wrap jq to debug a filter interactively: run `jq <file>`, type the filter,
+# press return, and get it printed and copied to the clipboard.
 alias_jq() {
     require_jq
 
@@ -353,11 +351,9 @@ sort_json() {
         return 1
     fi
 
-    # Sort every array whose items are all strings. Leave an array alone when it
-    # sits under an "args" key or holds an item starting with "-", so argv lists
-    # ("args": ["run", "build"], ["-y", "pkg"]) keep their order. Compare by code
-    # point via jq's own "sort", so every capitalized item leads and "mcp__*"
-    # trails, matching what "sort" gives outside jq.
+    # Sort every all-string array except under an "args" key or holding an
+    # item starting with "-", so argv lists keep their order. Compare by code
+    # point via jq's "sort", matching `sort` outside jq.
     local jq_sort_arrays='
         def sort_arrays($key):
             if type == "object" then

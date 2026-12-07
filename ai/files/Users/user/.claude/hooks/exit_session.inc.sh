@@ -29,10 +29,9 @@ close_log_max_bytes=$((1024 * 1024))
 # Read only the transcript's tail, since a long session runs to megabytes.
 close_log_transcript_lines=400
 
-# Print the nearest `claude` ancestor's pid, or nothing when there is none.
-# Walk up from the parent rather than trusting it, since a hook may run under a
-# `sh -c` wrapper. Return nonzero when a lookup fails, since a command
-# substitution drops `set -e` and would otherwise end the walk quietly.
+# Print the nearest `claude` ancestor's pid, or nothing.
+# Walk up from the parent, since a hook may run under a `sh -c` wrapper.
+# Return nonzero on a failed lookup: a command substitution drops `set -e`.
 find_claude_pid() {
     local pid="${PPID}"
     local comm
@@ -219,8 +218,8 @@ describe_session_unshipped_commits() {
 }
 
 # Print the session's turn: "open" while running, "blocked" once a Stop hook
-# sent Claude back to work, "closed" once it ended, "none" before any prompt.
-# Compare at prompt time, after every parallel Stop hook has written its record.
+# sent Claude back, "closed" once ended, "none" before any prompt.
+# Compare at prompt time, once every parallel Stop hook has written.
 describe_turn() {
     local session_id="$1"
     local turn_file="${open_turns_dir}/${session_id}"
@@ -269,9 +268,8 @@ mark_close_requested() {
 }
 
 # Append one JSON line per close: what closed it, when the mark landed, the
-# tree's uncommitted paths, each worktree the session still holds and the last
-# exchange. A dirty tree or an unlanded worktree beside a reply still waiting
-# on the user marks a close that came too early.
+# uncommitted paths, held worktrees and the last exchange, so a close that
+# came too early (dirty tree, reply still waiting) shows.
 log_session_close() {
     local trigger="$1"
     local session_id="$2"
@@ -366,9 +364,9 @@ JQ
             >>"${close_log}"
 }
 
-# Print a JSON array with one entry per worktree the session still holds: its
-# path, its commits not yet on the main checkout's branch and its uncommitted
-# paths. Record the other-repo worktree a close in this repo's cwd can't see.
+# Print a JSON array of the worktrees the session still holds: path, commits
+# not on the main checkout's branch and uncommitted paths. Record the
+# other-repo worktree a close in this repo's cwd can't see.
 describe_held_worktrees() {
     local transcript_path="$1"
     local entries="[]"
@@ -406,10 +404,9 @@ print_transcript_tail() {
     fi
 }
 
-# Leave the full-screen Space now rather than once the window closes, since the
-# page is done; claude_run skips its own follow after a requested close. Pass
-# the session id so the hop skips once focus has moved on to another window.
-# Pass the claude pid when already known, so the hop skips its own ancestor walk.
+# Leave the full-screen Space now, not once the window closes; claude_run
+# skips its follow after a requested close. Pass the session id and
+# pid so the hop can skip itself or its ancestor walk.
 leave_full_screen_space() {
     local session_id="$1"
     local claude_pid="$2"

@@ -16,9 +16,9 @@ alias_vim() {
             #   $ mvim --remote-tab-silent "${@}"
             #   Fails to open files on first run. However, running the same command again correctly opens files in tabs.
 
-            # Open tabs for each file in MacVim.
-            # Be sure to set MacVim > Preferences > Open files from applications: in the current window with a tab for
-            # each file so that subsequent files are opened in new tabs in the existing window.
+            # Open tabs for each file in MacVim. Set MacVim > Preferences > Open
+            # files from applications to "in the current window with a tab for
+            # each file", so later files open as tabs.
             open -a "MacVim.app" "${@}"
         fi
     elif which "gvim" &>/dev/null; then

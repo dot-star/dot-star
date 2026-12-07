@@ -106,9 +106,9 @@ is_resumable_session() {
     grep -q '"isSidechain":false' "${file}" 2>/dev/null
 }
 
-# Kill orphans a pruned session left running (a server started with a bare `&`
-# gets reparented to launchd once its session exits). Require parent 1, so a
-# still-live session's children and an editor open on its files survive.
+# Kill orphans a pruned session left running (a bare `&` server gets
+# reparented to launchd). Require parent 1, so a live session's children and
+# an editor open on its files survive.
 kill_session_processes() {
     local file="${1}"
     local session_id

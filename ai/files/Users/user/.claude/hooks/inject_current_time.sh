@@ -19,10 +19,8 @@ today=$(date +%Y-%m-%d)
 context="Current time: ${now}"
 
 # Compare today against the day stamped on this session's first prompt. The
-# stamp lives in the session tmp dir, which survives a resume under the same
-# session id, so a Friday session picked up on Sunday still carries Friday's
-# mark. Test for a non-empty file so a half-written stamp gets rewritten rather
-# than read as a rollover.
+# stamp survives a resume, so a Friday session resumed Sunday keeps Friday's.
+# Require a non-empty file so a half-written stamp gets rewritten.
 if [ -n "${session_dir}" ]; then
     stamp="${session_dir}/session-start-date"
     if [ -s "${stamp}" ]; then

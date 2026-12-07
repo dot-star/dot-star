@@ -27,7 +27,7 @@ dot_star_check_install_stale() {
     fi
 
     # Prompt only when one of these files changed; the cheap re-source covers everything else.
-    # Count every installer file as changed when no stamp exists. A host installed before the stamp was added has nothing to diff against, and skipping it would hide every later post-install change (a git pager swap, say) from that host for good.
+    # Count every file as changed without a stamp, or a host installed before stamps never sees later post-install changes.
     local installer_files=(
         script/install.sh
         script/install_sudo_checks.sh

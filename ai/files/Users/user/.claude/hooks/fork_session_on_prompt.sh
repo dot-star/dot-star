@@ -26,9 +26,9 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/fork_session_window.inc.sh"
         '.prompt // "", .session_id // "", .transcript_path // "", .cwd // ""'
 )
 
-# Block the prompt with a message shown to the user, never to the model. Use
+# Block the prompt with a message shown to the user, never the model. Prefer
 # `decision: "block"` over `continue: false`, which keeps the prompt in the
-# transcript; the cost is the typed prompt returning to the input field.
+# transcript; the typed prompt returns to the input field.
 block() {
     command jq \
         --null-input \

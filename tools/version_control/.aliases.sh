@@ -220,8 +220,8 @@ alias create_patch_from_changes="patch_changes"
 alias create_patch_from_last="patch_last"
 alias d.="rc_diff ."
 
-# Define `d1`..`dN` as single-commit diffs on a cleared screen, counting back from HEAD (`d3` = `git_diff_last HEAD~2`, rendered like `dfl`); `git status` lists as many unpushed commits as there are aliases.
-# A function rather than a global: Claude Code's shell snapshot keeps functions but drops plain variables.
+# Define `d1`..`dN` as single-commit diffs back from HEAD (`d3` = `git_diff_last HEAD~2`); `git status` lists as many unpushed commits as there are aliases.
+# Use a function, not a global: Claude Code's shell snapshot drops plain variables.
 diff_alias_count() {
     echo 20
 }
@@ -841,10 +841,9 @@ git_diff_words_percent() {
     local word_bytes
     shift
 
-    # Insert the measuring flags right after the subcommand; git rejects an
-    # option that follows a path argument. Measure both sides without
-    # whitespace-only lines: the word diff already skips them, so counting them
-    # on the line side would make a reindent score as unchanged text.
+    # Insert the measuring flags right after the subcommand, since git rejects
+    # an option after a path. Skip whitespace-only lines on both sides, as
+    # the word diff does, so a reindent never scores as unchanged text.
     line_bytes="$(git --no-pager "${subcommand}" --color=never --ignore-all-space "${@}" | git_diff_changed_bytes)"
     if [[ "${line_bytes}" -eq 0 ]]; then
         return
@@ -960,9 +959,8 @@ git_diff_last() {
     done
     set -- "${log_args[@]}"
 
-    # Show conflict markers when a merge or rebase is in progress; the last
-    # commit is unrelated to the conflict that needs attention. Skip them when
-    # a commit was named, since that commit is what was asked for.
+    # Show conflict markers during a merge or rebase, not the unrelated last
+    # commit, unless a commit was named, since that's what was asked for.
     if ! "${named_commit}"; then
         if git_diff_conflicts; then
             return
@@ -1597,16 +1595,9 @@ rc_diff() {
             # and rename conflicts, so show the unmerged paths first regardless.
             git_diff_conflicts
 
-            # Prioritize displaying the diff of files listed under the "Unmerged
-            # paths" section over the "Changes to be committed" section when
-            # there is an interactive rebase in progress since the unmerged
-            # files are what need attention for the rebase to continue.
-            #
-            # Check if currently in an interactive rebase. Following
-            # wt_status_check_rebase() which sets
-            # rebase_interactive_in_progress = 1 based on the presence a
-            # directory "rebase-merge" and a file "rebase-merge/interactive"
-            # within the .git directory.
+            # Show the "Unmerged paths" diff over the staged one during an
+            # interactive rebase, since those files block it. Detect the rebase
+            # the way wt_status_check_rebase() does:
             # https://github.com/git/git/blob/79bdd48716a4c455bdc8ffd91d57a18d5cd55baa/wt-status.c#L1713-L1715
             rebase_interactive_in_progress=false
             git_top_level="$(git rev-parse --show-toplevel)/.git"
@@ -1633,11 +1624,9 @@ rc_diff() {
                 result="$(git diff --cached)"
                 if [[ ! -z "${result}" ]] && [[ "${result}" != "* Unmerged path"* ]]; then
 
-                    # Display diff including the unstaged changes when the
-                    # staged changes are purely deletions. `git diff --cached`
-                    # would otherwise show only the deletions and hide the
-                    # unstaged edits. `--diff-filter=d` lists staged changes
-                    # excluding deletions; empty means deletions only.
+                    # Include unstaged changes when the staged ones are pure deletions, since
+                    # `git diff --cached` alone would hide the unstaged edits.
+                    # `--diff-filter=d` drops deletions; empty means deletions only.
                     if [[ -z "$(git diff --cached --diff-filter=d)" ]]; then
                         git_diff_announced "${full_diff}" diff HEAD
                     else
@@ -1806,9 +1795,9 @@ rc_pull_with_rebase() {
     git pull --rebase "$@"
 }
 
-# Print where HEAD's history meets the local default branch when HEAD is off it,
-# so a caller can find the unpushed default-branch commits a push of HEAD would
-# carry along. Return 1 on the default branch itself, or without a remote.
+# Print where HEAD meets the local default branch when HEAD is off it,
+# so a caller sees the unpushed default-branch commits a push would carry.
+# Return 1 on the default branch itself, or without a remote.
 rc_default_branch_base_under_head() {
     local default_branch="${1}"
 
@@ -1826,20 +1815,18 @@ rc_default_branch_base_under_head() {
     git merge-base HEAD "${default_branch}"
 }
 
-# Record what `s` just showed: the command line it ran on and the checkout and
-# HEAD it listed, so `rc_push_guard` can tell whether the push follows that
-# review. Keep it in shell variables, never a file, so an `s` in another tab
-# can't vouch for this one.
+# Record what `s` just showed (command line, checkout, HEAD) so `rc_push_guard`
+# can tell whether the push follows that review. Keep it in shell variables,
+# never a file, so another tab's `s` can't vouch for this one.
 rc_push_guard_stamp() {
     DOTSTAR_STATUS_COMMAND_LINE="${DOTSTAR_COMMAND_LINE_COUNT:-}"
     DOTSTAR_STATUS_GIT_DIR="$(git rev-parse --absolute-git-dir 2>/dev/null)"
     DOTSTAR_STATUS_HEAD="$(git rev-parse HEAD 2>/dev/null)"
 }
 
-# Refuse a push that doesn't directly follow `s`, or whose HEAD moved since
-# then (an agent promoting commits in between), or that would carry unpushed
-# default-branch commits along, so nothing unreviewed ships. Plain `git push`
-# skips every check.
+# Refuse a push that doesn't directly follow `s`, whose HEAD moved since (an
+# agent promoting in between), or that would carry unpushed default-branch
+# commits. Leave plain `git push` unchecked.
 rc_push_guard() {
     local current_head
 
@@ -1895,8 +1882,8 @@ rc_push_guard() {
 }
 
 # Return 0 when <remote>'s <branch> holds commits the reviewed HEAD lacks, read
-# from git's own state rather than the rejection text. Return 1 when the fetch
-# fails, so an auth or network failure keeps the plain failure hint.
+# from git's state, not the rejection text. Return 1 when the fetch fails,
+# keeping the plain failure hint.
 rc_push_remote_is_ahead() {
     local remote="${1}"
     local branch="${2}"
@@ -2155,10 +2142,9 @@ rc_push_patch_ids() {
             -f 1
 }
 
-# Print the lease flag for a force push of <local branch> onto <remote>'s
-# <remote branch>, pinned to the tip fetched just now. Refuse when that tip
-# carries a commit the branch never held. Match by patch id, so a copy someone
-# else rebased still counts as held.
+# Print the force-push lease flag for <local branch> onto <remote>'s <remote
+# branch>, pinned to the tip fetched now. Refuse a tip carrying a commit the
+# branch never held, matched by patch id.
 rc_push_pinned_lease() {
     local remote="${1}"
     local remote_branch="${2}"
@@ -2294,24 +2280,11 @@ rc_push() {
 
     current_branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null)"
 
-    # Route every worktree branch by the per-machine DOTSTAR_WORKTREE_PUSH
-    # setting. In pr-branch mode an already-configured upstream wins, so
-    # repeated pushes update the same remote branch (and any PR opened from it)
-    # instead of forking a fresh <slug>; the derived <slug> is only the
-    # first-push fallback.
-    # DOTSTAR_WORKTREE_PUSH="default-branch":
-    #    push the commits straight onto the repo's default branch, for personal
-    #    repos where work lands on master and there are no pull requests.
-    #    worktree-fix-login-redirect  ->  git push origin <s HEAD>:refs/heads/master
-    # DOTSTAR_WORKTREE_PUSH="pr-branch"
-    #    push to the branch's upstream when set, else an <owner>/<slug> branch
-    #    derived from a worktree-<owner>+<slug> name (refusing any other name),
-    #    and track it, for the work WIP pull request.
-    #    worktree-asmith+add-login  ->  git push origin <s HEAD>:refs/heads/asmith/add-login
-    # Both modes push the HEAD `s` stamped rather than looking HEAD up again,
-    # so a promote landing after the guard can't ship an unreviewed commit.
-    # pr-branch is the default so machines without an override keep the old
-    # behavior.
+    # Route every worktree branch by the per-machine DOTSTAR_WORKTREE_PUSH,
+    # pushing the HEAD `s` stamped so a later promote can't ship unreviewed:
+    #    worktree-fix-login-redirect  ->  git push origin <s HEAD>:refs/heads/master             (default-branch)
+    #    worktree-asmith+add-login    ->  git push origin <s HEAD>:refs/heads/asmith/add-login  (pr-branch)
+    # Default to pr-branch, where an existing upstream wins over the derived name.
     if [[ "${current_branch}" == worktree-* ]]; then
         local worktree_push="${DOTSTAR_WORKTREE_PUSH:-pr-branch}"
         if [[ "${worktree_push}" == "default-branch" ]]; then
@@ -2396,9 +2369,9 @@ rc_push() {
         return "${push_status}"
     fi
 
-    # Push the HEAD `s` stamped, not HEAD looked up again, so a merge landing
-    # after the guard can't ship. Accept only the shapes that push the current
-    # branch under its own name: none, <remote>, or <remote> <current branch>.
+    # Push the HEAD `s` stamped, not a fresh lookup, so a merge landing after the
+    # guard can't ship. Accept only shapes pushing the current branch under its
+    # own name: none, <remote>, or <remote> <current branch>.
     if [[ "${current_branch}" == "HEAD" ]]; then
         echo "refusing to push a detached HEAD; use plain \`git push\`"
         return 1
@@ -2496,11 +2469,9 @@ git_worktree_list_sorted() {
     while IFS=$'\t' read -r entry sha branch; do
         name="${entry##*/}"
 
-        # Resolve HEAD through the worktree's `.git` pointer file
-        # ("gitdir: <admin dir>"), which a builtin read gets for free; asking
-        # git for the same path costs a process per worktree. Resolve a
-        # relative pointer (`git worktree add --relative-paths`) against the
-        # worktree itself.
+        # Resolve HEAD through the worktree's `.git` pointer file with a builtin
+        # read; asking git costs a process per worktree. Resolve a relative
+        # pointer (`--relative-paths`) against the worktree.
         head_file=""
         if [[ -f "${entry}/.git" ]]; then
             read -r gitdir <"${entry}/.git"
@@ -2804,24 +2775,12 @@ git_worktree_list_rows() {
     local rows
     rows="$(cat)"
 
-    # Show basenames only and drop the branch column when it matches
-    # the auto-generated `worktree-<name>` convention. The leading
-    # index column matches the row number `wt N` accepts. Rows print
-    # oldest-first so [1] (newest) lands closest to the prompt, the
-    # same orientation `wt`'s fzf picker uses.
-    # Trail each row with what the worktree still holds (from
-    # `git_worktree_list_triage`) and its Claude session's objective, so the
-    # table answers whether to pick it back up, leave it or tear it down.
-    # Example output:
+    # Show basenames oldest first, so [1] (newest) sits by the prompt, and drop
+    # a branch column matching `worktree-<name>`:
     #     [3] old-spike         1234567 (3 weeks ago)                 safe to remove  Try export idea
     #     [2] custom-checkout   abc1234 (2 days ago)   [feature/foo]  2 unlanded      Add checkout flow
     #     [1] pretty-tail-glow  e762c60 (1 day ago)                   1 uncommitted
-    # awk fades the parenthetical from 256-color 255 (white) at
-    # newest down to 239 (gray) at oldest, linearly by rank,
-    # right-pads the 1-based index for two-digit alignment, and
-    # right-pads the parenthetical so the branch column lines up.
-    # Gather triage evidence for the visible rows only, since each costs a
-    # `git status`.
+    # Gather triage for visible rows only, since each costs a `git status`.
     local triage
     triage="$(
         echo "${rows}" |
@@ -3209,9 +3168,9 @@ rc_status() {
     clear
 
     if is_git; then
-        # Show untracked files individually instead of letting git collapse them under a parent dir.
-        # Pass before "$@" so an explicit `--untracked-files=...` from the caller still wins.
-        # Force color so the rename stacker's pipe keeps git's status coloring.
+        # Show untracked files individually rather than under a collapsed parent dir.
+        # Pass before "$@" so a caller's `--untracked-files=...` still wins.
+        # Force color so the rename stacker's pipe keeps git's status colors.
         git -c color.status=always status --untracked-files=all "$@" |
             label_untracked_paths |
             stack_renamed_paths |
@@ -3246,9 +3205,9 @@ rc_status() {
                     local listing_cap
                     listing_cap="$(diff_alias_count)"
 
-                    # Prefix each line with `[dN]` so the user knows which diff alias shows that commit (d1=HEAD, d2=HEAD~1, ...).
-                    # `--color=always` keeps `%C(auto)` codes when piping into awk (git drops them when stdout isn't a TTY).
-                    # Give the relative date its own tab-delimited column so awk can tint it by recency, the way `wt`'s worktree table does.
+                    # Prefix each line with its `[dN]` diff alias (d1=HEAD, d2=HEAD~1, ...).
+                    # Keep `%C(auto)` codes through the awk pipe with `--color=always`.
+                    # Give the relative date its own column so awk can tint it by recency.
                     git log \
                         --color=always \
                         --max-count="${listing_cap}" \
@@ -3320,11 +3279,9 @@ rc_status() {
                 fi
 
                 # List the Claude sessions filed here and under each visible
-                # worktree, only from the main checkout, each worktree nested
-                # under its newest one.
-                # Retune by exporting CLAUDE_SESSION_LIST_MAX_AGE_DAYS (0 keeps
-                # every age), CLAUDE_SESSION_LIST_MIN_ROWS and
-                # CLAUDE_SESSION_LIST_MAX_ROWS (0 caps none).
+                # worktree, main checkout only, each worktree under its newest.
+                # Retune with CLAUDE_SESSION_LIST_MAX_AGE_DAYS (0 keeps every age),
+                # CLAUDE_SESSION_LIST_MIN_ROWS and CLAUDE_SESSION_LIST_MAX_ROWS (0 caps none).
                 local claude_sessions
                 local resume_file
                 resume_file="$(mktemp "${TMPDIR:-/tmp}/claude_session_resume.XXXXXX")"

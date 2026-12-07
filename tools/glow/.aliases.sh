@@ -34,11 +34,9 @@ pretty_tail() {
     # lines wrap on a narrower window, showing as blank gaps between rendered lines.
     glow --width="$(tput cols)" "${abs}"
 
-    # Subshell `cd' so the caller's cwd isn't disturbed.
-    # Aliases don't expand inside functions, so call the underlying function directly.
-    # Escape `$(tput cols)' so it re-reads the width on each render, adapting to
-    # resizes. Without this, the width expands once when pretty_tail starts and
-    # goes stale after a resize.
+    # Run the `cd` in a subshell so the caller's cwd stays put, calling the
+    # function directly since aliases don't expand here. Escape `$(tput cols)`
+    # so each render re-reads the width after a resize.
     (cd "${dir}" && alias_watch_file --quiet "${name}" "clear; glow --width=\$(tput cols) ${abs}")
 }
 alias tail="pretty_tail"

@@ -25,9 +25,9 @@ import sys
 
 META_SUFFIX = ".meta.md"
 
-# Match the structural prefix of a markdown line: any quote depth, then one
-# heading, list marker or fence. A marker counts only when whitespace or the
-# line end follows it, so `**bold**` and `---` read as plain text.
+# Match a markdown line's structural prefix: any quote depth, then one heading,
+# list marker or fence, counted only before whitespace or the line end, so
+# `**bold**` and `---` read as plain text.
 MARKER = re.compile(r"(?:>[ \t]?)*(?:(?:#{1,6}|[-*+]|\d+[.)])(?=\s|$)|`{3,}|~{3,})?")
 
 # Match a fence line under any quote depth, capturing its run of backticks or tildes.

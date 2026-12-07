@@ -18,15 +18,9 @@ source "${SCRIPT_DIR}/.aliases.sh"
 # Drop the child-session guard's marker, so the test passes when run from inside a claude session; the stub below saves no transcript to protect.
 unset CLAUDE_CODE_CHILD_SESSION
 
-# Stub claude so nothing launches; report the launch dir, the args it would get,
-# and the objective claude_run exported. Fail `--continue` while STUB_NO_SESSION
-# is set, standing in for a worktree that has hosted no session yet. Write
-# STUB_SESSION_ID into the start marker as the SessionStart hook would, unless STUB_PICKER_BAIL stands in
-# for a picker that exits 0 without starting a session. Record STUB_COMMITTED_REPO
-# as the commit hook would, standing in for a commit outside the launch repo.
-# Touch the close-requested marker as the prune-mark Stop hook would while
-# STUB_CLOSE_REQUESTED is set, and exit with STUB_EXIT_STATUS to stand in for a
-# signal.
+# Stub claude so nothing launches: report the launch dir, args and exported
+# objective, and act out each STUB_* variable's case (no session, picker
+# bail, outside commit, requested close, exit status).
 claude() {
     echo "$(pwd)|$*|${CLAUDE_OBJECTIVE:-}"
     if [[ -n "${STUB_NO_SESSION:-}" && "$1" == "--continue" ]]; then

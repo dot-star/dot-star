@@ -58,13 +58,12 @@ if [[ "${OSTYPE}" == "darwin"* ]]; then
     fi
     bt_pop
 
-    # Update: Removed setting bash as the default shell in favor of zsh.
-    # Upgrade bash.
-    # Fixes "-bash: shopt: autocd: invalid shell option name".
-    # brew install bash
-    # sudo bash -c "echo /usr/local/bin/bash >> /etc/shells"
-    # chsh -s /usr/local/bin/bash
-    # echo "${BASH_VERSION}"
+    # Skip upgrading bash: zsh replaced it as the default shell. The old steps,
+    # which fixed "-bash: shopt: autocd: invalid shell option name":
+    #brew install bash
+    #sudo bash -c "echo /usr/local/bin/bash >> /etc/shells"
+    #chsh -s /usr/local/bin/bash
+    #echo "${BASH_VERSION}"
 
     # https://github.com/Homebrew/homebrew-core/blob/master/Formula/*.rb
     formulae=(
@@ -182,10 +181,9 @@ if [[ "${OSTYPE}" == "darwin"* ]]; then
 
     brew_prefix="$(brew --prefix)"
 
-    # Report whether the installed keg is the one currently linked. Homebrew
-    # records the linked keg as a symlink under `var/homebrew/linked/<formula>`,
-    # so this costs no fork; re-running `brew link` on an already-linked keg only
-    # prints an "Already linked" warning.
+    # Report whether the installed keg is the one linked, read from Homebrew's
+    # `var/homebrew/linked/<formula>` symlink so it costs no fork. Re-running
+    # `brew link` on a linked keg only warns.
     is_linked() {
         local formula="${1}"
         local linked_keg="${brew_prefix}/var/homebrew/linked/${formula}"
@@ -271,21 +269,15 @@ bt_pop
 bt_push "pip packages"
 
 # Install Python packages for the shell's `python3`, on every platform. Take
-# pandas with its `excel` extra: pandas ships no spreadsheet reader of its own,
-# so a bare install raises ImportError from `read_excel`, and the extra is what
-# pulls in openpyxl for `.xlsx` alongside the engines for the other formats.
+# pandas with its `excel` extra: pandas ships no spreadsheet reader, so a bare
+# install raises ImportError from `read_excel`.
 pip_packages=(
     "pandas[excel]"
 )
 
-# Install into the per-user site directory. Homebrew and Debian both mark their
-# Python externally managed, which makes a plain install refuse outright;
-# `--user` writes to `~/Library/Python/<ver>` (or `~/.local`) instead, keeping
-# the packages clear of the managed prefix that the override alone would touch.
-#
-# Let pip do the presence check rather than pre-filtering the way brew and apt
-# do above. An already-satisfied run resolves locally in under half a second and
-# never reaches the network, so a re-install stays cheap.
+# Install into the per-user site directory: Homebrew and Debian mark their
+# Python externally managed, and `--user` keeps clear of that prefix, which the
+# override alone would touch. Let pip check presence; a satisfied run stays local.
 if ! python3 -m pip install --user --break-system-packages --quiet "${pip_packages[@]}"; then
     # Quote each spec so a copy-pasted retry survives zsh globbing the `[extra]` brackets.
     printf -v quoted_pip_packages "'%s' " "${pip_packages[@]}"
@@ -305,7 +297,7 @@ git config --global delta.navigate true
 # Show the file path in every hunk header box, so the file being read stays visible while scrolling a long diff; less can't pin a per-file header.
 git config --global delta.hunk-header-style "file line-number syntax"
 
-# Install a Monokai variant that lightens its dim grays (comments, markdown list and fence markers, diff headers). delta reads syntax themes from bat's cache; stock Monokai draws these in a dim olive or gray that the bright `+`/`-` backgrounds below swallow whole. Ubuntu ships the binary as `batcat`.
+# Install a Monokai variant with lighter dim grays (comments, list markers, diff headers) into bat's cache, where delta reads themes; stock Monokai's grays vanish on the bright diff backgrounds. Ubuntu names the binary `batcat`.
 bat_bin="bat"
 if ! command -v bat >/dev/null 2>&1; then
     bat_bin="batcat"
@@ -327,7 +319,7 @@ bt_pop
 
 bt_push "git diff drivers"
 
-# Name the enclosing key in each JSON hunk header (`@@ ... @@ "Stop": [`). The gitattributes file install.sh symlinks binds `*.json` to this driver; without a pattern the header stays empty, since git's default funcname regex never matches an indented key. Match only the top two nesting levels so a hook edit names its event (`"Stop"`) rather than the inner `"hooks"`; git reports the last matching line above the hunk.
+# Name the enclosing key in each JSON hunk header, which git's default regex leaves empty for an indented key. Match only the top two levels, so a hook edit names its event (`"Stop"`), not `"hooks"`.
 git config --global diff.json.xfuncname '^[[:space:]]{0,4}"[^"]*"[[:space:]]*:[[:space:]]*[[{]'
 bt_pop
 
@@ -364,7 +356,7 @@ bt_pop # ghostty setup
 
 bt_push "hammerspoon setup"
 
-# Splice the shipped Hammerspoon modules into whatever init.lua the machine already has, the way the rc files get their bootstrap block, rather than linking the whole dir over it: a machine with modules of its own keeps them.
+# Splice the shipped Hammerspoon modules into the machine's own init.lua, as the rc files get their bootstrap block, rather than linking over it, so local modules survive.
 mkdir -p "${HOME}/.hammerspoon"
 setup_bootstrap "${HOME}/.hammerspoon/init.lua" "package.path = os.getenv('HOME') .. '/.dot-star/tools/hammerspoon/?.lua;' .. package.path
 require('add_application_open_hotkeys')

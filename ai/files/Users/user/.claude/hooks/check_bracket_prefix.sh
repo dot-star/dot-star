@@ -20,8 +20,7 @@ if [ -z "${msg}" ]; then
 fi
 
 # Strip fenced code blocks so `or` and quoted bad examples don't trigger.
-# Allow indentation on the fence: a block nested under a list item is
-# indented, and an anchor at column 0 lets its contents leak into the scan.
+# Allow an indented fence, since a block nested under a list item is indented.
 prose=$(printf '%s\n' "${msg}" |
     sed -E '/^[[:space:]]*```/,/^[[:space:]]*```/d')
 
@@ -78,9 +77,8 @@ violations=()
 code_span_re='^([^`]*)`[^`]*`(.*)$'
 
 # Flag uncovered alternative questions in one blank-line-delimited paragraph.
-# A compliant block layout puts the stem on its own line and the bracketed
-# options beneath it (per CLAUDE.md), so a `[x]remainder` token anywhere in the
-# paragraph clears every line in it; judge brackets per paragraph, not per line.
+# Judge brackets per paragraph, not per line: the stem sits above its options,
+# so one `[x]remainder` token clears the whole paragraph.
 check_paragraph() {
     local para="$1"
 

@@ -53,13 +53,12 @@ OBJECTIVE_MAX_WORDS=6
 TITLE_MAX_CHARS=40
 TITLE_MAX_WORDS=5
 
-# Warn (⚠️) on the context segment past this many tokens, then escalate to an
-# alert (🚨) and a critical (‼️) past the higher marks. Track the bands where
-# model quality falls off:
+# Warn (⚠️) past this many context tokens, then escalate to alert (🚨) and
+# critical (‼️) at the higher marks, tracking where model quality falls off:
 #   - The Sweet Spot (150k – 170k): recall and reasoning stay sharp.
 #   - The Warning Zone (250k – 350k): reasoning noticeably declines.
 #   - The Ceiling (400k): the model gets fuzzy and loses the thread.
-# By tier, the segment renders:
+# Render by tier:
 #   [163k]          sweet spot
 #   [⚠️181k/400k]    past the sweet spot
 #   [🚨267k/400k]    warning zone
@@ -68,9 +67,9 @@ CONTEXT_WARN_TOKENS=170000
 CONTEXT_ALERT_TOKENS=250000
 CONTEXT_CRITICAL_TOKENS=400000
 
-# Scan this much of the transcript's end for the context size: enough to hold
-# the last assistant turn and the tool results logged after it in nearly every
-# case, while a redraw stays cheap however long the session runs.
+# Scan this much of the transcript's end for the context size: enough for the
+# last assistant turn and its tool results in nearly every case, while a redraw
+# stays cheap.
 CONTEXT_SCAN_BYTES=262144
 
 flatten() {
@@ -233,8 +232,7 @@ if [ -n "${title}" ] && [ "${title}" = "${objective}" ]; then
 fi
 
 # Print the prompt tokens (input + cache creation + cache read) of the newest
-# main-chain assistant turn among the transcript lines on stdin. Reverse them so
-# the newest turn lands first, then stop at the first match.
+# main-chain assistant turn on stdin, reading lines newest first.
 newest_prompt_tokens() {
     local reverse=(tac)
     if ! command -v tac >/dev/null; then
@@ -251,9 +249,9 @@ newest_prompt_tokens() {
         head -n 1
 }
 
-# Read the current context size from the end of the transcript only, since the
-# bar redraws often and the transcript grows to megabytes. Fall back to the whole
-# file when that end holds no assistant turn, as after a huge tool result.
+# Read the context size from the transcript's end only, since the bar redraws
+# often and the file grows to megabytes. Fall back to the whole file when the
+# end holds no assistant turn.
 context_tokens=""
 if [ -n "${transcript}" ] && [ -f "${transcript}" ]; then
     # Use -c, since BSD tail has no --bytes.

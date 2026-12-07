@@ -13,11 +13,9 @@ shopt -s nocaseglob
 # Type only the directory name to change into the directory.
 # shopt -s autocd
 
-# Use the text that has been typed as the prefix for searching up and down
-# through commands in the history.
+# Use the typed text as the prefix when searching history up and down.
 #
-# Use the `bind' command here to enable this behaviour instead of specifying
-# inside .inputrc as fzf causes the setting to be ignored.
+# Bind it here, not in .inputrc, since fzf makes readline ignore it there:
 #   .inputrc
 #   "\e[B": history-search-forward
 #   "\e[A": history-search-backward

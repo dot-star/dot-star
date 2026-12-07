@@ -3,8 +3,8 @@
 # creator, statusline, worktree marker, supplemental loader) builds the same path.
 
 # Echo /tmp/claude/<short-id> for a raw session id, or nothing when it is empty.
-# Sanitize to [A-Za-z0-9-], then abbreviate to 7 chars (git-short style: the
-# leading hex of the uuid, dashless since the first dash sits at index 8).
+# Sanitize to [A-Za-z0-9-], then abbreviate it git-short style; the uuid's
+# first dash sits past the cut.
 claude_session_dir() {
     local sid="${1//[^a-zA-Z0-9-]/}"
     sid="${sid:0:7}"
