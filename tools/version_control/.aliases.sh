@@ -345,6 +345,11 @@ gitk_refresh_index() {
     local tracked="tools/version_control/gitk"
     local porcelain
 
+    # Explain a repo marked bare, where the status below fails with a message that never names the cause.
+    if ! "${repo}/tools/version_control/report_wrongly_bare_repo.sh" "${repo}" >&2; then
+        return 1
+    fi
+
     porcelain="$(git -C "${repo}" status --porcelain -- "${tracked}")"
 
     # Skip a clean file, so `s` polled by watch_status never takes the index lock.
