@@ -57,6 +57,23 @@ class IsWaivedTest(unittest.TestCase):
         """Ensure is_waived returns False for a session with no prompts."""
         self.assertFalse(is_waived([]))
 
+    def test_carries_the_waiver_through_short_follow_ups(self) -> None:
+        """Ensure a short reply after a waived request keeps the waiver."""
+        self.assertTrue(is_waived(["fix the typo in the prompt colors nw", "c", "refix and retry"]))
+
+    def test_ends_the_waiver_at_the_next_request(self) -> None:
+        """Ensure a later request without `nw` re-defaults to the worktree."""
+        prompts = [
+            "fix the typo in the prompt colors nw",
+            "c",
+            "now add a retry to the upload script when the network drops",
+        ]
+        self.assertFalse(is_waived(prompts))
+
+    def test_waives_a_follow_up_that_carries_nw(self) -> None:
+        """Ensure a short reply carrying `nw` waives the request it follows."""
+        self.assertTrue(is_waived(["add a retry to the upload script when the network drops", "nw"]))
+
 
 class PendingEditsTest(unittest.TestCase):
     """Test `edited_paths`, `porcelain_paths` and `has_foreign_edits`."""

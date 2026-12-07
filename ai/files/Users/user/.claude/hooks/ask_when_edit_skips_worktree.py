@@ -3,7 +3,7 @@
 PreToolUse hook: ask before an Edit or Write lands in the session repo's main checkout.
 
 Gathers the git state of the edited file and the session's working directory,
-reads the prompts so far for an `nw`/`nwt` waiver, then hands the decision to
+reads the current request's prompts for an `nw`/`nwt` waiver, then hands the decision to
 `ask_when_edit_skips_worktree_rules.py`. Asks rather than denies, since a
 waiver phrased some other way is still the user's call to make.
 

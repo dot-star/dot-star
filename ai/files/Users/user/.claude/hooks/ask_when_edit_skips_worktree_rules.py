@@ -21,6 +21,9 @@ from typing import Any
 # A trailing period ends a sentence (`edit it in place, nw.`), unless it opens an extension (`nw.py`).
 WAIVER_PATTERN = re.compile(r"(?<![\w/.-])nwt?(?![\w/-]|\.\w)", re.IGNORECASE)
 
+# Read a prompt this short as a follow-up (`c`, `p bg`, `refix`) that keeps its request's waiver; a longer one opens a new request.
+FOLLOW_UP_MAX_WORDS = 6
+
 # Count these tools' `file_path` as files the session itself edited.
 EDITING_TOOLS = frozenset(
     {
@@ -53,16 +56,31 @@ class Checkout:
 
 def is_waived(prompts: list[str]) -> bool:
     """
-    Returns whether any prompt so far carried the `nw`/`nwt` waiver.
+    Returns whether the current request carried the `nw`/`nwt` waiver.
 
-    :param prompts: Prompts the user typed this session.
-    :return: True when a waiver appeared.
+    The current request is the latest prompt long enough to open one, plus the
+    short follow-ups typed after it. A waiver anywhere in that span counts.
+
+    :param prompts: Prompts the user typed this session, oldest first.
+    :return: True when a waiver appeared in the current request.
     """
-    for prompt in prompts:
+    for prompt in reversed(prompts):
         if WAIVER_PATTERN.search(prompt):
             return True
+        elif not is_follow_up(prompt=prompt):
+            return False
 
     return False
+
+
+def is_follow_up(prompt: str) -> bool:
+    """
+    Returns whether a prompt is short enough to read as a follow-up rather than a new request.
+
+    :param prompt: One prompt the user typed.
+    :return: True for a reply of a few words.
+    """
+    return len(prompt.split()) <= FOLLOW_UP_MAX_WORDS
 
 
 def edited_paths(uses: list[dict[str, Any]]) -> set[str]:
@@ -168,7 +186,7 @@ def ask_reason(
     :param target: Checkout holding the edited file, or None outside git.
     :param session: Checkout the session runs in, or None outside git.
     :param file_path: Absolute, resolved path of the edited file.
-    :param waived: Whether a prompt carried `nw`/`nwt`.
+    :param waived: Whether the current request carried `nw`/`nwt`.
     :param main_checkout_dirty: Whether the target checkout has pending edits.
     :return: The reason to ask, or None.
     """
