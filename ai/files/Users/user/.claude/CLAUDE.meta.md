@@ -203,7 +203,7 @@
 
   The prompt-time hook matches a whole-message token only when it fills the prompt or a `;` clause, so a mid-sentence use injects nothing; the index keeps every token in view so Claude knows to look it up.
 
-
+  A fork's first prompt usually answers a menu the parent session just rendered, but that menu sits in another session's transcript, so a check of this session alone finds no offer and falls through to the table or to asking.
 
 
 
