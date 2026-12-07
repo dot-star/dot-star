@@ -69,6 +69,10 @@ extend-select = [
     # Rewrite outdated syntax into the form the pinned interpreter supports, such as list[str] over List[str].
     "UP",
 ]
+extend-ignore = [
+    # Keep one case per branch, as `ai/contexts/code-style.md` asks; this rule merges same-body branches into one `or`.
+    "SIM114",
+]
 
 [tool.ruff.lint.per-file-ignores]
 # Allow lookalike Unicode characters in the hook that detects them, whose docs and tests spell them out.
