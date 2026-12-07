@@ -120,6 +120,12 @@ WEEKDAY_BEFORE_RE = re.compile(
     r"(?:Mon|Tue|Tues|Wed|Thu|Thur|Thurs|Fri|Sat|Sun)[a-z]*\.?,? $",
 )
 
+# Trim these from a token's ends, so a date closing a sentence or a parenthetical still reads as prose.
+TOKEN_EDGE_PUNCTUATION = "\"'()[]{}<>,.;:!?"
+
+# Match a file extension ending a token, the sign a date sits in a file name that keeps ISO.
+FILE_EXTENSION_RE = re.compile(r"\.[A-Za-z0-9]+$")
+
 LIST_COMMA_RE = re.compile(r",(?!\d)")
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?:;])\s+|\n")
 
@@ -376,6 +382,8 @@ def find_dates_without_weekday(prose: str) -> list[Hit]:
     """
     Returns hits for a month-day or ISO date in prose with no weekday right before it.
 
+    A date inside a bare path or file name passes, since file names keep ISO.
+
     :param prose: Reply prose, code and quotes removed.
     :return: Hits in match order.
     """
@@ -386,6 +394,9 @@ def find_dates_without_weekday(prose: str) -> list[Hit]:
             if WEEKDAY_BEFORE_RE.search(before):
                 continue
 
+            if is_in_file_name(prose=prose, start=match.start(), end=match.end()):
+                continue
+
             hits.append(
                 Hit(
                     rule="date_without_weekday",
@@ -393,6 +404,34 @@ def find_dates_without_weekday(prose: str) -> list[Hit]:
                 )
             )
     return hits
+
+
+def is_in_file_name(
+    prose: str,
+    start: int,
+    end: int,
+) -> bool:
+    """
+    Returns whether a date sits inside a bare path or file name, where ISO is the right form.
+
+    :param prose: Reply prose, code and quotes removed.
+    :param start: Offset where the date starts.
+    :param end: Offset just past the date.
+    :return: True when the date's whitespace-delimited token holds a `/` or ends in a file extension.
+    """
+    token_start = start
+    while token_start > 0 and not prose[token_start - 1].isspace():
+        token_start -= 1
+
+    token_end = end
+    while token_end < len(prose) and not prose[token_end].isspace():
+        token_end += 1
+
+    token = prose[token_start:token_end].strip(TOKEN_EDGE_PUNCTUATION)
+    if "/" in token:
+        return True
+    else:
+        return FILE_EXTENSION_RE.search(token) is not None
 
 
 def find_and_joining_two(prose: str) -> list[Hit]:

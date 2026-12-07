@@ -196,6 +196,18 @@ class DateRuleTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIn("date_without_weekday", rules_hit(text=text))
 
+    def test_passes_iso_dates_in_file_names(self) -> None:
+        """Ensure find_text_hits passes an ISO date inside a bare path or file name, which keeps ISO."""
+        for text in ("Saved logs/2026-12-06.md here.", "Wrote 2026-12-06.json today.", "Open /a/2026-12-06/b now."):
+            with self.subTest(text=text):
+                self.assertNotIn("date_without_weekday", rules_hit(text=text))
+
+    def test_flags_iso_dates_closing_a_sentence_or_parenthetical(self) -> None:
+        """Ensure find_text_hits still flags a prose ISO date followed by punctuation."""
+        for text in ("It landed on 2026-12-06.", "It landed (2026-12-06), then shipped."):
+            with self.subTest(text=text):
+                self.assertIn("date_without_weekday", rules_hit(text=text))
+
     def test_passes_dates_with_weekdays_and_code(self) -> None:
         """Ensure find_text_hits passes a weekday-led date, a date in code and a word like Marking."""
         for text in (
