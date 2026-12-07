@@ -1111,14 +1111,24 @@ git_versions() {
     local version_file
     local added
     local removed
+    local compare_status
+    local failed=0
     for candidate in "${@}"; do
         index=$((index + 1))
         version_dir="${out_dir}/version_${index}"
         version_file="version${index}${extension}"
 
+        cmp --silent "${candidate}" "${baseline}"
+        compare_status="${?}"
+
         # Skip a candidate that matches the committed file; its repo would show an empty diff.
-        if cmp --silent "${candidate}" "${baseline}"; then
+        if [[ "${compare_status}" -eq 0 ]]; then
             echo "version_${index}: ${candidate} matches the committed file; no repo built"
+            continue
+        elif [[ "${compare_status}" -ne 1 ]]; then
+            # Fail a candidate cmp couldn't read before building a repo that would hold only the baseline.
+            echo "Can't read \"${candidate}\"; no repo built for version_${index}" >&2
+            failed=1
             continue
         fi
 
@@ -1146,6 +1156,7 @@ git_versions() {
     done
 
     rm -f "${baseline}"
+    return "${failed}"
 }
 alias versions="git_versions"
 
