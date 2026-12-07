@@ -111,6 +111,13 @@ class CapRuleTest(unittest.TestCase):
 
         self.assertEqual(rules_by_line(source, language="shell"), [])
 
+    def test_skips_commented_out_code(self) -> None:
+        """Ensure find_comment_violations doesn't count commented-out code written flush against the `#`."""
+        code = "\n".join(["#echo " + " ".join(["arg"] * 10)] * 5)
+        source = f"x=1\n\n# Keep the old loop for reference.\n{code}\ny=2\n"
+
+        self.assertEqual(rules_by_line(source, language="shell"), [])
+
     def test_skips_function_header_with_brace_on_next_line(self) -> None:
         """Ensure find_comment_violations skips the comment under `{` on the line after the opener."""
         prose = " ".join(["word"] * 40)

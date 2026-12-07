@@ -219,8 +219,9 @@ def _count_prose_words(
     """
     Returns the prose word count of a comment block, samples excluded.
 
-    A sample line (indented past the comment's text, or the one line after a
-    lead-in ending in `:`) is scanned rather than read, so it doesn't count.
+    A sample line (indented past the comment's text, the one line after a
+    lead-in ending in `:`, or commented-out code with no space after the `#`)
+    is scanned rather than read, so it doesn't count.
 
     :param lines: The block's lines.
     :return: Words in the prose lines.
@@ -229,9 +230,24 @@ def _count_prose_words(
     after_lead_in = False
     for line in lines:
         text = line.lstrip()[1:]
-        is_sample = text.startswith("   ") or after_lead_in
+        is_sample = text.startswith("   ") or after_lead_in or _is_commented_out_code(text=text)
         after_lead_in = text.rstrip().endswith(":")
         if is_sample:
             continue
         words += len(text.split())
     return words
+
+
+def _is_commented_out_code(
+    text: str,
+) -> bool:
+    """
+    Returns whether a comment line's text is commented-out code: it starts right after the `#`, with no space.
+
+    :param text: The line's text after its `#`.
+    :return: True for `#pushd() {`, False for `# Push the dir.` and an empty line.
+    """
+    if not text:
+        return False
+    else:
+        return not text[0].isspace()
