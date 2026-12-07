@@ -79,22 +79,35 @@ def user_prompts(entries: list[dict[str, Any]]) -> list[str]:
     """
     prompts: list[str] = []
     for entry in entries:
-        if entry.get("type") != "user" or entry.get("isMeta"):
-            continue
+        prompts.extend(entry_prompts(entry))
 
-        content = message_content(entry)
-        if isinstance(content, str):
-            texts = [content]
-        elif isinstance(content, list):
-            texts = [
-                block["text"] for block in content if block.get("type") == "text" and isinstance(block.get("text"), str)
-            ]
-        else:
-            texts = []
+    return prompts
 
-        for text in texts:
-            if not text.lstrip().startswith(INJECTED_PROMPT_PREFIXES):
-                prompts.append(text)
+
+def entry_prompts(entry: dict[str, Any]) -> list[str]:
+    """
+    Returns the prompts the user typed in one transcript entry.
+
+    :param entry: One transcript entry.
+    :return: Its typed texts; empty for an assistant turn, a meta entry or text the harness injects.
+    """
+    if entry.get("type") != "user" or entry.get("isMeta"):
+        return []
+
+    content = message_content(entry)
+    if isinstance(content, str):
+        texts = [content]
+    elif isinstance(content, list):
+        texts = [
+            block["text"] for block in content if block.get("type") == "text" and isinstance(block.get("text"), str)
+        ]
+    else:
+        texts = []
+
+    prompts: list[str] = []
+    for text in texts:
+        if not text.lstrip().startswith(INJECTED_PROMPT_PREFIXES):
+            prompts.append(text)
 
     return prompts
 
