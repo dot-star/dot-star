@@ -22,6 +22,7 @@ from typing import Any
 
 from announce_window_state_models import Session
 from announce_window_state_notifications import withdraw_notification
+from announce_window_state_scripting import log
 from announce_window_state_title import flag_attention
 from terminal_tty import STATE_DIR
 
@@ -439,7 +440,11 @@ def forget_session(session: Session) -> None:
     shutil.rmtree(session.waiting_dir, ignore_errors=True)
     session.stop_blocked_file.unlink(missing_ok=True)
     session.lock_file.unlink(missing_ok=True)
-    session.window_file.unlink(missing_ok=True)
+
+    # Log the window record's removal, so a dot gone gray traces back to the session end that caused it.
+    if session.window_file.exists():
+        session.window_file.unlink(missing_ok=True)
+        log(f"removed window record for session {session.id}")
     session.parent_file.unlink(missing_ok=True)
 
 
