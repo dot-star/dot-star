@@ -48,6 +48,62 @@
     "expected": "block"
   },
   {
+    "name": "reason lists each uncovered question, trimmed, in order",
+    "msg": "  Should I keep it or drop it?  \n\nFine.\n\n\tWant me to PUSH this?",
+    "stop": false,
+    "expected": "block",
+    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Should I keep it or drop it?\n- Want me to PUSH this?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────"
+  },
+  {
+    "name": "bracket in another paragraph does not cover the question",
+    "msg": "Should I keep it or drop it?\n\n**`[k]eep`**",
+    "stop": false,
+    "expected": "block",
+    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Should I keep it or drop it?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────"
+  },
+  {
+    "name": "question outside a code span still flags, line kept whole",
+    "msg": "Run `a or b` first. Commit or not?",
+    "stop": false,
+    "expected": "block",
+    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Run `a or b` first. Commit or not?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────"
+  },
+  {
+    "name": "shouted offer lead and staging verb",
+    "msg": "SHALL I LAND it?",
+    "stop": false,
+    "expected": "block",
+    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- SHALL I LAND it?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────"
+  },
+  {
+    "name": "unclosed backtick leaves the line unstripped",
+    "msg": "Is it `x or y?",
+    "stop": false,
+    "expected": "block",
+    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Is it `x or y?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────"
+  },
+  {
+    "name": "bracket with no remainder is not an accept token",
+    "msg": "Should I commit or not? [x]",
+    "stop": false,
+    "expected": "block",
+    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Should I commit or not? [x]\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────"
+  },
+  {
+    "name": "broken span reason lists each trimmed offender",
+    "msg": "Pick one:\n  **`[a]`**dd now\n  **`[d]`**rop later  ",
+    "stop": false,
+    "expected": "block",
+    "reason": "Your last message has bracket option(s) whose remainder sits outside the inline-code span, so the `**` renders literally (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- **`[a]`**dd now\n- **`[d]`**rop later\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only the fixed spans, remainder inside the backticks.\n└───────────────────────────────────────────────────────────────────────"
+  },
+  {
+    "name": "broken span blocks even under the recursion guard",
+    "msg": "Pick **`[a]`**dd",
+    "stop": true,
+    "expected": "block",
+    "reason": "Your last message has bracket option(s) whose remainder sits outside the inline-code span, so the `**` renders literally (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Pick **`[a]`**dd\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only the fixed spans, remainder inside the backticks.\n└───────────────────────────────────────────────────────────────────────"
+  },
+  {
     "name": "block-layout stem with bracketed options beneath",
     "msg": "Want me to commit this in the worktree, or also land it?\n  **`[c]ommit`** (stay in the worktree),\n  **`[p]romote`** (keep the worktree), or\n  **`[L]and`** (tear the worktree down)?",
     "stop": false,
@@ -134,6 +190,30 @@
   {
     "name": "commit pick as a [cN] tree carrying subjects",
     "msg": "👉 Which subject should I commit with?\n  💾 **`[c]ommit`**\n　　 ├─ **`[c1]`** Reject uploads larger than 10 MB\n　　 ├─ **`[c2]`** Cap upload size at 10 MB\n　　 └─ **`[c3]`** Fix oversized uploads crashing the handler\n  🛠️ **`[i]terate`** (rework a draft first: reply `<N> iter`)",
+    "stop": false,
+    "expected": "pass"
+  },
+  {
+    "name": "question mark only inside a code span",
+    "msg": "Is `x?` here or there",
+    "stop": false,
+    "expected": "pass"
+  },
+  {
+    "name": "or only inside a code span",
+    "msg": "Use `a or b`?",
+    "stop": false,
+    "expected": "pass"
+  },
+  {
+    "name": "bracket token inside a code span still covers its paragraph",
+    "msg": "Should I a or b?\n`[a]lpha`",
+    "stop": false,
+    "expected": "pass"
+  },
+  {
+    "name": "question split over two lines with or ending the first",
+    "msg": "Should I keep this or\ndrop it?",
     "stop": false,
     "expected": "pass"
   }
