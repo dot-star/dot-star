@@ -50,6 +50,13 @@ repos:
         files: ^ai/files/Users/user/\.claude/hooks/load_claude_md_supplementals(\.inc\.sh|_on_prompt)
         pass_filenames: false
 
+      - id: remind-when-personal-context-edited-to-bank-it-tests
+        name: remind when personal context edited to bank it tests
+        language: system
+        entry: bash ai/files/Users/user/.claude/hooks/remind_when_personal_context_edited_to_bank_it_test.sh
+        files: ^ai/files/Users/user/\.claude/hooks/(remind_when_personal_context_edited_to_bank_it|claude_session_dir\.inc\.sh)
+        pass_filenames: false
+
       - id: warn-when-personal-context-untracked-tests
         name: warn when personal context untracked tests
         language: system

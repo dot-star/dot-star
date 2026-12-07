@@ -37,6 +37,7 @@ Compatibility targets: macOS and Ubuntu (`script/post_install.sh` branches on `$
   - `load_claude_md_supplementals_on_prompt` hook test suite
   - `pyright` for the one rule `ty` lacks: reject bare generics (`dict`, `list`) that strict Pylance flags
   - `remind_style_guide` hook test suite
+  - `remind_when_personal_context_edited_to_bank_it` hook test suite
   - `ruff-check` over Python
   - settings test suite
   - `shfmt` over shell files
