@@ -420,7 +420,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - **Align the open-parens:** whenever stacked options carry a parenthetical, line every `(` up in one column, on any menu (worktree, loose-end, standalone). The reader compares options by scanning the parentheticals top to bottom, and a ragged left edge makes them hunt each one's start.
     - Pad with plain spaces after the closing `**`, never between the emoji and the bracket: the longest bracket label gets one space, each shorter one gets one plus the difference in rendered characters (`[i]terate` 1, `[c]ommit` 2, `[n]ow` 5).
     - Count only the rendered label; the `**` and backticks don't render, so they never enter the count.
-    - Pad an unbracketed label row (the split ⚡ now) by its rendered word so its `(` joins the column; the `[nN]` rows beneath it line up their `(` among themselves.
+    - Pad an unbracketed label row (a split ⚡ now or 🔧 implement) by its rendered word so its `(` joins the column; the variant rows beneath it (`[n1]`, `[i1]`) line up their `(` among themselves.
     - Leave the 🧨🧨 row's two-cell offset alone, per the worktree menu examples.
   - **No competing label scheme:** the bracket letter is the option's *only* label. Don't also enumerate options with `A.`/`B.` or `1.`/`2.` (e.g. `A. ... [s]pine-only` + `B. ... [a]bsorb`): the `A.` label reads as the accept token for the `[a]`-prefixed option even when that's the *second* entry. For block-layout options (directory trees, diagrams, code), lead each block with its bracketed name on its own line, no enumeration.
   - **Pre-send checklist**, run on every message before sending, not only on ones shaped as a question:
@@ -497,7 +497,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
 
   Never smuggle the action into another option's parenthetical (`☕ [d]iscuss (or just wire it up now)`); an action the user can pick needs its own letter.
 
-  **Split ⚡ `[n]ow` into variant rows** whenever the job still holds a choice the user would make (which file it lands in, how loud a notice reads): an unbracketed ⚡ now label row names the job, with one `[nN]` row per variant hanging under it in the `[cN]` tree shape, each spelling out the whole job in its parenthetical, so one reply both picks and goes. A bare `n` asks which variant, never guesses.
+  **Split any action row into variant rows** whenever its job still holds a choice the user would make (which file it lands in, how loud a notice reads, which of two compared fixes to build): an unbracketed label row (⚡ now, 🔧 implement) names the job, with one row per variant hanging under it in the `[cN]` tree shape, lettered by the row's own letter plus a digit (`[n1]`, `[i1]`, or `[im1]` beside 🛠️ **`[it]erate`**), each spelling out the whole job in its parenthetical, so one reply both picks and goes. A bare letter asks which variant, never guesses.
 
   Drop the slot only when the loose end isn't yours to close: a decision only the user can make, or a fact only they know.
 

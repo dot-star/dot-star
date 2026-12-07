@@ -497,7 +497,7 @@
 
 
 
-  A lone `[n]ow` beside a separate question, or a default the user has to override, costs a turn: they answer the question, then send `n`. The digit suffix follows the `[cN]` commit drafts, where a sub-option shares its parent's letter without counting as a collision. The label row drops its own `[n]`: a bare `n` would leave the choice unmade, so it's ambiguous, while the label still shows which action the variants belong to. Each variant row repeats the job rather than leaning on the label, so it reads whole when scanned alone. A typed `n` still arrives sometimes; asking costs one turn where a guess can build the wrong variant.
+  A lone `[n]ow` or `[i]mplement` beside a separate question, or a default the user has to override, costs a turn: they answer the question, then send `n`. A choice parked in a row's parenthetical (`your pick of option 1 or option 2`) costs the same turn, since the user has to invent a token like `i 1`. The rule names every action row rather than listing ⚡ alone, because a rule naming one row reads as excluding the rest. The digit suffix follows the `[cN]` commit drafts, where a sub-option shares its parent's letter without counting as a collision. The label row drops its own `[n]`: a bare `n` would leave the choice unmade, so it's ambiguous, while the label still shows which action the variants belong to. Each variant row repeats the job rather than leaning on the label, so it reads whole when scanned alone. A typed `n` still arrives sometimes; asking costs one turn where a guess can build the wrong variant.
 
 
 
