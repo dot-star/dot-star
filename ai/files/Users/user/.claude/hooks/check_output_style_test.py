@@ -376,10 +376,10 @@ class PrintModeTest(unittest.TestCase):
 class ModesTest(unittest.TestCase):
     """Test the rule modes and the split by mode."""
 
-    def test_only_and_and_thousands_are_report_only(self) -> None:
-        """Ensure RULE_MODES logs only `, and` and ungrouped numbers, and blocks on every other rule."""
+    def test_only_thousands_are_report_only(self) -> None:
+        """Ensure RULE_MODES logs only ungrouped numbers and blocks on every other rule."""
         reported = {rule for rule, mode in RULE_MODES.items() if mode == REPORT}
-        self.assertEqual(reported, {"and_joins_two", "ungrouped_thousands"})
+        self.assertEqual(reported, {"ungrouped_thousands"})
 
     def test_every_rule_has_a_mode(self) -> None:
         """Ensure RULE_MODES names a block or report mode for every described rule."""
@@ -469,17 +469,17 @@ class HookContractTest(unittest.TestCase):
             with self.subTest(payload=payload):
                 self.assertEqual(self.run_hook(payload=payload, transcript=self.chat_transcript), "")
 
-    def test_logs_a_lone_and_hit_without_blocking(self) -> None:
-        """Ensure the hook stays silent on a reply whose only hit is `, and`, and logs that hit to the session dir."""
+    def test_logs_a_report_hit_without_blocking(self) -> None:
+        """Ensure the hook stays silent on a reply whose only hit is report-only and logs that hit to the session dir."""
         session_id = secrets.token_hex(4)[:7]
         session_dir = Path("/tmp/claude") / session_id
         session_dir.mkdir(parents=True)
         self.addCleanup(shutil.rmtree, session_dir)
         (session_dir / "objective").write_text("Test\n", encoding="utf-8")
-        payload = {"last_assistant_message": "I built it, and shipped it.", "session_id": session_id}
+        payload = {"last_assistant_message": "It took 3725 seconds.", "session_id": session_id}
         self.assertEqual(self.run_hook(payload=payload, transcript=self.chat_transcript), "")
         logged = [json.loads(line) for line in (session_dir / "output_style_hits.jsonl").read_text().splitlines()]
-        self.assertEqual([(hit["rule"], hit["mode"]) for hit in logged], [("and_joins_two", REPORT)])
+        self.assertEqual([(hit["rule"], hit["mode"]) for hit in logged], [("ungrouped_thousands", REPORT)])
 
     def test_silent_on_print_runs(self) -> None:
         """Ensure the hook stays silent on a print run and on a run that kept no transcript."""

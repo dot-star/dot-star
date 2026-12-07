@@ -60,9 +60,6 @@ RULE_MODES = dict.fromkeys(RULE_DESCRIPTIONS, BLOCK)
 # Log ungrouped numbers only: in replies they're mostly ids (window, process, session) the rule exempts.
 RULE_MODES["ungrouped_thousands"] = REPORT
 
-# Log a two-item `, and` only: it breaks in about one reply in four, so blocking would send back a quarter of all replies.
-RULE_MODES["and_joins_two"] = REPORT
-
 SNIPPET_CONTEXT_CHARS = 30
 
 # Match a fence opener of three or more backticks or tildes; a fence closes only on the same character, at least as long.
