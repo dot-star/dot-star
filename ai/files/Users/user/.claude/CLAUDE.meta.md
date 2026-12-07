@@ -175,7 +175,7 @@
   - The hook makes the rule hard rather than remembered: a text-only rule slips the first time a session is busy. PostToolUse can only add context, not block, so it nudges right after the edit, the moment the `.meta.md` is cheapest to fix. The loader exclusion exists because `~/.claude/CLAUDE_*.md` is a glob: a `CLAUDE_foo.meta.md` would otherwise inject its reasoning into every session and push the payload past the 10KB hook cap. The mention hook globs `ai/contexts/*.md` the same way, and a `.meta.md` explaining a `claude-mention:` marker would quote that marker and become a mention target itself. The credit check rides in the same hook, since the `.meta.md` is open and cheapest to fix at that moment.
 -
 -
--
+- A speaker label quotes as surely as quote marks do, so a pointer after one reads as the speaker's own words. Repeating the text costs a few words; a pointer costs the reader a jump back up the reply to rebuild the row.
 -
 -
   -
