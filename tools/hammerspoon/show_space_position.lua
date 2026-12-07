@@ -5,7 +5,7 @@
 --   Add a matching band along the top edge of every full-screen Space (top_bar, needs edge_bars).
 --   Paint each Space's bars the next color in a cycle rather than one shared color (cycle_colors, needs edge_bars).
 --   Add a row of dots in the title bar's upper-right corner of every full-screen Space, the focused Space filled; click a dot to jump to its Space (page_dots, needs edge_bars).
---   Show the dots on a desktop too, centered in the menu bar or placed as on a full-screen Space, left of the clock in the corner (desktop_dots, needs page_dots).
+--   Show the dots on a desktop too, centered in the menu bar, centered along the bottom edge or placed as on a full-screen Space, left of the clock in the corner (desktop_dots, needs page_dots).
 --   Move the dots on a full-screen Space to the title bar's upper-left corner or centered along the bottom edge, leaving the upper right to the clock (page_dots_side, needs page_dots).
 --   Size the centered desktop dots small, shrunk to fit the menu bar, or full, the size a full-screen Space shows (desktop_dots_size, needs desktop_dots).
 --   Add a hint at the middle of a desktop's right edge while a Space lies beyond it, so swiping right reads as possible; a chevron, a large chevron, a double chevron, a block or a chevron on a dark tab (swipe_hint, needs edge_bars).
@@ -61,7 +61,7 @@ local DEFAULT_STYLES = {
 local STYLE_CHOICES = {
     decision_style = { 'blink', 'flash', 'heartbeat', 'nudge' },
     desktop_dots_size = { 'full', 'small' },
-    desktop_dots_style = { 'center', 'corner' },
+    desktop_dots_style = { 'bottom', 'center', 'corner' },
     focus_arrow_size = { 'large', 'small' },
     focus_marker = { 'center', 'frame', 'underline' },
     lineage_style = { 'bracket', 'line' },
@@ -2358,6 +2358,9 @@ local function clockHoldsCorner(fullScreen)
         return false
     elseif styleOf('desktop_dots_style') == 'center' then
         return false
+    elseif styleOf('desktop_dots_style') == 'bottom' then
+        -- Leave the clock where the centered dots leave it, since the dots moving down frees nothing it needs.
+        return false
     end
     return true
 end
@@ -2370,10 +2373,12 @@ local function centersDots(pair)
     return styleOf('desktop_dots_style') == 'center'
 end
 
--- Return the side `pair`'s dots sit on: a full-screen Space's page_dots_side, or nil for a desktop, which places them by desktop_dots_style and never on the left, since the Apple menu sits there.
+-- Return the side `pair`'s dots sit on: a full-screen Space's page_dots_side, the bottom for a desktop on that desktop_dots_style, or nil for any other desktop, which never puts them on the left, since the Apple menu sits there.
 local function dotsSide(pair)
     if pair.fullScreen then
         return styleOf('page_dots_side')
+    elseif styleOf('desktop_dots_style') == 'bottom' then
+        return 'bottom'
     end
     return nil
 end
