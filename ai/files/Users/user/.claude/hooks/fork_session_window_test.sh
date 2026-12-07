@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for shell_quote and fork_task_argument in fork_session_window.inc.sh.
+# Tests for shell_quote, save_fork_task and fork_task_argument in fork_session_window.inc.sh.
 # Quotes each sample, then asserts the result is valid UTF-8 (osascript rejects
 # anything else with error -1700) and that bash and zsh both read it back as the
 # original. Run under macOS's /bin/bash to cover the bash 3.2 the hooks run on.
@@ -53,11 +53,13 @@ trap 'rm -r "${task_dir}"' EXIT
 run_task_argument_test() {
     local label="$1"
     local sample="$2"
+    local task_file
     local argument
     local from_bash
     local from_zsh
 
-    argument=$(fork_task_argument "${task_dir}" "${sample}")
+    task_file=$(save_fork_task "${task_dir}" "${sample}")
+    argument=$(fork_task_argument "${task_file}")
     if LC_ALL=C grep --quiet '[^ -~]' <<<"${argument}"; then
         fails=$((fails + 1))
         printf "  FAIL  non-ASCII argument: %s  %s\n" "${argument}" "${label}"

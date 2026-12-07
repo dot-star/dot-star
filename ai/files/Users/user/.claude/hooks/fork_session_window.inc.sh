@@ -42,9 +42,8 @@ shell_quote() {
     printf '%s' "'${1//${quote}/${escaped_quote}}'"
 }
 
-# Save the task to a unique file in the directory and echo the shell argument that reads it back.
-# Keeps the task's non-ASCII text off the typed command line, since Ghostty's `initial input` re-encodes each UTF-8 byte as its own character.
-fork_task_argument() {
+# Save the task to a unique file in the directory and echo the file's path.
+save_fork_task() {
     local task_dir="${1}"
     local task="${2}"
     local task_file
@@ -53,6 +52,14 @@ fork_task_argument() {
         return 1
     fi
     printf '%s' "${task}" >"${task_file}"
+    printf '%s' "${task_file}"
+}
+
+# Echo the shell argument that reads the saved task file back.
+# Keeps the task's non-ASCII text off the typed command line, since Ghostty's `initial input` re-encodes each UTF-8 byte as its own character.
+fork_task_argument() {
+    local task_file="${1}"
+
     printf '%s' "\"\$(cat $(shell_quote "${task_file}"))\""
 }
 
@@ -68,7 +75,7 @@ open_fork_window() {
     local git_common_dir
     local command_line
     local parent_address
-    local task_argument
+    local task_file
     local error
 
     # Resolve the main checkout through the shared git dir, which every worktree points at.
@@ -86,11 +93,11 @@ open_fork_window() {
     # closes once the fork's session ends, the same as `cl`.
     command_line+=" claude_run"
     if [ -n "${task}" ]; then
-        if ! task_argument=$(fork_task_argument "$(claude_session_dir "${session_id}")" "${task}"); then
+        if ! task_file=$(save_fork_task "$(claude_session_dir "${session_id}")" "${task}"); then
             printf '%s' "fork couldn't save the task to the session tmp dir."
             return 1
         fi
-        command_line+=" ${task_argument}"
+        command_line+=" $(fork_task_argument "${task_file}")"
     fi
 
     # Pass every string as an argument, so nothing in the task needs AppleScript escaping.
