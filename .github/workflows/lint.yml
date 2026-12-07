@@ -5,13 +5,21 @@ on:
   pull_request:
 
 permissions:
+  # Read the code to lint; the merge job acts through its own token.
   contents: read
+
+# Cancel a pull request's superseded run; let every master push finish linting.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   FORCE_COLOR: 3
 
 jobs:
   lint:
+    # Keep the check name the branch ruleset requires.
+    name: lint
     runs-on: ubuntu-latest
 
     steps:
@@ -48,6 +56,7 @@ jobs:
           pre-commit run --all-files
 
   merge-dependabot-update:
+    name: Merge Dependabot update
     needs: lint
     # Merge only Dependabot's own PRs, never a fork's lookalike.
     if: >-

@@ -109,3 +109,7 @@ repos:
     rev: v1.33.1
     hooks:
       - id: zizmor
+        args: [
+            # Flag the low-severity and informational audits too, such as undocumented permissions.
+            "--persona=pedantic",
+          ]

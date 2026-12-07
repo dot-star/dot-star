@@ -4,14 +4,22 @@ on:
     - cron: '0 18 * * 1-4'
   workflow_dispatch:
 
+permissions: {}
+
+# Queue a second run behind the first, so two never push the update branch at once.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   update-pre-commit:
+    name: Update pre-commit
     runs-on: ubuntu-latest
     env:
       FORCE_COLOR: 1
     permissions:
-      contents: write
-      pull-requests: write
+      # Read the code to update; the push and pull request go through DOT_STAR_TOKEN.
+      contents: read
 
     steps:
       - name: Checkout

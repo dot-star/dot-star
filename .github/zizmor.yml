@@ -1,0 +1,5 @@
+rules:
+  superfluous-actions:
+    ignore:
+      # Keep create-pull-request over a gh script: it skips no-op pushes and carries the auto-merge setup.
+      - pre-commit-auto-update.yml
