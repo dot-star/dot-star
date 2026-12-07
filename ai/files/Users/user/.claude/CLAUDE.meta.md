@@ -9,8 +9,10 @@
       -
       -
       - Moving the last line of a chain hands its `;` to the neighbor, so a one-line move diffs as two rewritten lines.
+      - Moving tokens into an entry of their own is the prose form of extracting a helper; with only code examples above it, a doc edit reads as exempt and lands as one rewritten entry.
     - A diff-size trigger alone misses the outgrown name: renaming a function the feature now routes a new case through shrinks nothing, so it passes as polish and lands after the feature, which then ships under a name that already lies.
     -
+    - When the change supplies the reason for a restructure, the restructure feels like part of the change and skips the split; the test is what the restructure does on its own, never why it's there.
     -
     - A pure move out of a personal repo publishes the known-broken version first, then a fix for a bug that was never this repo's own; the split only pays off when the reader can check the no-op against the original, which needs the original in the same history.
 -
