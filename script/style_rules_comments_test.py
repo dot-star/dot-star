@@ -48,6 +48,12 @@ class GapRuleTest(unittest.TestCase):
         """Ensure find_comment_violations passes a comment with a blank line above it."""
         self.assertEqual(rules_by_line("x=1\n\n# Set z.\nz=3\n", language="shell"), [])
 
+    def test_passes_managed_block_footer(self) -> None:
+        """Ensure find_comment_violations passes the footer install.sh closes a managed rc-file block with."""
+        source = "# Begin dot-star bootstrap.\nsource ~/x\n# End dot-star bootstrap.\n"
+
+        self.assertEqual(rules_by_line(source, language="shell"), [])
+
     def test_passes_comment_opening_a_block(self) -> None:
         """Ensure find_comment_violations passes a comment as the first line of a function or branch."""
         source = "f() {\n    # Say hi.\n    echo hi\n    if x; then\n        # Say bye.\n        echo bye\n    fi\n}\n"

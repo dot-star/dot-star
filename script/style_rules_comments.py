@@ -25,6 +25,9 @@ WORD_CAP = 36
 # Match an arm keyword the comment heads, where a blank line would split the chain.
 CHAIN_ARMS = re.compile(r"^\s*(?:elif|else|except|finally)\b")
 
+# Match the footer `script/install.sh` closes each managed rc-file block with; it rewrites the block verbatim, so a blank above would churn.
+MANAGED_BLOCK_FOOTER = re.compile(r"^\s*# End dot-star .+\.$")
+
 # Match the end of a line that opens a block or a bracketed list, where a comment may sit flush.
 BLOCK_OPENERS = {
     "python": re.compile(r"(?:[:(\[{,\\]|\bpass|\"\"\")$"),
@@ -57,6 +60,8 @@ def find_comment_violations(
         following = lines[block_end] if block_end < len(lines) else ""
         if block_start in bracketed_lines:
             # Let a comment sit flush above the list item or string piece it explains, per the config-list rule.
+            pass
+        elif MANAGED_BLOCK_FOOTER.match(lines[block_start - 1]):
             pass
         elif previous and not BLOCK_OPENERS[language].search(previous) and not CHAIN_ARMS.match(following):
             findings.append(
