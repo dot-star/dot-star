@@ -80,6 +80,9 @@ if [[ "${OSTYPE}" == "darwin"* ]]; then
         git-delta
         git-gui
         glow
+
+        # Provide `dot`, which renders the `vflow` shorthand's diagrams to PNG.
+        graphviz
         grep
         lazygit
         less
