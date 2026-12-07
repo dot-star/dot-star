@@ -20,18 +20,39 @@ fi
 contexts_dir="${CLAUDE_CONTEXTS_DIR:-${HOME}/.dot-star/ai/contexts}"
 
 # Echo the private-* link that resolves to <file>, or nothing when none does.
+# Ask one find for every link at once; a readlink per link made each edit slow.
 personal_context_link_for() {
     local file="$1"
+    local pattern
     local link
+    local first=""
 
-    for link in "${contexts_dir}"/private-*; do
-        if [ ! -L "${link}" ]; then
-            continue
-        elif [ "$(readlink -- "${link}")" = "${file}" ]; then
-            echo "${link}"
-            return 0
+    # Escape the glob characters, so -lname matches the target literally.
+    pattern="${file//\\/\\\\}"
+    pattern="${pattern//\*/\\*}"
+    pattern="${pattern//\?/\\?}"
+    pattern="${pattern//\[/\\[}"
+
+    # Keep the first match in sort order when two links share a target.
+    while IFS= read -r -d '' link; do
+        if [ -z "${first}" ] || [[ "${link}" < "${first}" ]]; then
+            first="${link}"
         fi
-    done
+    done < <(
+        find \
+            -H \
+            "${contexts_dir}" \
+            -maxdepth 1 \
+            -name 'private-*' \
+            -type l \
+            -lname "${pattern}" \
+            -print0 \
+            2>/dev/null || true
+    )
+
+    if [ -n "${first}" ]; then
+        echo "${first}"
+    fi
 
     return 0
 }
