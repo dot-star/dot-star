@@ -274,26 +274,39 @@ class WindowRecordTest(unittest.TestCase):
         self.addCleanup(state_dir.cleanup)
         self.state_dir = Path(state_dir.name)
         self.capture_window_id = mock.Mock()
+        self.records_log = mock.Mock()
 
         for patcher in [
             mock.patch.object(announce_window_state_models, "STATE_DIR", self.state_dir),
             mock.patch.object(announce_window_state_records, "STATE_DIR", self.state_dir),
             mock.patch.object(announce_window_state, "log"),
             mock.patch.object(announce_window_state, "capture_window_id", self.capture_window_id),
+            mock.patch.object(announce_window_state_records, "log", self.records_log),
             mock.patch.object(announce_window_state_records, "withdraw_notification"),
             mock.patch.object(announce_window_state_records, "flag_attention"),
         ]:
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def submit_prompt(self) -> None:
-        """Runs the hook on a UserPromptSubmit event for `SESSION_ID`."""
+    def run_hook(
+        self,
+        event_name: str,
+    ) -> None:
+        """
+        Runs the hook on an event for `SESSION_ID`.
+
+        :param event_name: Hook event name (e.g. "UserPromptSubmit").
+        """
         payload = json.dumps({"session_id": SESSION_ID})
         with (
-            mock.patch.object(sys, "argv", ["announce_window_state.py", "UserPromptSubmit"]),
+            mock.patch.object(sys, "argv", ["announce_window_state.py", event_name]),
             mock.patch.object(sys, "stdin", io.StringIO(payload)),
         ):
             announce_window_state.main()
+
+    def submit_prompt(self) -> None:
+        """Runs the hook on a UserPromptSubmit event for `SESSION_ID`."""
+        self.run_hook(event_name="UserPromptSubmit")
 
     def test_recaptures_a_missing_window_record(self) -> None:
         """Ensure main captures the window again when the session's window record is gone."""
@@ -305,6 +318,19 @@ class WindowRecordTest(unittest.TestCase):
         (self.state_dir / f"{SESSION_ID}.window").write_text("1234 com.example.terminal")
         self.submit_prompt()
         self.capture_window_id.assert_not_called()
+
+    def test_logs_the_window_record_removed_at_session_end(self) -> None:
+        """Ensure main logs the window record's removal when the session ends."""
+        window_record = self.state_dir / f"{SESSION_ID}.window"
+        window_record.write_text("1234 com.example.terminal")
+        self.run_hook(event_name="SessionEnd")
+        self.assertFalse(window_record.exists())
+        self.records_log.assert_called_once_with(f"removed window record for session {SESSION_ID}")
+
+    def test_stays_silent_at_session_end_without_a_window_record(self) -> None:
+        """Ensure main logs no removal when the session ends with no window record on file."""
+        self.run_hook(event_name="SessionEnd")
+        self.records_log.assert_not_called()
 
 
 if __name__ == "__main__":

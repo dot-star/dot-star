@@ -111,7 +111,9 @@ def focus_window(session: Session) -> None:
     :param session: Claude session whose window record to raise.
     """
     if not session.window_file.exists():
-        log(f"no window id on file for session {session.id}; cannot raise (was SessionStart blocked?)")
+        log(
+            f"no window id on file for session {session.id}; cannot raise (SessionStart blocked, or removed mid-session; see session_window_record_removals.log)"
+        )
         return
 
     window = recorded_window(session=session)
