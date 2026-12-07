@@ -64,6 +64,21 @@ repos:
         files: ^ai/files/Users/user/\.claude/hooks/warn_when_personal_context_untracked
         pass_filenames: false
 
+      - id: check-test-hooks-clear-git-env
+        name: test hooks clear git env
+        language: python
+        additional_dependencies: ["pyyaml==6.0.3"]
+        entry: python script/check_test_hooks_clear_git_env.py
+        files: ^(\.pre-commit-config\.yaml|script/check_test_hooks_clear_git_env\.py)$
+        pass_filenames: false
+
+      - id: check-test-hooks-clear-git-env-tests
+        name: test hooks clear git env tests
+        language: system
+        entry: bash script/run_test_without_outer_git_env.sh python3 script/check_test_hooks_clear_git_env_test.py
+        files: ^script/check_test_hooks_clear_git_env
+        pass_filenames: false
+
       - id: shfmt
         name: shfmt
         language: golang

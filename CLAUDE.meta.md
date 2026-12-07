@@ -44,6 +44,7 @@
   -
   -
   -
+  -
 - A suite's scratch `git -C <dir> init` follows an inherited `GIT_DIR` to the real repo and can flip it to bare, which breaks every command in the main checkout.
 -
 -

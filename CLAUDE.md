@@ -41,6 +41,7 @@ Compatibility targets: macOS and Ubuntu (`script/post_install.sh` branches on `$
   - `ruff-check` over Python
   - settings test suite
   - `shfmt` over shell files
+  - test hooks clear git env check (`script/check_test_hooks_clear_git_env.py`): every test suite entry starts with the wrapper below, plus its test suite
   - `ty` for Python type checking
   - `warn_when_personal_context_untracked` hook test suite
   - `zizmor` for GitHub Actions security
