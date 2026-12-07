@@ -3,8 +3,8 @@
 PostToolUse hook: reload Hammerspoon after an edit to a live Lua module and report a failed load.
 
 Runs the CLI bundled in the app (the `hs` on PATH is a shell wrapper that fails
-from a hook), waits for init.lua to finish, then reads the console lines this
-reload printed. Silent when the load finished cleanly; speaks on an error or
+from a hook), waits for init.lua to finish, then reads the console lines printed
+after a marker it writes just before reloading. Silent when the load finished cleanly; speaks on an error or
 when the load never finished, so a broken module never gets reported as done.
 
 The reload call itself exits 69 ("message port was invalidated"), since the
@@ -19,9 +19,9 @@ import os
 import subprocess
 import sys
 import time
+import uuid
 
-from reload_hammerspoon_when_lua_edited_rules import CONSOLE_STAMP_FORMAT
-from reload_hammerspoon_when_lua_edited_rules import console_lines_since
+from reload_hammerspoon_when_lua_edited_rules import console_lines_after
 from reload_hammerspoon_when_lua_edited_rules import is_live_hammerspoon_lua
 from reload_hammerspoon_when_lua_edited_rules import load_finished
 from reload_hammerspoon_when_lua_edited_rules import reload_report
@@ -68,11 +68,11 @@ def run_cli(lua: str) -> str | None:
     return result.stdout
 
 
-def wait_for_reload(started: str) -> list[str] | None:
+def wait_for_reload(marker: str) -> list[str] | None:
     """
     Returns the console lines this reload printed, once it finishes or the wait runs out.
 
-    :param started: Moment the reload began, formatted the way the console stamps it.
+    :param marker: Text written into the console just before the reload.
     :return: The last lines read, or None when the console never answered.
     """
     deadline = time.monotonic() + LOAD_TIMEOUT_SECONDS
@@ -83,7 +83,7 @@ def wait_for_reload(started: str) -> list[str] | None:
         if console is None:
             continue
 
-        lines = console_lines_since(console, started=started)
+        lines = console_lines_after(console, marker=marker)
         if load_finished(lines):
             return lines
 
@@ -111,9 +111,10 @@ def main() -> None:
     if not os.access(HAMMERSPOON_CLI, os.X_OK):
         return
 
-    started = time.strftime(CONSOLE_STAMP_FORMAT)
+    marker = f"claude-reload-{uuid.uuid4().hex}"
+    run_cli(f'hs.console.printStyledtext("{marker}")')
     run_cli("hs.reload()")
-    context = reload_report(file_path=file_path, lines=wait_for_reload(started))
+    context = reload_report(file_path=file_path, lines=wait_for_reload(marker=marker))
     if context is None:
         return
 

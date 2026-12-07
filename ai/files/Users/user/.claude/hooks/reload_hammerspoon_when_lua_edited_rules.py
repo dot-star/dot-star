@@ -6,18 +6,12 @@ is the hook that runs the reload and reads the console.
 
 Hammerspoon loads the live dot-star tree, so only an edit there changes what it
 runs; an edit in a worktree copy reaches it only once landed. The console keeps
-every line across reloads, each stamped to the second, so the lines from this
-reload are the ones stamped at or after it started.
+every line across reloads, so the hook writes a unique marker into it before
+reloading and reads only the lines after that marker.
 """
 
 import os
 import re
-
-# Match the timestamp Hammerspoon stamps on each console line.
-CONSOLE_STAMP_PATTERN = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}): ")
-
-# Format a moment the way the console stamps it, in local time; stamps in this shape sort as text.
-CONSOLE_STAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 # Recognize the line Hammerspoon prints once init.lua finishes loading.
 LOAD_FINISHED_LINE = "-- Done."
@@ -51,30 +45,26 @@ def is_live_hammerspoon_lua(
     return resolved.startswith(live_root.rstrip("/") + "/")
 
 
-def console_lines_since(
+def console_lines_after(
     console: str,
-    started: str,
+    marker: str,
 ) -> list[str]:
     """
-    Returns the console lines stamped at or after a moment.
+    Returns the console lines printed after the last line carrying a marker.
 
-    An unstamped line (a traceback's continuation) belongs to the stamped line above it.
+    A timestamp can't split two reloads in one second, so the hook writes a
+    marker unique to this reload and only what follows it counts.
 
     :param console: Console text, oldest line first.
-    :param started: Moment the reload began, formatted with `CONSOLE_STAMP_FORMAT`.
-    :return: Lines from that moment on.
+    :param marker: Text the hook wrote into the console just before reloading.
+    :return: Lines after the marker; empty while the marker isn't in the text read.
     """
-    kept: list[str] = []
-    keeping = False
-    for line in console.splitlines():
-        match = CONSOLE_STAMP_PATTERN.match(line)
-        if match is not None:
-            keeping = match.group(1) >= started
+    lines = console.splitlines()
+    for index in range(len(lines) - 1, -1, -1):
+        if marker in lines[index]:
+            return lines[index + 1 :]
 
-        if keeping:
-            kept.append(line)
-
-    return kept
+    return []
 
 
 def error_lines(lines: list[str]) -> list[str]:

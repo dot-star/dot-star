@@ -13,7 +13,7 @@ import sys
 import tempfile
 import unittest
 
-from reload_hammerspoon_when_lua_edited_rules import console_lines_since
+from reload_hammerspoon_when_lua_edited_rules import console_lines_after
 from reload_hammerspoon_when_lua_edited_rules import error_lines
 from reload_hammerspoon_when_lua_edited_rules import is_live_hammerspoon_lua
 from reload_hammerspoon_when_lua_edited_rules import load_finished
@@ -21,8 +21,12 @@ from reload_hammerspoon_when_lua_edited_rules import reload_report
 
 HOOK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "reload_hammerspoon_when_lua_edited.py")
 
+MARKER = "claude-reload-1234567890abcdef"
+
 CONSOLE = """2026-01-02 10:00:00: -- Loading extension: wifi
 2026-01-02 10:00:01: *** ERROR: /old/init.lua:3: stale error
+2026-01-02 10:00:05: -- Done.
+claude-reload-1234567890abcdef
 2026-01-02 10:00:05: -- Loading extension: keycodes
 2026-01-02 10:00:05: *** ERROR: /foo/dots.lua:12: attempt to index a nil value
 stack traceback:
@@ -62,18 +66,27 @@ class IsLiveHammerspoonLuaTest(unittest.TestCase):
         self.assertFalse(is_live_hammerspoon_lua(self.live_root + "_old/dots.lua", live_root=self.live_root))
 
 
-class ConsoleLinesSinceTest(unittest.TestCase):
-    """Test the `console_lines_since` function."""
+class ConsoleLinesAfterTest(unittest.TestCase):
+    """Test the `console_lines_after` function."""
 
-    def test_keeps_lines_from_the_reload_on(self) -> None:
-        """Ensure console_lines_since drops lines stamped before the reload began."""
-        lines = console_lines_since(CONSOLE, started="2026-01-02 10:00:05")
+    def test_keeps_lines_from_the_marker_on(self) -> None:
+        """Ensure console_lines_after drops an earlier reload's lines stamped in the same second."""
+        lines = console_lines_after(CONSOLE, marker=MARKER)
         self.assertEqual(lines[0], "2026-01-02 10:00:05: -- Loading extension: keycodes")
 
     def test_keeps_unstamped_continuations(self) -> None:
-        """Ensure console_lines_since keeps a traceback line under its stamped parent."""
-        lines = console_lines_since(CONSOLE, started="2026-01-02 10:00:05")
+        """Ensure console_lines_after keeps a traceback line printed after the marker."""
+        lines = console_lines_after(CONSOLE, marker=MARKER)
         self.assertIn("stack traceback:", lines)
+
+    def test_waits_while_the_marker_is_missing(self) -> None:
+        """Ensure console_lines_after returns nothing before the marker shows up."""
+        self.assertEqual(console_lines_after("2026-01-02 10:00:05: -- Done.", marker=MARKER), [])
+
+    def test_ignores_an_earlier_done_in_the_same_second(self) -> None:
+        """Ensure an earlier reload's finish line never ends the wait for this one."""
+        lines = console_lines_after(CONSOLE, marker=MARKER)
+        self.assertEqual(lines.count("2026-01-02 10:00:05: -- Done."), 0)
 
 
 class ErrorLinesTest(unittest.TestCase):
@@ -81,7 +94,7 @@ class ErrorLinesTest(unittest.TestCase):
 
     def test_finds_only_errors_since_the_reload(self) -> None:
         """Ensure error_lines skips the stale error from before the reload."""
-        lines = console_lines_since(CONSOLE, started="2026-01-02 10:00:05")
+        lines = console_lines_after(CONSOLE, marker=MARKER)
         errors = error_lines(lines)
         self.assertEqual(len(errors), 2)
         self.assertNotIn("stale", "".join(errors))
