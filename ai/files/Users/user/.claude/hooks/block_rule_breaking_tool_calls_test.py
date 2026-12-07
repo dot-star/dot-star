@@ -649,6 +649,35 @@ class HookContractTest(unittest.TestCase):
 
         self.assertEqual(output, "")
 
+    def test_reads_past_injected_turns_for_the_last_prompt(self) -> None:
+        """Ensure a task notification after a bare `c` never stands in as the last prompt."""
+        entries = [
+            {"message": {"content": "c", "role": "user"}, "type": "user"},
+            {
+                "message": {
+                    "content": "<task-notification>\n<task-id>bfoo1</task-id>\n<status>completed</status>\n</task-notification>",
+                    "role": "user",
+                },
+                "type": "user",
+            },
+        ]
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".jsonl", delete=False) as transcript:
+            transcript.write("\n".join(json.dumps(entry) for entry in entries))
+
+        try:
+            payload = {
+                "cwd": REPO,
+                "session_id": SESSION_ID,
+                "tool_input": {"command": "git commit -m 'Fix login redirect'"},
+                "tool_name": "Bash",
+                "transcript_path": transcript.name,
+            }
+            decision = json.loads(self.run_hook(payload=payload))["hookSpecificOutput"]
+        finally:
+            os.unlink(transcript.name)
+
+        self.assertEqual(decision["permissionDecision"], "deny")
+
     def test_skips_in_flight_call(self) -> None:
         """Ensure the hook never lets the in-flight call, already in the transcript, vouch for its own paths."""
         # The write comes after the `git add`, so only the transcript copy of this call could vouch for it.

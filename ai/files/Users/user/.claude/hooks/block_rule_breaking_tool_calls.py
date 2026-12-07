@@ -30,6 +30,7 @@ from block_rule_breaking_tool_calls_rules import ToolCall
 from block_rule_breaking_tool_calls_rules import decide_bash
 from block_rule_breaking_tool_calls_rules import decide_file_write
 from block_rule_breaking_tool_calls_rules import touched_paths_from_tool_calls
+from transcript_entries import entry_prompts
 
 
 def read_transcript(transcript_path: str) -> list[dict[str, Any]] | None:
@@ -80,23 +81,20 @@ def content_blocks(entry: dict[str, Any]) -> Iterator[dict[str, Any]]:
 
 def prompt_text(entry: dict[str, Any]) -> str | None:
     """
-    Returns the text a user typed, or None for a user entry carrying tool results.
+    Returns the text a user typed in a main-session entry, or None when the entry holds no typed prompt.
+
+    Shares `transcript_entries`' reading, so text the harness injects (task
+    notifications, system reminders) never counts as the last prompt.
 
     :param entry: Transcript entry.
-    :return: The prompt text, or None when the entry isn't a typed prompt.
+    :return: The prompt text, or None for tool results, injected turns and subagent entries.
     """
-    if entry.get("type") != "user" or entry.get("isMeta") or entry.get("isSidechain"):
+    if entry.get("isSidechain"):
         return None
 
-    texts: list[str] = []
-    for block in content_blocks(entry=entry):
-        if block.get("type") == "tool_result":
-            return None
-        elif block.get("type") == "text" and isinstance(block.get("text"), str):
-            texts.append(block["text"])
-
-    if texts:
-        return "\n".join(texts)
+    prompts = entry_prompts(entry)
+    if prompts:
+        return "\n".join(prompts)
     else:
         return None
 
