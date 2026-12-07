@@ -195,6 +195,10 @@
           {
             "command": "${HOME}/.claude/hooks/block_rule_breaking_tool_calls.py",
             "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/deny_prune_mark_while_background_tasks_run.py",
+            "type": "command"
           }
         ],
         "matcher": "Bash"

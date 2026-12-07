@@ -16,6 +16,7 @@ from typing import Any
 
 from deny_prune_mark_while_background_tasks_run_rules import is_prune_mark
 from deny_prune_mark_while_background_tasks_run_rules import running_commands
+from deny_prune_mark_while_background_tasks_run_rules import writes_prune_mark
 
 HOOK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "deny_prune_mark_while_background_tasks_run.py")
 
@@ -183,19 +184,66 @@ class IsPruneMarkTest(unittest.TestCase):
         )
 
 
+class WritesPruneMarkTest(unittest.TestCase):
+    """Test the `writes_prune_mark` function."""
+
+    def bash_writes(
+        self,
+        command: str,
+    ) -> bool:
+        """
+        Returns whether a Bash command run from the home folder writes the mark.
+
+        :param command: The Bash command.
+        :return: The function's answer.
+        """
+        return writes_prune_mark(tool_input={"command": command}, cwd="/Users/user", session_id=SESSION_ID)
+
+    def test_counts_a_touch(self) -> None:
+        """Ensure a `touch` of the mark counts as writing it."""
+        self.assertTrue(self.bash_writes(command=f"touch /tmp/claude/prune_marks/{SESSION_ID}"))
+
+    def test_counts_a_redirect(self) -> None:
+        """Ensure a redirect into the mark counts as writing it."""
+        self.assertTrue(self.bash_writes(command=f"printf force > /tmp/claude/prune_marks/{SESSION_ID}"))
+
+    def test_counts_a_relative_path_after_cd(self) -> None:
+        """Ensure a mark named relative to a `cd` target counts as writing it."""
+        self.assertTrue(self.bash_writes(command=f"cd /tmp/claude/prune_marks && touch {SESSION_ID}"))
+
+    def test_skips_a_removal(self) -> None:
+        """Ensure deleting the mark never counts, since that takes the close back."""
+        self.assertFalse(self.bash_writes(command=f"rm /tmp/claude/prune_marks/{SESSION_ID}"))
+
+    def test_skips_a_read(self) -> None:
+        """Ensure reading the mark never counts as writing it."""
+        self.assertFalse(self.bash_writes(command=f"cat /tmp/claude/prune_marks/{SESSION_ID}"))
+
+    def test_skips_another_sessions_mark(self) -> None:
+        """Ensure a touch of a different session's mark never counts."""
+        self.assertFalse(self.bash_writes(command="touch /tmp/claude/prune_marks/abcdef12-3456-7890-abcd-ef1234567890"))
+
+    def test_counts_a_write_tool_call(self) -> None:
+        """Ensure a Write call naming the mark counts as writing it."""
+        tool_input = {"content": "", "file_path": f"/tmp/claude/prune_marks/{SESSION_ID}"}
+        self.assertTrue(writes_prune_mark(tool_input=tool_input, cwd="/Users/user", session_id=SESSION_ID))
+
+
 class HookContractTest(unittest.TestCase):
     """Test the hook end to end against a transcript file."""
 
     def run_hook(
         self,
         entries: list[dict[str, Any]],
-        file_path: str,
+        tool_name: str,
+        tool_input: dict[str, str],
     ) -> str:
         """
-        Runs the hook for a Write after the given transcript.
+        Runs the hook for a tool call after the given transcript.
 
         :param entries: Transcript entries.
-        :param file_path: File the Write targets.
+        :param tool_name: Tool the call runs.
+        :param tool_input: The call's input.
         :return: The hook's stdout.
         """
         with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as handle:
@@ -203,9 +251,10 @@ class HookContractTest(unittest.TestCase):
                 handle.write(json.dumps(entry) + "\n")
 
         payload = {
+            "cwd": "/Users/user",
             "session_id": SESSION_ID,
-            "tool_input": {"content": "", "file_path": file_path},
-            "tool_name": "Write",
+            "tool_input": tool_input,
+            "tool_name": tool_name,
             "transcript_path": handle.name,
         }
         try:
@@ -229,16 +278,27 @@ class HookContractTest(unittest.TestCase):
         entries = started(
             tool_use_id="toolu_1", command_id="bfoo1", command="php -S localhost:8000", flagged=True, result=None
         )
-        output = json.loads(self.run_hook(entries, file_path=f"/tmp/claude/prune_marks/{SESSION_ID}"))
+        tool_input = {"content": "", "file_path": f"/tmp/claude/prune_marks/{SESSION_ID}"}
+        output = json.loads(self.run_hook(entries, tool_name="Write", tool_input=tool_input))
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assertIn("bfoo1", output["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_denies_a_mark_touched_from_bash(self) -> None:
+        """Ensure the hook denies a Bash `touch` of the mark while a background command runs."""
+        entries = started(
+            tool_use_id="toolu_1", command_id="bfoo1", command="php -S localhost:8000", flagged=True, result=None
+        )
+        tool_input = {"command": f"touch /tmp/claude/prune_marks/{SESSION_ID}"}
+        output = json.loads(self.run_hook(entries, tool_name="Bash", tool_input=tool_input))
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
 
     def test_allows_other_writes(self) -> None:
         """Ensure the hook leaves an ordinary Write alone even while a command runs."""
         entries = started(
             tool_use_id="toolu_1", command_id="bfoo1", command="php -S localhost:8000", flagged=True, result=None
         )
-        self.assertEqual(self.run_hook(entries, file_path="/tmp/claude/notes.md"), "")
+        tool_input = {"content": "", "file_path": "/tmp/claude/notes.md"}
+        self.assertEqual(self.run_hook(entries, tool_name="Write", tool_input=tool_input), "")
 
 
 if __name__ == "__main__":

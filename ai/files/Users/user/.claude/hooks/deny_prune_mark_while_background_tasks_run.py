@@ -11,15 +11,15 @@ A bare `x` closed by `exit_session_when_close_reply_submitted.sh` never reaches
 the model, so it skips this check.
 
 Usage:
-    Wired in settings.json as a PreToolUse hook with a Write matcher.
+    Wired in settings.json as a PreToolUse hook on Write, Edit and Bash.
 """
 
 import json
 import sys
 
 from deny_prune_mark_while_background_tasks_run_rules import build_reason
-from deny_prune_mark_while_background_tasks_run_rules import is_prune_mark
 from deny_prune_mark_while_background_tasks_run_rules import running_commands
+from deny_prune_mark_while_background_tasks_run_rules import writes_prune_mark
 from transcript_entries import load_entries
 
 
@@ -39,8 +39,7 @@ def main() -> None:
     if not isinstance(tool_input, dict) or not isinstance(session_id, str) or not isinstance(transcript_path, str):
         return
 
-    file_path = tool_input.get("file_path")
-    if not isinstance(file_path, str) or not is_prune_mark(file_path, session_id=session_id):
+    if not writes_prune_mark(tool_input=tool_input, cwd=payload.get("cwd"), session_id=session_id):
         return
 
     running = running_commands(load_entries(transcript_path))

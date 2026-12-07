@@ -18,6 +18,11 @@ import os
 import re
 from typing import Any
 
+from block_rule_breaking_tool_calls_parse import SimpleCommand
+from block_rule_breaking_tool_calls_parse import parse_command
+from block_rule_breaking_tool_calls_rules import paths_written_by_simple
+from block_rule_breaking_tool_calls_rules import split_program
+from block_rule_breaking_tool_calls_rules import walk_commands
 from transcript_entries import tool_result_texts
 from transcript_entries import tool_uses
 
@@ -43,6 +48,14 @@ NOTIFICATION_SKIPPED_TYPES = frozenset(
     }
 )
 
+# Let these programs touch the mark: deleting it is how a session takes its close back.
+REMOVING_PROGRAMS = frozenset(
+    {
+        "rm",
+        "unlink",
+    }
+)
+
 
 def is_prune_mark(
     file_path: str,
@@ -57,6 +70,70 @@ def is_prune_mark(
     """
     expected = os.path.realpath(os.path.join(PRUNE_MARKS_DIR, session_id))
     return os.path.realpath(file_path) == expected
+
+
+def writes_prune_mark(
+    tool_input: dict[str, Any],
+    cwd: object,
+    session_id: str,
+) -> bool:
+    """
+    Returns whether a Write, Edit or Bash call writes this session's prune mark.
+
+    :param tool_input: The tool call's input.
+    :param cwd: Directory a Bash command runs in, from the hook payload.
+    :param session_id: The session's full id.
+    :return: True when the call writes `/tmp/claude/prune_marks/<session_id>`.
+    """
+    command = tool_input.get("command")
+    file_path = tool_input.get("file_path")
+    if isinstance(command, str) and isinstance(cwd, str):
+        return bash_writes_prune_mark(command=command, cwd=cwd, session_id=session_id)
+    elif isinstance(file_path, str):
+        return is_prune_mark(file_path, session_id=session_id)
+    else:
+        return False
+
+
+def bash_writes_prune_mark(
+    command: str,
+    cwd: str,
+    session_id: str,
+) -> bool:
+    """
+    Returns whether a Bash command writes this session's prune mark (`touch`, a redirect, `tee`).
+
+    :param command: The Bash command.
+    :param cwd: Directory the command starts in.
+    :param session_id: The session's full id.
+    :return: True when any simple command in it writes the mark, a removal aside.
+    """
+    parsed = parse_command(command=command)
+    if parsed is None:
+        return False
+
+    for simple, directory in walk_commands(parsed=parsed, cwd=cwd):
+        if removes_files(simple=simple):
+            continue
+        for path in paths_written_by_simple(simple=simple, parsed=parsed, directory=directory):
+            if is_prune_mark(path, session_id=session_id):
+                return True
+
+    return False
+
+
+def removes_files(simple: SimpleCommand) -> bool:
+    """
+    Returns whether a simple command runs a program that deletes files.
+
+    :param simple: Simple command, chain variables already expanded.
+    :return: True for `rm` and `unlink`.
+    """
+    invocation = split_program(simple=simple)
+    if invocation is None:
+        return False
+    else:
+        return invocation.program in REMOVING_PROGRAMS
 
 
 def started_commands(entries: list[dict[str, Any]]) -> dict[str, str]:
