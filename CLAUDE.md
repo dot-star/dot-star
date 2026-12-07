@@ -30,7 +30,7 @@ Compatibility targets: macOS and Ubuntu (`script/post_install.sh` branches on `$
   - Inside an installed shell, the alias `dotstar` changes into `~/.dot-star`, where `./update.sh` runs the update.
 - Lint (matches CI in `.github/workflows/lint.yml`): `pre-commit run --all-files`. The hooks (see `.pre-commit-config.yaml`):
   - `black` over Python
-  - changed-lines style checks (`script/check_changed_lines_style.py`): style rules no formatter covers, plus their test suite; a rule with a backlog left reports only on lines the commit adds, every other rule on every line; `--all-lines` sizes a backlog
+  - changed-lines style checks (`script/check_changed_lines_style.py`): style rules no formatter covers, plus their test suite; every rule checks every line, so clear a new rule's backlog before adding it
   - `check_bracket_prefix` hook test suite
   - commit identity test suite (`tools/version_control/check_commit_identity_is_real_test.sh`); the check itself blocks a test identity (`test` in the name, an `example.com` email) in every repo through the global `pre-commit` hook `script/post_install.sh` sets
   - doc pointers check (`script/check_doc_pointers_resolve.sh`): every on-demand doc a tracked markdown file points at exists

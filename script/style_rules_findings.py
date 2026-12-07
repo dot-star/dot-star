@@ -16,18 +16,3 @@ class Finding:
     first_line: int
     last_line: int
     message: str
-
-    def touches(
-        self,
-        line_numbers: set[int],
-    ) -> bool:
-        """
-        Returns whether any line of the finding's span is in `line_numbers`.
-
-        :param line_numbers: 1-based line numbers an edit added (e.g. {3, 4}).
-        :return: True when the span and the set overlap.
-        """
-        for line_number in range(self.first_line, self.last_line + 1):
-            if line_number in line_numbers:
-                return True
-        return False

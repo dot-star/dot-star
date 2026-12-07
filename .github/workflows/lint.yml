@@ -26,8 +26,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Fetch the base commit too, so the changed-lines checks can diff against it.
-          fetch-depth: 0
           persist-credentials: false
 
       - name: Install uv
@@ -47,10 +45,6 @@ jobs:
           key: "pre-commit|${{ runner.os }}|${{ hashFiles('.pre-commit-config.yaml') }}"
 
       - name: Run pre-commit
-        env:
-          # Hand the changed-lines checks the pushed or proposed commits; a clean checkout stages nothing.
-          PRE_COMMIT_FROM_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
-          PRE_COMMIT_TO_REF: ${{ github.sha }}
         run: |
           uv pip install --system pre-commit
           pre-commit run --all-files
