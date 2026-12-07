@@ -20,6 +20,17 @@ if [[ ! -x "${HOOK}" ]]; then
     exit 1
 fi
 
+source "${SCRIPT_DIR}/claude_session_dir.inc.sh"
+
+session_id="12345678-90ab-cdef-1234-567890abcdef"
+
+# Create the session dir the hook saves fork tasks in, so a fork case gets as far as the terminal check.
+session_dir=$(claude_session_dir "${session_id}")
+if [[ ! -d "${session_dir}" ]]; then
+    mkdir -p -- "${session_dir}"
+    trap 'rm -r -- "${session_dir}"' EXIT
+fi
+
 passes=0
 fails=0
 last_section=""
@@ -37,16 +48,20 @@ run_test() {
         command jq \
             --null-input \
             --arg prompt "${prompt}" \
-            '{prompt: $prompt, session_id: "12345678-90ab-cdef-1234-567890abcdef", transcript_path: "/tmp/transcript.jsonl", cwd: "/tmp"}' |
+            --arg session_id "${session_id}" \
+            '{prompt: $prompt, session_id: $session_id, transcript_path: "/tmp/transcript.jsonl", cwd: "/tmp"}' |
             CLAUDE_FORK_TASK_FILE="${task_file}" \
                 TERM_PROGRAM=not-ghostty \
                 "${HOOK}"
     )
 
-    if [[ -n "${out}" ]]; then
+    # Count only the terminal check's block as a fork, so a case failing earlier (an unsaved task) can't pass as one.
+    if [[ -z "${out}" ]]; then
+        actual=pass-through
+    elif [[ "${out}" == *"only works under Ghostty or Terminal.app"* ]]; then
         actual=fork
     else
-        actual=pass-through
+        actual="blocked early: ${out}"
     fi
 
     if [[ "${actual}" == "${expect}" ]]; then
@@ -88,8 +103,7 @@ done < <(
 )
 
 # Hand the fork its task file, as open_fork_window does, then send the task as the fork's first and second prompt.
-task_file=$(mktemp)
-trap 'rm -f "${task_file}"' EXIT
+task_file="${session_dir}/handed_over_task"
 printf '%s' "miss" >"${task_file}"
 
 echo ""
