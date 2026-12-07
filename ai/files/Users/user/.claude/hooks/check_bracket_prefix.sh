@@ -73,13 +73,18 @@ action_re='commit|land|promote|push'
 
 violations=()
 
+# Match an inline-code span with the prose on either side of it, for stripping spans one at a time.
+code_span_re='^([^`]*)`[^`]*`(.*)$'
+
 # Flag uncovered alternative questions in one blank-line-delimited paragraph.
 # A compliant block layout puts the stem on its own line and the bracketed
 # options beneath it (per CLAUDE.md), so a `[x]remainder` token anywhere in the
 # paragraph clears every line in it; judge brackets per paragraph, not per line.
 check_paragraph() {
     local para="$1"
-    if printf '%s' "${para}" | grep --quiet --extended-regexp "${bracket_re}"; then
+
+    # Match line by line; the bracket pattern can't span a newline, so one test covers the paragraph.
+    if [[ "${para}" =~ ${bracket_re} ]]; then
         return
     fi
 
@@ -89,35 +94,40 @@ check_paragraph() {
     local is_alternative
     local is_offer
 
+    # Test each line with shell builtins only; a subprocess per line made long replies slow.
     while IFS= read -r line; do
         # Strip inline-code spans so a quoted example like `... or ...?` reads as
         # plain prose with no live question.
-        stripped=$(printf '%s' "${line}" | sed -E 's/`[^`]*`//g')
+        stripped="${line}"
+        while [[ "${stripped}" =~ ${code_span_re} ]]; do
+            stripped="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+        done
 
         # Require a live question; every judgment below targets a `?`-bearing line.
-        if ! printf '%s' "${stripped}" | grep --quiet --fixed-strings '?'; then
+        if [[ "${stripped}" != *"?"* ]]; then
             continue
         fi
 
         is_alternative=false
-        if printf '%s' "${stripped}" | grep --quiet --fixed-strings ' or '; then
+        if [[ "${stripped}" == *" or "* ]]; then
             is_alternative=true
         fi
 
         # Pair an offer lead (want me to / should i) with a staging verb so a
         # status question like "Did the commit land?" stays clear of the net.
         is_offer=false
-        if printf '%s' "${stripped}" | grep --quiet --ignore-case --extended-regexp "${offer_re}" &&
-            printf '%s' "${stripped}" | grep --quiet --ignore-case --extended-regexp "${action_re}"; then
+        shopt -s nocasematch
+        if [[ "${stripped}" =~ ${offer_re} ]] && [[ "${stripped}" =~ ${action_re} ]]; then
             is_offer=true
         fi
+        shopt -u nocasematch
 
         if [ "${is_alternative}" = false ] && [ "${is_offer}" = false ]; then
             continue
         fi
 
-        trimmed=$(printf '%s' "${line}" |
-            sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
+        trimmed="${line#"${line%%[![:space:]]*}"}"
+        trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
         if [ -n "${trimmed}" ]; then
             violations+=("${trimmed}")
         fi
