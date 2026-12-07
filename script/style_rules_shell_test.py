@@ -55,6 +55,12 @@ class CurlRuleTest(unittest.TestCase):
 
         self.assertEqual(rules_by_line(source), [(CURL_RULE, 1)])
 
+    def test_flags_curl_with_a_named_user_agent(self) -> None:
+        """Ensure find_shell_violations flags a `curl` sending a user agent of its own instead of dropping the header."""
+        source = 'curl \\\n    --fail \\\n    --user-agent "foo-install" \\\n    "${url}"\n'
+
+        self.assertEqual(rules_by_line(source), [(CURL_RULE, 1)])
+
     def test_passes_curl_with_user_agent_on_a_later_line(self) -> None:
         """Ensure find_shell_violations passes a `curl` setting the user agent on a continued line."""
         source = 'curl \\\n    --fail \\\n    --user-agent "" \\\n    "${url}"\n'

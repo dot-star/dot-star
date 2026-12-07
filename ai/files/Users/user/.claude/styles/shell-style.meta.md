@@ -174,7 +174,7 @@ The general rule and its triggers live in the code-style context; this section k
 
 ## `curl` user agent
 
-The request a server sees is part of what the script does, so the script states it rather than inheriting whatever curl's build happens to send; a reader then sees the choice was made on purpose.
+The request a server sees is part of what the script does, so the script states it rather than inheriting whatever curl's build happens to send; a reader then sees the choice was made on purpose. Dropping the header outright tells the server nothing about who is calling.
 
 ```
 
@@ -184,4 +184,4 @@ The request a server sees is part of what the script does, so the script states 
 
 ```
 
-- An empty value tells curl to omit the header entirely; matching the existing calls keeps every script presenting the same way.
+- A name of the script's own tells every server which project is calling and splits how scripts present. The check matches the literal empty value because a rule worded as an option let named values through.

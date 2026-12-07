@@ -174,7 +174,7 @@ Shell mechanics for the naming rule in `~/.dot-star/ai/contexts/code-style.md` (
 
 ## `curl` user agent
 
-Set `--user-agent` explicitly on every `curl` a committed script runs, never leaving curl to send its default `curl/<version>` header.
+Drop the user-agent header on every `curl` a committed script runs: always pass `--user-agent ""`, never leaving curl to send its default `curl/<version>` header or a name of the script's own.
 
 ```
 curl \
@@ -184,4 +184,4 @@ curl \
     "${url}"
 ```
 
-- Pass `""` to drop the header, the form existing scripts already use.
+- Never pass a project or script name; the `shell-curl-user-agent` check rejects any value but `""`.

@@ -4,7 +4,7 @@ Check hand-written shell against the `shell-style.md` rules `shfmt` leaves alone
 Import-only (no shebang, not executable): `check_changed_lines_style.py` runs it.
 
 - One declaration per `local`.
-- Every `curl` sets `--user-agent`.
+- Every `curl` passes `--user-agent ""`.
 - No `&&`/`||` one-liner standing in for an `if` inside a function: a test
   command heading the chain (`[[ -z x ]] && return`) or an `||` handing off to
   a real command (`git fetch || echo "offline"`). Plain `&&` sequences and
@@ -30,6 +30,9 @@ TEST_HEAD = re.compile(r"^\s*(?:\[\[?\s|test\s)")
 
 # Match `curl` run as a command with arguments; a bare `curl` line is a package name in a list.
 CURL_COMMAND = re.compile(r"(?:^\s*|[;&|(]\s*|\bcommand\s+)curl\s+\S")
+
+# Accept only the empty user agent, which drops the header; a named one tells every server who is calling.
+EMPTY_USER_AGENT = '--user-agent ""'
 HEREDOC_START = re.compile(r"<<(-?)\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?")
 FAIL_FAST_TAIL = re.compile(r"^(?:true|:|return(?:\s+\S+)?|exit(?:\s+\S+)?|\{)$")
 LINE_CONTINUATIONS = ("\\", "&&", "||", "|")
@@ -63,13 +66,13 @@ def find_shell_violations(
                     message="declare one variable per `local`",
                 )
             )
-        if CURL_COMMAND.search(code) and "--user-agent" not in raw:
+        if CURL_COMMAND.search(code) and EMPTY_USER_AGENT not in raw:
             findings.append(
                 Finding(
                     rule=CURL_RULE,
                     first_line=first_line,
                     last_line=last_line,
-                    message='set `--user-agent` on `curl` (`--user-agent ""` drops the header)',
+                    message='pass `--user-agent ""` to `curl` so it sends no user-agent header',
                 )
             )
         if function_depth > 0 and _is_and_or_one_liner(code=code):
