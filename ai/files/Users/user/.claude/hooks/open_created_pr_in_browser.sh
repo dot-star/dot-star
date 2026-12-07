@@ -6,6 +6,7 @@ set -u
 
 payload=$(cat)
 cmd=$(command jq --raw-output '.tool_input.command // empty' <<<"${payload}")
+
 # Fire only for `gh pr create`; every other command passes through untouched.
 case "${cmd}" in
 *"gh pr create"*) ;;

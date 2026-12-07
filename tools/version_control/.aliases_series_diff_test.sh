@@ -12,6 +12,7 @@ checkout="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 version_control_aliases="${checkout}/tools/version_control/.aliases.sh"
 
 repo="$(command mktemp -d)"
+
 # Search a private root, so a series a real session queued never answers for this one.
 DOT_STAR_SERIES_ROOT="$(command mktemp -d)"
 export DOT_STAR_SERIES_ROOT

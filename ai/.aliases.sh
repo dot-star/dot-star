@@ -569,6 +569,7 @@ claude_run() {
     rm --force -- "${committed_repos_file}"
 
     local uuid_pattern='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+
     # Confine the cd to a subshell so the caller's directory survives once
     # claude exits.
     (
@@ -848,6 +849,7 @@ claude_ask() {
         echo "usage: ask <prompt>" >&2
         return 1
     fi
+
     # Skip saving the transcript, so each ask stays out of the session list.
     claude \
         --add-dir ~/.claude/projects ~/Projects/dot-star \
@@ -887,6 +889,7 @@ claude_build_commit_prompt() {
     local commit_diff="$3"
     local diff_budget="$4"
     local diff_stat
+
     # Restore the trailing newline $(...) stripped; git apply rejects a patch
     # whose last line is unterminated.
     diff_stat="$(
@@ -930,6 +933,7 @@ claude_draft_commit_message_options() {
     local commit_diff
     local prompt
     local response
+
     # Cap the diff sent to the model; past this a one-line subject gains little
     # for the tokens and the wait. Name every file via the --stat summary instead.
     local diff_budget=102400
@@ -1025,9 +1029,11 @@ claude_git_commit_interactive() {
     local subject=""
     local subjects
     local prompt_bytes
+
     # Match Linux's per-argument limit (MAX_ARG_STRLEN); the drafting session
     # takes the whole prompt as one argument.
     local arg_max_bytes=131072
+
     # Spend at most half the limit on the diff, even if jq escapes every
     # character to a 6-byte \u00XX; the budget counts characters, not bytes.
     local diff_budget=$((arg_max_bytes / 2 / 6))
@@ -1076,6 +1082,7 @@ EOF
         # Skip hooks and CLAUDE.md with --safe-mode, so neither sees the diff.
         if [[ -n "${message}" ]]; then
             echo "Drafting commit subjects..."
+
             # Drop subjects with newlines, carriage returns or escape codes,
             # which could repaint the terminal to hide what a subject really says.
             subjects="$(

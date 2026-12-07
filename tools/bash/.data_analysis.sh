@@ -120,6 +120,7 @@ difference() {
         )"
         exit_code="${?}"
     fi
+
     # Show the differences even when diff also hit an error, since an
     # unreadable path doesn't stop it comparing the rest.
     if [[ -n "${diff_result}" ]]; then
@@ -271,6 +272,7 @@ else:
 "
         formatted="$(echo -E "${input}" | python3 -c "${script}")"
         exit_code="${?}"
+
         # echo "exit_code: ${exit_code}"
         if [[ "${exit_code}" -eq 0 ]] && [[ ! -z "${formatted}" ]]; then
             input="${formatted}"

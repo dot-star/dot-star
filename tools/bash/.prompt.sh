@@ -38,14 +38,17 @@ prompt_git() {
         if ! $(git diff --quiet --ignore-submodules --cached); then
             s+='+'
         fi
+
         # Check for unstaged changes.
         if ! $(git diff-files --quiet --ignore-submodules --); then
             s+='!'
         fi
+
         # Check for untracked files.
         if [ -n "$(git ls-files --others --exclude-standard)" ]; then
             s+='?'
         fi
+
         # Check for stashed files.
         if $(git rev-parse --verify refs/stash &>/dev/null); then
             s+='$'
@@ -61,6 +64,7 @@ if tput setaf 1 &>/dev/null; then
     tput sgr0 # reset colors
     bold=$(tput bold)
     reset=$(tput sgr0)
+
     # Solarized colors, taken from http://git.io/solarized-colors.
     black=$(tput setaf 0)
     blue=$(tput setaf 33)
@@ -103,6 +107,7 @@ fi
 
 # Set the terminal title and prompt.
 PS1="\[\033]0;\W\007\]" # working directory base name
+
 #PS1+="\[${bold}\]\n"; # newline
 PS1+="\[${bold}\]"        # newline
 PS1+="\[${userStyle}\]\u" # username
@@ -110,6 +115,7 @@ PS1+="\[${white}\] at "
 PS1+="\[${hostStyle}\]\h" # host
 PS1+="\[${white}\] in "
 PS1+="\[${green}\]\w" # working directory full path
+
 #PS1+="\$(prompt_git \"\[${white}\] on \[${violet}\]\" \"\[${blue}\]\")"; # Git repository details
 PS1+="\$(type prompt_git &> /dev/null && prompt_git \"\[${white}\] on \[${violet}\]\" \"\[${blue}\]\")" # Git repository details
 PS1+="\n"

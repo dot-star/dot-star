@@ -1,6 +1,7 @@
 # Wrap `cat' with `bat' for syntax-highlighted interactive output.
 pretty_cat() {
     local bat_cmd
+
     # Prefer `bat', falling back to Debian's renamed `batcat' binary.
     if command -v "bat" &>/dev/null; then
         bat_cmd="bat"

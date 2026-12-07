@@ -49,6 +49,7 @@ INDEX_FLAG = "--index"
 # 50-odd entries stay a small fraction of the hook's 10,000-character cap.
 INDEX_MEANING_CHARS = 60
 QUOTED_MEANING_PATTERN = re.compile(r'^"([^"]+)"')
+
 # End an unquoted meaning at the entry's first colon or sentence break.
 MEANING_END_PATTERN = re.compile(r":|\.\s")
 
@@ -399,6 +400,7 @@ def write_index(session_id: str, context: str) -> None:
     session_dir = claude_session_dir(session_id)
     if session_dir is None:
         return
+
     # Create the dir here too: SessionStart hooks run in parallel, so the dir's creator may not have run yet.
     session_dir.mkdir(parents=True, exist_ok=True)
     (session_dir / INDEX_NAME).write_text(context + "\n", encoding="utf-8")

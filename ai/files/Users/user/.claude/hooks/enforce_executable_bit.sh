@@ -36,6 +36,7 @@ is_sourced_fragment() {
 }
 
 file=$(command jq --raw-output '.tool_response.filePath // .tool_input.file_path // empty')
+
 # Bail unless it's a real, non-symlink file. chmod follows a symlink to its target.
 if [ -z "${file}" ] || [ ! -f "${file}" ] || [ -L "${file}" ]; then
     exit 0

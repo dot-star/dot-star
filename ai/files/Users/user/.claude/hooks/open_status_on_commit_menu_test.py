@@ -121,6 +121,7 @@ class StopTest(unittest.TestCase):
         state_dir = tempfile.TemporaryDirectory()
         self.addCleanup(state_dir.cleanup)
         self.state_dir = Path(state_dir.name)
+
         # Stand in for Ghostty, whose tab opens through osascript against a live window.
         self.open_status_tab = mock.Mock()
         for patcher in [

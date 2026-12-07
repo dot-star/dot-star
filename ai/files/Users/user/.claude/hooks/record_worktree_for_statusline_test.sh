@@ -201,6 +201,7 @@ assert_marker_rewrite() {
     local expected="$4"
 
     printf '%s\n' "${first}" >"${MARKER}"
+
     # Backdate the marker, so a rewrite shows as a newer change time.
     touch -t 202001010000 -- "${MARKER}"
     local before

@@ -11,6 +11,7 @@ space_position_experiment() {
 
     local name="${1}"
     local state="${2}"
+
     # Call the client by path; Hammerspoon ships it inside the app bundle rather than on PATH.
     local hammerspoon_cli="/Applications/Hammerspoon.app/Contents/Frameworks/hs/hs"
 
@@ -61,6 +62,7 @@ full_screen_follow_setting() {
 
     local name="${1}"
     local value="${2}"
+
     # Call the client by path; Hammerspoon ships it inside the app bundle rather than on PATH.
     local hammerspoon_cli="/Applications/Hammerspoon.app/Contents/Frameworks/hs/hs"
 

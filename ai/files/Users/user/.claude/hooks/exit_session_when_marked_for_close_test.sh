@@ -17,6 +17,7 @@ CLOSE_MARK="/tmp/claude/close_marks/${SESSION_ID}"
 OPEN_TURN="/tmp/claude/open_turns/${SESSION_ID}"
 STATE="/tmp/claude-state-hook/${SESSION_ID}.state"
 STOP_BLOCKED="/tmp/claude-state-hook/${SESSION_ID}.stop_blocked"
+
 # Carry a non-ASCII character, so the bash and Python fingerprints must agree on encoding.
 LAST_MESSAGE="Pick a subject: 1. Fix foo ✓"
 export CLAUDE_RUN_CLOSE_REQUESTED_MARKER="${SANDBOX}/close_requested"

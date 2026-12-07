@@ -367,6 +367,7 @@ git_browser() {
     gitk_restore_symlink
     gitk_refresh_index
     command gitk "${@}"
+
     # Reclaim the config gitk just wrote on exit.
     gitk_restore_symlink
     gitk_refresh_index
@@ -3240,9 +3241,11 @@ rc_status() {
                 unpushed=$(git rev-list --count HEAD --not "${exclude_refs[@]}" 2>/dev/null)
                 if [[ "${unpushed}" -gt 0 ]]; then
                     echo -e "\n\033[30;48;5;214m Warning \033[0m\033[38;5;214m:\033[0m There are unpushed commits: \033[1;36m${unpushed}\033[0m"
+
                     # Cap at the highest `dN` diff alias so every listed commit gets one.
                     local listing_cap
                     listing_cap="$(diff_alias_count)"
+
                     # Prefix each line with `[dN]` so the user knows which diff alias shows that commit (d1=HEAD, d2=HEAD~1, ...).
                     # `--color=always` keeps `%C(auto)` codes when piping into awk (git drops them when stdout isn't a TTY).
                     # Give the relative date its own tab-delimited column so awk can tint it by recency, the way `wt`'s worktree table does.

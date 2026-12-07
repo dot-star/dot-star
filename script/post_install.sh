@@ -1,4 +1,5 @@
 bt_push "pre-OS git config"
+
 # Configure global gitignore.
 ensure_symlink "${DOT_STAR_ROOT}/tools/version_control/.gitignore" "${HOME}/.gitignore"
 git config --global core.excludesfile "~/.gitignore"
@@ -39,12 +40,14 @@ bt_pop
 
 if [[ "${OSTYPE}" == "darwin"* ]]; then
     bt_push "darwin section"
+
     # Install brew.
     if dot_star_brew_missing; then
         /usr/bin/ruby -e "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/master/install)"
     fi
 
     bt_push "xcode license"
+
     # Accept the Xcode license before brew installs anything. An unaccepted
     # license fails every formula that shells out to `xcodebuild` (macvim --HEAD,
     # in practice) with "You have not agreed to the Xcode license."
@@ -87,6 +90,7 @@ if [[ "${OSTYPE}" == "darwin"* ]]; then
         lazygit
         less
         php@8.4
+
         # Provide `pdftoppm` and `pdfinfo`, which Claude Code shells out to when reading a PDF.
         poppler
         pyenv
@@ -104,6 +108,7 @@ if [[ "${OSTYPE}" == "darwin"* ]]; then
     )
 
     bt_push "presence checks"
+
     # Cache installed names with one fork each instead of forking
     # `brew list --versions --formula <name>` per item (~370ms each).
     installed_formulae="$(brew list --formula)"
@@ -128,6 +133,7 @@ if [[ "${OSTYPE}" == "darwin"* ]]; then
     bt_pop
 
     bt_push "fetch dispatch (bg)"
+
     # Prefetch in the background while the rest of post_install runs.
     fetch_pids=()
     if [[ ${#missing_formulae[@]} -gt 0 ]]; then
@@ -141,6 +147,7 @@ if [[ "${OSTYPE}" == "darwin"* ]]; then
     bt_pop
 
     bt_push "macvim --HEAD"
+
     # `macvim --HEAD` can't share a batch (the flag would apply to every formula).
     if ! $is_installed macvim <<<"${installed_formulae}"; then
         brew install macvim --HEAD
@@ -155,6 +162,7 @@ if [[ "${OSTYPE}" == "darwin"* ]]; then
     bt_pop
 
     bt_push "wait + install"
+
     # Wait for prefetch, then install in one shot per kind.
     if [[ ${#fetch_pids[@]} -gt 0 ]]; then
         wait "${fetch_pids[@]}"
@@ -205,6 +213,7 @@ if [[ "${OSTYPE}" == "darwin"* ]]; then
     bt_pop
 
     bt_push "macOS defaults"
+
     # Disable chime sound when power is connected.
     defaults write com.apple.PowerChime ChimeOnNoHardware -bool true
 
@@ -216,6 +225,7 @@ if [[ "${OSTYPE}" == "darwin"* ]]; then
     bt_pop
 
     bt_push "diff-highlight ln"
+
     # Use diff highlight.
     homebrew_prefix="${HOMEBREW_PREFIX:-/usr/local}"
     diff_highlight_src="${homebrew_prefix}/share/git-core/contrib/diff-highlight/diff-highlight"
@@ -241,6 +251,7 @@ elif [[ "${OSTYPE}" == "linux-gnu"* ]]; then
 fi
 
 bt_push "pip upgrade"
+
 # Skip an externally managed interpreter: its package manager ships pip and
 # overwrites anything installed over it.
 externally_managed_marker="$(python3 -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')/EXTERNALLY-MANAGED"
@@ -258,6 +269,7 @@ fi
 bt_pop
 
 bt_push "pip packages"
+
 # Install Python packages for the shell's `python3`, on every platform. Take
 # pandas with its `excel` extra: pandas ships no spreadsheet reader of its own,
 # so a bare install raises ImportError from `read_excel`, and the extra is what
@@ -282,12 +294,14 @@ fi
 bt_pop
 
 bt_push "git-delta config"
+
 # Use delta as git's pager via the repo wrapper.
 git config --global core.pager "${DOT_STAR_ROOT}/tools/version_control/git_pager.sh"
 git config --global interactive.diffFilter "delta --color-only"
 git config --global delta.keep-plus-minus-markers true
 git config --global delta.line-numbers false
 git config --global delta.navigate true
+
 # Show the file path in every hunk header box, so the file being read stays visible while scrolling a long diff; less can't pin a per-file header.
 git config --global delta.hunk-header-style "file line-number syntax"
 
@@ -299,6 +313,7 @@ fi
 
 bat_themes_dir="$("${bat_bin}" --config-dir)/themes"
 mkdir -p "${bat_themes_dir}"
+
 # Remove the link the theme's old name left behind: one broken link makes `bat cache --build` skip every custom theme, so delta would quietly fall back to stock colors.
 rm -f "${bat_themes_dir}/monokai-extended-readable-comments.tmTheme"
 ensure_symlink "${DOT_STAR_ROOT}/tools/version_control/monokai-extended-modified.tmTheme" "${bat_themes_dir}/monokai-extended-modified.tmTheme"
@@ -311,16 +326,19 @@ git config --global delta.plus-style "syntax #008000"
 bt_pop
 
 bt_push "git diff drivers"
+
 # Name the enclosing key in each JSON hunk header (`@@ ... @@ "Stop": [`). The gitattributes file install.sh symlinks binds `*.json` to this driver; without a pattern the header stays empty, since git's default funcname regex never matches an indented key. Match only the top two nesting levels so a hook edit names its event (`"Stop"`) rather than the inner `"hooks"`; git reports the last matching line above the hunk.
 git config --global diff.json.xfuncname '^[[:space:]]{0,4}"[^"]*"[[:space:]]*:[[:space:]]*[[{]'
 bt_pop
 
 bt_push "gitk ignored-settings filter"
+
 # Keep the gitk settings changed from its UI out of git status; .gitattributes binds the tracked gitk config to this filter. Set it in this repo's config only, since no other repo carries the file.
 git -C "${DOT_STAR_ROOT}" config filter.gitk-ignore-listed.clean "${DOT_STAR_ROOT}/tools/version_control/ignore_listed_gitk_settings.sh %f"
 bt_pop
 
 bt_push "vim setup"
+
 # Create backup and swap directories specified in vimrc.
 mkdir -p "$HOME/.vim/backup/"
 mkdir -p "$HOME/.vim/colors/"
@@ -337,6 +355,7 @@ ensure_symlink "${DOT_STAR_ROOT}/tools/bash/.jshintrc" "${HOME}/.jshintrc"
 bt_pop # vim setup
 
 bt_push "ghostty setup"
+
 # Create the config directory Ghostty reads at startup.
 mkdir -p "${HOME}/.config/ghostty/"
 
@@ -344,6 +363,7 @@ ensure_symlink "${DOT_STAR_ROOT}/tools/ghostty/config" "${HOME}/.config/ghostty/
 bt_pop # ghostty setup
 
 bt_push "hammerspoon setup"
+
 # Splice the shipped Hammerspoon modules into whatever init.lua the machine already has, the way the rc files get their bootstrap block, rather than linking the whole dir over it: a machine with modules of its own keeps them.
 mkdir -p "${HOME}/.hammerspoon"
 setup_bootstrap "${HOME}/.hammerspoon/init.lua" "package.path = os.getenv('HOME') .. '/.dot-star/tools/hammerspoon/?.lua;' .. package.path
@@ -395,6 +415,7 @@ else
     "${hammerspoon_cli}" -c "hs.reload()" 2>/dev/null
     echo "Hammerspoon reload sent"
 fi
+
 # Stamp even when Hammerspoon isn't running: its next launch reads the current files anyway.
 echo "${hammerspoon_checksum}" >"${hammerspoon_checksum_stamp}"
 bt_pop # hammerspoon setup

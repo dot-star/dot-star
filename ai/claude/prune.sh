@@ -18,11 +18,14 @@ printf '🟡 Pruning Claude sessions...'
 
 target_titles=("delete" "del" "d" "tmp")
 projects_dir="${HOME}/.claude/projects"
+
 # Keep the marks outside ~/.claude: Claude Code treats .claude as a protected
 # path and prompts on every write there, whatever the allow rules say.
 marks_dir="/tmp/claude/prune_marks"
+
 # Keep the kills on disk: prune runs in a window that closes right after.
 log_file="${HOME}/.claude/prune.log"
+
 # Rotate past this size into a single prune.log.1, so the log never grows unbounded.
 log_max_bytes=$((1024 * 1024))
 
@@ -75,6 +78,7 @@ is_marked_done() {
 is_print_mode_transcript() {
     local file="${1}"
     local first_type
+
     # Find the first queue-operation or user event rather than reading line 1,
     # so header lines Claude Code adds ahead of them (session-owner) don't hide it.
     first_type="$(
@@ -112,11 +116,13 @@ kill_session_processes() {
     local parent_pid
     local command_line
     session_id="$(basename "${file}" .jsonl)"
+
     # Match the id as a path segment, so `claude --resume <id>` never matches.
     while IFS= read -r pid; do
         parent_pid="$(ps -o ppid= -p "${pid}" || true)"
         if [[ "${parent_pid// /}" == "1" ]]; then
             command_line="$(ps -o args= -p "${pid}" || true)"
+
             # Clear the progress line so the log line starts at column 0.
             printf '\r\033[K🔪 Killing orphan %s of session %s: %s\n' "${pid}" "${session_id}" "${command_line}"
             printf '%s Killing orphan %s of session %s: %s\n' "$(date '+%Y-%m-%dT%H:%M:%S')" "${pid}" "${session_id}" "${command_line}" >>"${log_file}"
@@ -158,6 +164,7 @@ remove_orphan_session_dirs() {
 pruned=0
 remaining=0
 sessions=0
+
 # Scan only top-level transcripts; subagent ones under <session-id>/ go with their session.
 while IFS= read -r -d '' file; do
     # Pre-filter with grep so jq parses only the last match, not the whole transcript.

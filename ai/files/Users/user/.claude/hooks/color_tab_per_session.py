@@ -68,6 +68,7 @@ from terminal_tty import write_to_terminal
 LOG_FILE = STATE_DIR / "session_color.log"
 
 MODES = ("profile", "stripe", "tint")
+
 # Leave the pane background to the terminal, which marks the focused split by
 # its own color; a tint would override it in every Claude pane.
 DEFAULT_MODES = "stripe"
@@ -125,6 +126,7 @@ def run_osascript(script: str, action: str) -> subprocess.CompletedProcess[str]:
     if result.returncode != 0:
         stderr = result.stderr.strip()
         log(f"{action} failed (osascript exit {result.returncode}): {stderr}")
+
         # -1743 is macOS's "not authorized to send Apple events": Automation is off.
         if "-1743" in stderr or "Not authorized" in stderr:
             log("  fix: System Settings > Privacy & Security > Automation > Terminal > enable Terminal")

@@ -42,5 +42,6 @@ pretty_tail() {
     (cd "${dir}" && alias_watch_file --quiet "${name}" "clear; glow --width=\$(tput cols) ${abs}")
 }
 alias tail="pretty_tail"
+
 # Implicit `-f' so `tail_f file.md' triggers the live render without typing the flag.
 alias tail_f="pretty_tail -f"

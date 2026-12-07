@@ -12,6 +12,7 @@ safer_rm() {
     # Pick untracked files to remove with fzf when no arguments are given.
     if [[ "${#}" -eq 0 ]]; then
         untracked_files="$(git ls-files --others --exclude-standard 2>/dev/null)"
+
         # Stop when not in a git repository or there are no untracked files.
         if [[ -z "${untracked_files}" ]]; then
             echo "(no untracked files to remove)"
@@ -25,6 +26,7 @@ safer_rm() {
                     --preview="cat {}" \
                     --prompt="rm untracked: "
         )"
+
         # Stop when nothing was selected (e.g. canceled with ESC).
         if [[ -z "${selected_files}" ]]; then
             echo "(no file selected)"

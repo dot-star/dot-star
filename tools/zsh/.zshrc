@@ -295,6 +295,7 @@ zsh_startup_install_running() {
     fi
 
     read -r pid <"${marker}"
+
     # Treat a marker left by a killed run as no install.
     kill -0 "${pid}" 2>/dev/null
 }

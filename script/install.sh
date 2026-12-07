@@ -42,6 +42,7 @@ warn() {
 
     set +x
     printf '%sWARNING:%s %s\n' "${bold_yellow}" "${reset}" "${message}" >&2
+
     # Print the suggested command on its own line if provided.
     if [ -n "${suggested_command}" ]; then
         printf '    %sRun: %s%s\n' "${cyan}" "${suggested_command}" "${reset}" >&2
@@ -76,6 +77,7 @@ is_clean_tracked() {
 ensure_symlink() {
     local src="${1}"
     local dest="${2}"
+
     # Check for any symlink (working or broken) as destination.
     if [ -L "${dest}" ]; then
         local actual_src
@@ -146,6 +148,7 @@ fi
 install_lock="${HOME}/.dot-star-install.lock"
 if ! ln -s "$$" "${install_lock}" 2>/dev/null; then
     lock_holder="$(readlink "${install_lock}")"
+
     # Clear a lock whose holder died without reaching its exit trap (kill -9, a crash).
     if ! kill -0 "${lock_holder}" 2>/dev/null; then
         unlink "${install_lock}"
@@ -181,6 +184,7 @@ source "${DOT_STAR_ROOT}/script/install_sudo_checks.sh"
 bt_push "install.sh"
 
 bt_push "dot-star symlink"
+
 # Remove stray /.dot-star at filesystem root from a prior empty-HOME run.
 if [ -L "/.dot-star" ]; then
     unlink "/.dot-star"
@@ -200,6 +204,7 @@ fi
 bt_pop
 
 bt_push "claude config + dirs"
+
 # Install Claude Code settings.
 mkdir -p "${HOME}/.claude"
 ensure_symlink "${DOT_STAR}/ai/files/Users/user/.claude/settings.json" "${HOME}/.claude/settings.json"
@@ -260,10 +265,13 @@ bt_push "bootstrap snippets"
 setup_bootstrap() {
     filename="${1}"
     script="${2}"
+
     # Lead the marker lines with the file's own comment syntax, so a Lua config gets `--` where the rc files get `#`.
     comment_leader="${3:-#}"
+
     # Name the block so one file can carry several, each bracketed by its own pair of markers.
     block_name="${4:-bootstrap}"
+
     # Insert a first-time block above the first line matching this extended regex. Without an anchor the block lands at the end of the file, too late for anything the rest of the file reads.
     anchor="${5:-}"
 
@@ -383,6 +391,7 @@ drop_requires_shadowing_block() {
             print
         }
         ' "${filename}" "${filename}" >"${tmp}"
+
     # Write back through a redirect, as setup_bootstrap does, so a symlinked init.lua stays a symlink.
     cat "${tmp}" >"${filename}"
     rm -f "${tmp}"
@@ -416,6 +425,7 @@ setup_bootstrap \
 bt_pop
 
 bt_push "rc file symlinks"
+
 # Install inputrc.
 ensure_symlink "${DOT_STAR}/tools/bash/.inputrc" "${HOME}/.inputrc"
 
@@ -492,6 +502,7 @@ install_ipython
 bt_pop
 
 bt_push "post_install.sh"
+
 # TODO: Consolidate post install script into install script.
 # Run post installation script.
 source "${DOT_STAR_ROOT}/script/post_install.sh"

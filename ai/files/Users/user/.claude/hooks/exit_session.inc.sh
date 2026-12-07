@@ -4,21 +4,28 @@
 # don't execute it.
 
 prune_marks_dir="/tmp/claude/prune_marks"
+
 # Hold this word in a prune mark to close even over commits a close would
 # strand: `xx` promises to touch nothing in git, so it takes the close as asked.
 forced_close_word="force"
+
 # Hold one file per session a mid-turn `z` asked to close at turn end without
 # pruning; the close Stop hook deletes it as it closes the session.
 close_marks_dir="/tmp/claude/close_marks"
+
 # Hold one file per session whose turn is still running, so a bare `x` sent
 # mid-turn waits for that turn's work instead of killing it.
 open_turns_dir="/tmp/claude/open_turns"
+
 # Read the session's state word (busy, decision, ready) from announce_window_state.py.
 session_state_dir="/tmp/claude-state-hook"
+
 # Keep the close log outside the transcript, since prune.sh deletes that.
 close_log="${HOME}/.claude/session_close.jsonl"
+
 # Rotate past this size into a single .1 file, so the log never grows unbounded.
 close_log_max_bytes=$((1024 * 1024))
+
 # Read only the transcript's tail, since a long session runs to megabytes.
 close_log_transcript_lines=400
 

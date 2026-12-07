@@ -207,6 +207,7 @@ for helper in _resume_xtrace warn is_clean_tracked ensure_symlink; do
     awk "/^${helper}\\(\\) \\{\$/,/^}\$/" "${INSTALL}" >"${work}/${helper}.sh"
     source "${work}/${helper}.sh"
 done
+
 # Keep warn from turning xtrace on, which would flood the test output.
 DOT_STAR_PROFILE=1
 WARNINGS=()

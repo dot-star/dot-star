@@ -51,6 +51,7 @@ def run_osascript(script: str, action: str) -> subprocess.CompletedProcess[str]:
     if result.returncode != 0:
         stderr = result.stderr.strip()
         log(f"{action} failed (osascript exit {result.returncode}): {stderr}")
+
         # -1743 is macOS's "not authorized to send Apple events": Automation is off.
         if "-1743" in stderr or "Not authorized" in stderr:
             log("  fix: System Settings > Privacy & Security > Automation > Terminal > enable Terminal")
@@ -116,6 +117,7 @@ def run_hammerspoon(
     if result.returncode != 0:
         log(f"{action} failed (hs exit {result.returncode}): {result.stderr.strip()}")
         log("  fix: Hammerspoon must be running with `require('hs.ipc')` in its init.lua")
+
         # Alert only here, not on a missing client above: an installed client that can't connect is a misconfiguration.
         alert_hammerspoon_unreachable(session=session)
         return None

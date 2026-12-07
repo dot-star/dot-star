@@ -285,6 +285,7 @@ conditional_c() {
     if [[ -t 0 ]]; then
         # Keyboard input (interactive).
         param_count="${#}"
+
         # Call `clear' when no parameters are passed (e.g. c).
         if [[ "${param_count}" -eq 0 ]]; then
             clear
@@ -436,6 +437,7 @@ ask_to_create_files() {
                         response="y"
                     fi
                 fi
+
                 # echo "response: ${response}"
 
                 if [[ "${response}" =~ ^[Yy]$ ]]; then
@@ -1227,6 +1229,7 @@ pdf_remove_password() {
         if [[ $? -eq 0 ]]; then
             echo -e "${red}- ${in}"
             echo -e "${green}+ ${out}"
+
             # rm -v "${in}"
         fi
     done
@@ -1443,6 +1446,7 @@ is_ssh() {
         # Using ssh.
         return 0
     fi
+
     # Not using ssh.
     return 1
 }
@@ -1494,6 +1498,7 @@ run_watchman() {
                     2>&1
             )"
             watchman_exit_code="${?}"
+
             # set +x
         fi
 
@@ -1583,6 +1588,7 @@ run_watchman() {
 
         # echo "sleeping"
         sleep 1
+
         # echo "done sleeping"
 
         ((i += 1))
@@ -1659,6 +1665,7 @@ watch_dir() {
     # when one parameter is specified.
     elif [[ $# -eq 1 ]]; then
         loop=true
+
         # Use a glob pattern (not a regular expression) that excludes period-prefixed files which would otherwise cause
         # endless triggering. For example, using watchman-make with --pattern "**" and --run "phpunit [...]" causes a
         # cache file (".phpunit.result.cache") to be continually updated and a another execution.
@@ -1738,6 +1745,7 @@ alias_watch_file() {
         # echo "          pattern is ${pattern_to_watch}"
         pattern_to_watch_before="${pattern_to_watch}"
         pattern_to_watch_after="${pattern_to_watch/$PWD\//}"
+
         # diff_strings_like_files "${pattern_to_watch_before}" "${pattern_to_watch_after}"
 
         pattern_to_watch="${pattern_to_watch_after}"
@@ -2367,6 +2375,7 @@ git_worktree_cd() {
     local target_path="${worktree_path}"
     if [[ -n "${relative_path}" ]]; then
         target_path="${worktree_path}/${relative_path}"
+
         # Fall back to the deepest existing ancestor when the mirrored
         # subdirectory doesn't exist in the target worktree.
         while [[ ! -d "${target_path}" && "${target_path}" != "${worktree_path}" ]]; do
@@ -2426,6 +2435,7 @@ git_worktree_done() {
 
     local worktree_path
     worktree_path="$(git rev-parse --show-toplevel)"
+
     # Refuse to run from the main checkout.
     if [[ "${worktree_path}" != *"/worktrees/"* ]]; then
         echo "not inside a worktree under a worktrees/ directory"
@@ -2494,6 +2504,7 @@ git_worktree_done() {
     if [[ "${ff_status}" -ne 0 && "${ff_output}" == *"would be overwritten by merge"* ]]; then
         echo "${ff_output}"
         echo "main checkout has unrelated dirty files; stashing before FF"
+
         # Stash untracked files too: an untracked file at a path the branch
         # adds blocks the FF the same way a tracked edit does.
         if ! git stash push \
@@ -2573,6 +2584,7 @@ git_worktree_promote() {
 
     local worktree_path
     worktree_path="$(git rev-parse --show-toplevel)"
+
     # Refuse to run from the main checkout.
     if [[ "${worktree_path}" != *"/worktrees/"* ]]; then
         echo "not inside a worktree under a worktrees/ directory"
@@ -2648,6 +2660,7 @@ git_worktree_promote() {
     if [[ "${ff_status}" -ne 0 && "${ff_output}" == *"would be overwritten by merge"* ]]; then
         echo "${ff_output}"
         echo "main checkout has unrelated dirty files; stashing before FF"
+
         # Stash untracked files too: an untracked file at a path the branch
         # adds blocks the FF the same way a tracked edit does.
         if ! git stash push \
@@ -2815,12 +2828,14 @@ branch_is_absorbed() {
     fi
 
     local merged_tree
+
     # Compute the tree that merging branch into default_branch would produce.
     if ! merged_tree="$(git -C "${main_checkout}" merge-tree --write-tree "${default_branch}" "${branch}" 2>/dev/null)"; then
         return 1
     fi
 
     local default_tree
+
     # Resolve default_branch's current tree for comparison.
     if ! default_tree="$(git -C "${main_checkout}" rev-parse "${default_branch}^{tree}" 2>/dev/null)"; then
         return 1
@@ -2912,6 +2927,7 @@ repeat_wd() {
     # >> while :; do watch_dir; clear; pyenv activate myenv; python -m pytest -rP some_test.py -k "somekeyword"; done
 
     command_with_args_to_repeatedly_do="${@}"
+
     # echo "command_with_args_to_repeatedly_do: \"${command_with_args_to_repeatedly_do}\""
 
     screen_name="repeat_command_${RANDOM}"
@@ -3076,10 +3092,12 @@ alias_calendar() {
     require_jq
 
     user_date="${@}"
+
     # echo "user date: ${user_date}"
 
     if [[ -z "${user_date}" ]]; then
         user_date="$(date +"%Y-%m-%d")"
+
         # echo "user date: ${user_date}"
     fi
 
@@ -3102,12 +3120,15 @@ echo json_encode(array(
 EOF
     )"
     result="$(php -r "${code}" "${user_date}")"
+
     # echo "result: ${result}"
 
     month="$(echo "${result}" | \jq --raw-output ".month")"
+
     # echo "month: ${month}"
 
     year="$(echo "${result}" | \jq --raw-output ".year")"
+
     # echo "year: ${year}"
 
     /usr/bin/cal -m "${month}" "${year}"

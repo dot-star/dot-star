@@ -250,6 +250,7 @@ def main() -> int:
         "\n│ Reply with only the CLAUDE.md acronym table or whitelist [wl] them."
         "\n└───────────────────────────────────────────────────────────────────────"
     )
+
     # Mark the session busy for the page dots; no hook fires when Claude goes back to work.
     subprocess.run(
         [str(Path(__file__).with_name("announce_window_state.py")), "StopBlocked"],

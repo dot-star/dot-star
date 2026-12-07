@@ -139,10 +139,12 @@ def main() -> None:
     if event_name == "SessionStart":
         log(f"SessionStart: objective={objective(session=session)!r}")
         set_title(state="RUNNING", session=session)
+
         # Skip a compaction's restart, which can land mid-turn while the session is
         # still busy and another window has focus.
         if event.get("source") != "compact":
             capture_window_id(session=session)
+
             # Record the parent before the state word, whose write is what wakes Hammerspoon's redraw.
             record_fork_parent(session=session, parent_id=os.environ.get("CLAUDE_FORKED_FROM", ""))
             record_session_started(session=session)
@@ -153,6 +155,7 @@ def main() -> None:
             )
         )
         record_notification_state(session=session, event=event)
+
         # Announce only a notice that leaves the user something to do, never one like "auth_success".
         if event.get("notification_type", "") in NOTIFICATION_STATES:
             on_waiting(session=session, event=event)
