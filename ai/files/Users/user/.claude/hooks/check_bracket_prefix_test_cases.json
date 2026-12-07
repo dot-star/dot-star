@@ -1,220 +1,220 @@
 [
   {
-    "name": "bare alternative without brackets",
+    "expected": "block",
     "msg": "Want me to commit or stop?",
-    "stop": false,
-    "expected": "block"
+    "name": "bare alternative without brackets",
+    "stop": false
   },
   {
-    "name": "embedded alternative",
+    "expected": "block",
     "msg": "Should I refactor X or extract Y?",
-    "stop": false,
-    "expected": "block"
+    "name": "embedded alternative",
+    "stop": false
   },
   {
-    "name": "multi-question, only the offender flagged",
+    "expected": "block",
     "msg": "Did the test pass? Also, should I commit or amend?",
-    "stop": false,
-    "expected": "block"
+    "name": "multi-question, only the offender flagged",
+    "stop": false
   },
   {
-    "name": "illustrative example with quoted question",
+    "expected": "block",
     "msg": "Known false positive: a quoted example like \"Is the ID X or Y?\" will trigger.",
-    "stop": false,
-    "expected": "block"
+    "name": "illustrative example with quoted question",
+    "stop": false
   },
   {
-    "name": "markdown link is not an accept token",
+    "expected": "block",
     "msg": "Should I use [the docs](url) or roll my own?",
-    "stop": false,
-    "expected": "block"
+    "name": "markdown link is not an accept token",
+    "stop": false
   },
   {
-    "name": "alternative question after a fenced code block",
+    "expected": "block",
     "msg": "Here is some code:\n```bash\nfoo()\n```\nWant me to keep A or switch to B?",
-    "stop": false,
-    "expected": "block"
+    "name": "alternative question after a fenced code block",
+    "stop": false
   },
   {
-    "name": "bare commit offer without 'or'",
+    "expected": "block",
     "msg": "Want me to commit this in a worktree?",
-    "stop": false,
-    "expected": "block"
+    "name": "bare commit offer without 'or'",
+    "stop": false
   },
   {
-    "name": "bare land offer without 'or'",
+    "expected": "block",
     "msg": "Should I land it?",
-    "stop": false,
-    "expected": "block"
+    "name": "bare land offer without 'or'",
+    "stop": false
   },
   {
-    "name": "reason lists each uncovered question, trimmed, in order",
+    "expected": "block",
     "msg": "  Should I keep it or drop it?  \n\nFine.\n\n\tWant me to PUSH this?",
-    "stop": false,
-    "expected": "block",
-    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Should I keep it or drop it?\n- Want me to PUSH this?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────"
+    "name": "reason lists each uncovered question, trimmed, in order",
+    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Should I keep it or drop it?\n- Want me to PUSH this?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────",
+    "stop": false
   },
   {
-    "name": "bracket in another paragraph does not cover the question",
+    "expected": "block",
     "msg": "Should I keep it or drop it?\n\n**`[k]eep`**",
-    "stop": false,
-    "expected": "block",
-    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Should I keep it or drop it?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────"
+    "name": "bracket in another paragraph does not cover the question",
+    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Should I keep it or drop it?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────",
+    "stop": false
   },
   {
-    "name": "question outside a code span still flags, line kept whole",
+    "expected": "block",
     "msg": "Run `a or b` first. Commit or not?",
-    "stop": false,
-    "expected": "block",
-    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Run `a or b` first. Commit or not?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────"
+    "name": "question outside a code span still flags, line kept whole",
+    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Run `a or b` first. Commit or not?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────",
+    "stop": false
   },
   {
-    "name": "shouted offer lead and staging verb",
+    "expected": "block",
     "msg": "SHALL I LAND it?",
-    "stop": false,
-    "expected": "block",
-    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- SHALL I LAND it?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────"
+    "name": "shouted offer lead and staging verb",
+    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- SHALL I LAND it?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────",
+    "stop": false
   },
   {
-    "name": "unclosed backtick leaves the line unstripped",
+    "expected": "block",
     "msg": "Is it `x or y?",
-    "stop": false,
-    "expected": "block",
-    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Is it `x or y?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────"
+    "name": "unclosed backtick leaves the line unstripped",
+    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Is it `x or y?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────",
+    "stop": false
   },
   {
-    "name": "bracket with no remainder is not an accept token",
+    "expected": "block",
     "msg": "Should I commit or not? [x]",
-    "stop": false,
-    "expected": "block",
-    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Should I commit or not? [x]\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────"
+    "name": "bracket with no remainder is not an accept token",
+    "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Should I commit or not? [x]\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────",
+    "stop": false
   },
   {
-    "name": "broken span reason lists each trimmed offender",
+    "expected": "block",
     "msg": "Pick one:\n  **`[a]`**dd now\n  **`[d]`**rop later  ",
-    "stop": false,
-    "expected": "block",
-    "reason": "Your last message has bracket option(s) whose remainder sits outside the inline-code span, so the `**` renders literally (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- **`[a]`**dd now\n- **`[d]`**rop later\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only the fixed spans, remainder inside the backticks.\n└───────────────────────────────────────────────────────────────────────"
+    "name": "broken span reason lists each trimmed offender",
+    "reason": "Your last message has bracket option(s) whose remainder sits outside the inline-code span, so the `**` renders literally (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- **`[a]`**dd now\n- **`[d]`**rop later\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only the fixed spans, remainder inside the backticks.\n└───────────────────────────────────────────────────────────────────────",
+    "stop": false
   },
   {
-    "name": "broken span blocks even under the recursion guard",
+    "expected": "block",
     "msg": "Pick **`[a]`**dd",
-    "stop": true,
-    "expected": "block",
-    "reason": "Your last message has bracket option(s) whose remainder sits outside the inline-code span, so the `**` renders literally (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Pick **`[a]`**dd\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only the fixed spans, remainder inside the backticks.\n└───────────────────────────────────────────────────────────────────────"
+    "name": "broken span blocks even under the recursion guard",
+    "reason": "Your last message has bracket option(s) whose remainder sits outside the inline-code span, so the `**` renders literally (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Pick **`[a]`**dd\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only the fixed spans, remainder inside the backticks.\n└───────────────────────────────────────────────────────────────────────",
+    "stop": true
   },
   {
-    "name": "block-layout stem with bracketed options beneath",
+    "expected": "pass",
     "msg": "Want me to commit this in the worktree, or also land it?\n  **`[c]ommit`** (stay in the worktree),\n  **`[p]romote`** (keep the worktree), or\n  **`[L]and`** (tear the worktree down)?",
-    "stop": false,
-    "expected": "pass"
+    "name": "block-layout stem with bracketed options beneath",
+    "stop": false
   },
   {
-    "name": "quoted example question in backticks",
+    "expected": "pass",
     "msg": "The stem line `Want me to commit, or also land it?` has ` or ` but no `[x]` token, so the function bails.",
-    "stop": false,
-    "expected": "pass"
+    "name": "quoted example question in backticks",
+    "stop": false
   },
   {
-    "name": "compliant single-letter brackets",
+    "expected": "pass",
     "msg": "Want me to **`[c]ommit`** or **`[s]top`**?",
-    "stop": false,
-    "expected": "pass"
+    "name": "compliant single-letter brackets",
+    "stop": false
   },
   {
-    "name": "compliant multi-letter brackets",
+    "expected": "pass",
     "msg": "Want me to **`[am]end`** or **`[ad]d`** a new commit?",
-    "stop": false,
-    "expected": "pass"
+    "name": "compliant multi-letter brackets",
+    "stop": false
   },
   {
-    "name": "compliant mixed-case bracket letters",
+    "expected": "pass",
     "msg": "Should I **`[c]ommit`** or **`[L]and`** now?",
-    "stop": false,
-    "expected": "pass"
+    "name": "compliant mixed-case bracket letters",
+    "stop": false
   },
   {
-    "name": "yes/no question without 'or'",
+    "expected": "pass",
     "msg": "Did that work?",
-    "stop": false,
-    "expected": "pass"
+    "name": "yes/no question without 'or'",
+    "stop": false
   },
   {
-    "name": "statement containing 'or' but no question mark",
+    "expected": "pass",
     "msg": "I'll commit it or amend if you prefer.",
-    "stop": false,
-    "expected": "pass"
+    "name": "statement containing 'or' but no question mark",
+    "stop": false
   },
   {
-    "name": "status question names a staging verb but makes no offer",
+    "expected": "pass",
     "msg": "Did the commit land cleanly?",
-    "stop": false,
-    "expected": "pass"
+    "name": "status question names a staging verb but makes no offer",
+    "stop": false
   },
   {
-    "name": "empty message",
+    "expected": "pass",
     "msg": "",
-    "stop": false,
-    "expected": "pass"
+    "name": "empty message",
+    "stop": false
   },
   {
-    "name": "recursion guard: stop_hook_active=true",
+    "expected": "pass",
     "msg": "Want me to X or Y?",
-    "stop": true,
-    "expected": "pass"
+    "name": "recursion guard: stop_hook_active=true",
+    "stop": true
   },
   {
-    "name": "fenced code block containing 'or' is stripped",
+    "expected": "pass",
     "msg": "Here is some code:\n```bash\nif foo or bar; then echo done; fi\n```\nDid you mean that one?",
-    "stop": false,
-    "expected": "pass"
+    "name": "fenced code block containing 'or' is stripped",
+    "stop": false
   },
   {
-    "name": "indented fenced code block under a list item is stripped",
+    "expected": "pass",
     "msg": "1. Sample:\n\n   ```\n   Want me to commit or stop?\n   ```\n\nDid you mean that one?",
-    "stop": false,
-    "expected": "pass"
+    "name": "indented fenced code block under a list item is stripped",
+    "stop": false
   },
   {
-    "name": "broken span inside an indented fenced code block is stripped",
+    "expected": "pass",
     "msg": "1. Wrong shape:\n\n   ```\n   **`[d]`**rier tone\n   ```\n\nDid you mean that one?",
-    "stop": false,
-    "expected": "pass"
+    "name": "broken span inside an indented fenced code block is stripped",
+    "stop": false
   },
   {
-    "name": "unbracketed now label row over [nN] variant rows",
+    "expected": "pass",
     "msg": "👉 What next?\n  ⚡ now           (ship the build)\n　　 ├─ **`[n1]`** (ship the build to staging)\n　　 └─ **`[n2]`** (ship the build to prod)\n  ☕ **`[d]iscuss`** (talk it through first)",
-    "stop": false,
-    "expected": "pass"
+    "name": "unbracketed now label row over [nN] variant rows",
+    "stop": false
   },
   {
-    "name": "commit pick as a [cN] tree carrying subjects",
+    "expected": "pass",
     "msg": "👉 Which subject should I commit with?\n  💾 **`[c]ommit`**\n　　 ├─ **`[c1]`** Reject uploads larger than 10 MB\n　　 ├─ **`[c2]`** Cap upload size at 10 MB\n　　 └─ **`[c3]`** Fix oversized uploads crashing the handler\n  🛠️ **`[i]terate`** (rework a draft first: reply `<N> iter`)",
-    "stop": false,
-    "expected": "pass"
+    "name": "commit pick as a [cN] tree carrying subjects",
+    "stop": false
   },
   {
-    "name": "question mark only inside a code span",
+    "expected": "pass",
     "msg": "Is `x?` here or there",
-    "stop": false,
-    "expected": "pass"
+    "name": "question mark only inside a code span",
+    "stop": false
   },
   {
-    "name": "or only inside a code span",
+    "expected": "pass",
     "msg": "Use `a or b`?",
-    "stop": false,
-    "expected": "pass"
+    "name": "or only inside a code span",
+    "stop": false
   },
   {
-    "name": "bracket token inside a code span still covers its paragraph",
+    "expected": "pass",
     "msg": "Should I a or b?\n`[a]lpha`",
-    "stop": false,
-    "expected": "pass"
+    "name": "bracket token inside a code span still covers its paragraph",
+    "stop": false
   },
   {
-    "name": "question split over two lines with or ending the first",
+    "expected": "pass",
     "msg": "Should I keep this or\ndrop it?",
-    "stop": false,
-    "expected": "pass"
+    "name": "question split over two lines with or ending the first",
+    "stop": false
   }
 ]
