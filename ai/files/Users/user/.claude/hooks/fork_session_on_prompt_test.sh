@@ -69,7 +69,7 @@ do
         fi
 
         if [[ "${expected}" == "fork" ]]; then
-            echo "== Should FORK (fork alone, or fork or f followed by a task) =="
+            echo "== Should FORK (fork alone, fork or f followed by a task, or a bare miss) =="
         else
             echo "== Should PASS THROUGH (bare f, fold picks, no fork prefix, or a GitHub Actions run link) =="
         fi

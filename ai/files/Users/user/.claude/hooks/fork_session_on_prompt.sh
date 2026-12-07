@@ -3,7 +3,9 @@
 # UserPromptSubmit hook: fork the session into a new Ghostty or Terminal.app window when the
 # prompt asks for one, then block the prompt, so the parent session spends no
 # turn on it and stays where it was. `fork`, `fork <task>` or `f <task>` opens
-# a window running a clean `claude` passed the task.
+# a window running a clean `claude` passed the task. A bare `miss` (or the
+# dictated `mis`) opens one passed `miss`, so the review of what was missed
+# runs beside the session instead of costing it a turn.
 #
 # See fork_session_window.inc.sh for how the window opens.
 
@@ -43,20 +45,25 @@ fork_typed_task() {
     local task
     local start_dir
 
-    # Match `fork` alone or followed by a task, and `f` only followed by a task,
-    # case-insensitively. Leave a bare `f` alone, since it already means fold.
+    # Match `fork` alone or followed by a task, `f` only followed by a task and
+    # a bare `miss` or `mis`, case-insensitively. Leave a bare `f` alone, since
+    # it already means fold.
     prompt_lower=$(printf '%s' "${prompt}" | tr '[:upper:]' '[:lower:]')
     if [[ "${prompt_lower}" =~ ^fork([[:space:]]|$) ]]; then
         trigger_length=4
     elif [[ "${prompt_lower}" =~ ^f[[:space:]]+[^[:space:]] ]]; then
         trigger_length=1
+    elif [[ "${prompt_lower}" =~ ^miss?[[:space:]]*$ ]]; then
+        task="miss"
     else
         return 0
     fi
 
     # Strip the trigger word and the whitespace after it, keeping the task as typed.
-    task="${prompt:${trigger_length}}"
-    task="${task#"${task%%[![:space:]]*}"}"
+    if [ -z "${task:-}" ]; then
+        task="${prompt:${trigger_length}}"
+        task="${task#"${task%%[![:space:]]*}"}"
+    fi
 
     if ! start_dir=$(open_fork_window "${session_id}" "${transcript_path}" "${cwd}" "${task}"); then
         block "${start_dir}"

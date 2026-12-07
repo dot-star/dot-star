@@ -40,6 +40,26 @@
     "prompt": "f 2"
   },
   {
+    "expected": "fork",
+    "name": "miss alone",
+    "prompt": "miss"
+  },
+  {
+    "expected": "fork",
+    "name": "miss in capitals",
+    "prompt": "MISS"
+  },
+  {
+    "expected": "fork",
+    "name": "mis, the dictated spelling",
+    "prompt": "mis"
+  },
+  {
+    "expected": "fork",
+    "name": "miss followed by only spaces",
+    "prompt": "miss  "
+  },
+  {
     "expected": "pass-through",
     "name": "bare GitHub Actions run link, which stays in the session",
     "prompt": "https://github.com/foo/bar/actions/runs/1234567"
@@ -88,5 +108,15 @@
     "expected": "pass-through",
     "name": "f mid-prompt",
     "prompt": "please f add a retry to the upload"
+  },
+  {
+    "expected": "pass-through",
+    "name": "miss followed by more words",
+    "prompt": "miss the retry case"
+  },
+  {
+    "expected": "pass-through",
+    "name": "a word starting with miss",
+    "prompt": "missing retry"
   }
 ]
