@@ -2948,7 +2948,10 @@ alias bu="brew_update"
 
 curl_example() {
     set -x
-    curl -i "http://www.example.com/" |
+    curl \
+        --include \
+        --user-agent "" \
+        "http://www.example.com/" |
         head --lines=20
     set +x
 }
@@ -2956,7 +2959,10 @@ alias ce="curl_example"
 
 curl_neverssl() {
     set -x
-    curl -i "http://www.neverssl.com/" |
+    curl \
+        --include \
+        --user-agent "" \
+        "http://www.neverssl.com/" |
         head --lines=20
     set +x
 }

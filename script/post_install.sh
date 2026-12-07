@@ -43,7 +43,16 @@ if [[ "${OSTYPE}" == "darwin"* ]]; then
 
     # Install brew.
     if dot_star_brew_missing; then
-        /usr/bin/ruby -e "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/master/install)"
+        brew_installer="$(
+            curl \
+                --fail \
+                --location \
+                --show-error \
+                --silent \
+                --user-agent "" \
+                "https://raw.githubusercontent.com/Homebrew/install/master/install"
+        )"
+        /usr/bin/ruby -e "${brew_installer}"
     fi
 
     bt_push "xcode license"
