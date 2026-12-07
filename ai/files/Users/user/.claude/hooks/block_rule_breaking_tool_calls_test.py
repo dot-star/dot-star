@@ -36,6 +36,7 @@ def make_context(
     last_prompt: str | None,
     skills_since_prompt: frozenset[str],
     has_transcript: bool,
+    type_prefix_allowed: bool,
 ) -> SessionContext:
     """
     Builds a session context rooted at the fake repo.
@@ -44,6 +45,7 @@ def make_context(
     :param last_prompt: Last prompt the user typed, or None.
     :param skills_since_prompt: Skills run since that prompt (e.g. `commit`).
     :param has_transcript: Whether the hook could read a transcript.
+    :param type_prefix_allowed: Whether the repo opts into type-prefixed subjects.
     :return: The context.
     """
     return SessionContext(
@@ -53,6 +55,7 @@ def make_context(
         touched_paths=touched_paths,
         last_prompt=last_prompt,
         skills_since_prompt=skills_since_prompt,
+        type_prefix_allowed=type_prefix_allowed,
     )
 
 
@@ -61,6 +64,7 @@ PLAIN_CONTEXT = make_context(
     last_prompt="fix the bug",
     skills_since_prompt=frozenset(),
     has_transcript=True,
+    type_prefix_allowed=False,
 )
 
 
@@ -195,6 +199,7 @@ class GitAddTest(unittest.TestCase):
             last_prompt=None,
             skills_since_prompt=frozenset(),
             has_transcript=True,
+            type_prefix_allowed=False,
         )
         self.assertEqual(verdict_for(command="git add sub", context=context), "ask")
 
@@ -221,6 +226,7 @@ class GitAddTest(unittest.TestCase):
             last_prompt=None,
             skills_since_prompt=frozenset(),
             has_transcript=True,
+            type_prefix_allowed=False,
         )
         self.assertIsNone(
             verdict_for(command="git status && (cd /other && make) && git add edited.py", context=context)
@@ -250,6 +256,7 @@ class GitAddTest(unittest.TestCase):
             last_prompt=None,
             skills_since_prompt=frozenset(),
             has_transcript=True,
+            type_prefix_allowed=False,
         )
         self.assertIsNone(verdict_for(command="git -C sub add edited.py", context=context))
 
@@ -264,6 +271,7 @@ class GitAddTest(unittest.TestCase):
             last_prompt=None,
             skills_since_prompt=frozenset(),
             has_transcript=True,
+            type_prefix_allowed=False,
         )
         self.assertIsNone(verdict_for(command="git status && cd /other && git add edited.py", context=context))
 
@@ -287,6 +295,7 @@ class GitAddTest(unittest.TestCase):
             last_prompt=None,
             skills_since_prompt=frozenset(),
             has_transcript=False,
+            type_prefix_allowed=False,
         )
         self.assertIsNone(verdict_for(command="git add other.py", context=context))
 
@@ -407,9 +416,31 @@ class CommitMessageTest(unittest.TestCase):
 
     def test_quotes_offending_text(self) -> None:
         """Ensure find_text_problems quotes the characters that break each rule."""
-        problems = find_text_problems(subject="chore(x): Clean up.", text="chore(x): Clean up.")
+        problems = find_text_problems(
+            subject="chore(x): Clean up.",
+            text="chore(x): Clean up.",
+            type_prefix_allowed=False,
+        )
         self.assertTrue(any("`chore(x):`" in problem for problem in problems))
         self.assertTrue(any("period" in problem for problem in problems))
+
+    def test_allows_type_prefix_where_repo_opts_in(self) -> None:
+        """Ensure decide_bash lets a type prefix through only where the repo opts in, still checking the rest."""
+        context = make_context(
+            touched_paths=frozenset(["/repo/edited.py"]),
+            last_prompt="fix the bug",
+            skills_since_prompt=frozenset(),
+            has_transcript=True,
+            type_prefix_allowed=True,
+        )
+        for command in (
+            'git commit -m "Fix: Add retry cap"',
+            'gh pr create --title "Fix(EN-123): Add retry cap" --body "Body"',
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(verdict_for(command=command, context=context))
+
+        self.assertEqual(verdict_for(command='git commit -m "Fix: Add retry cap."', context=context), "deny")
 
 
 class CommitSkillTest(unittest.TestCase):
@@ -422,6 +453,7 @@ class CommitSkillTest(unittest.TestCase):
             last_prompt="c",
             skills_since_prompt=frozenset(),
             has_transcript=True,
+            type_prefix_allowed=False,
         )
         self.assertEqual(verdict_for(command='git commit -m "Add cap"', context=context), "deny")
 
@@ -432,6 +464,7 @@ class CommitSkillTest(unittest.TestCase):
             last_prompt="c",
             skills_since_prompt=frozenset(["commit"]),
             has_transcript=True,
+            type_prefix_allowed=False,
         )
         self.assertIsNone(verdict_for(command='git commit -m "Add cap"', context=context))
 
@@ -442,6 +475,7 @@ class CommitSkillTest(unittest.TestCase):
             last_prompt="c2",
             skills_since_prompt=frozenset(),
             has_transcript=True,
+            type_prefix_allowed=False,
         )
         self.assertIsNone(verdict_for(command='git commit -m "Add cap"', context=context))
 

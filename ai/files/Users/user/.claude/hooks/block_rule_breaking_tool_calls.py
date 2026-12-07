@@ -19,6 +19,7 @@ Usage:
 """
 
 import json
+import subprocess
 import sys
 from collections.abc import Iterator
 from typing import Any
@@ -118,6 +119,41 @@ def string_field(
         return ""
 
 
+def allows_type_prefix(cwd: str) -> bool:
+    """
+    Returns whether the repo at the cwd opts into type-prefixed commit subjects.
+
+    Read from repo-local git config, so the repos needing it stay out of this public file.
+
+    :param cwd: Directory the session is in.
+    :return: True when `dotstar.commitTypePrefix` is true there.
+    """
+    if not cwd:
+        return False
+
+    try:
+        result = subprocess.run(
+            [
+                "git",
+                "-C",
+                cwd,
+                "config",
+                "--type=bool",
+                "--get",
+                "dotstar.commitTypePrefix",
+            ],
+            # Read an unset key as a no; git exits 1 for it, which is no error here.
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+    return result.stdout.strip() == "true"
+
+
 def build_context(
     payload: dict[str, Any],
     needs_transcript: bool,
@@ -146,6 +182,7 @@ def build_context(
             touched_paths=frozenset(),
             last_prompt=None,
             skills_since_prompt=frozenset(),
+            type_prefix_allowed=allows_type_prefix(cwd=cwd),
         )
 
     # Leave out the in-flight call, which the transcript may already hold, so it never vouches for itself.
@@ -190,6 +227,7 @@ def build_context(
         touched_paths=touched_paths_from_tool_calls(calls=calls),
         last_prompt=last_prompt,
         skills_since_prompt=frozenset(skills),
+        type_prefix_allowed=allows_type_prefix(cwd=cwd),
     )
 
 

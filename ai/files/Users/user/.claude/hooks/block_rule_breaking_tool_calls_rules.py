@@ -9,6 +9,8 @@ Each rule started as prose in `~/.claude/CLAUDE.md`, a style guide or a memory:
 
 - Commit subjects and PR titles keep the commit-message style (no em dash,
   no trailing period, no type prefix, no Claude trailer, a verb leading).
+  A repo whose house style leads with a type prefix opts out of that one
+  check through `git config dotstar.commitTypePrefix true`.
 - `git add` names its paths; the blanket forms are denied and a path this
   session never touched gets a prompt.
 - A command never leads with `cd`.
@@ -290,6 +292,7 @@ class SessionContext:
     touched_paths: frozenset[str]
     last_prompt: str | None
     skills_since_prompt: frozenset[str]
+    type_prefix_allowed: bool
 
 
 def decide_bash(
@@ -529,7 +532,7 @@ def check_simple_command(
             )
         )
     elif invocation.program == "gh":
-        decisions.extend(check_gh(arguments=invocation.arguments, simple=simple, parsed=parsed))
+        decisions.extend(check_gh(arguments=invocation.arguments, simple=simple, parsed=parsed, context=context))
 
     return decisions
 
@@ -924,7 +927,11 @@ def check_git_commit(
         )
 
     if message is not None:
-        problems = find_text_problems(subject=first_line(text=message), text=message)
+        problems = find_text_problems(
+            subject=first_line(text=message),
+            text=message,
+            type_prefix_allowed=context.type_prefix_allowed,
+        )
         if problems:
             decisions.append(text_problems_deny(kind="Commit message", problems=problems))
 
@@ -1061,12 +1068,14 @@ def first_line(text: str) -> str:
 def find_text_problems(
     subject: str,
     text: str,
+    type_prefix_allowed: bool,
 ) -> list[str]:
     """
     Returns each commit-style rule a subject and its full text break, quoting the offending characters.
 
     :param subject: Commit subject or PR title.
     :param text: Subject plus any body.
+    :param type_prefix_allowed: Whether the repo's house style leads subjects with a type prefix.
     :return: One line per broken rule, empty when the text passes.
     """
     problems: list[str] = []
@@ -1081,7 +1090,7 @@ def find_text_problems(
         problems.append(f"subject ends in a period: `{subject[-20:]}`")
 
     prefix = TYPE_PREFIX_PATTERN.match(subject)
-    if prefix is not None:
+    if prefix is not None and not type_prefix_allowed:
         problems.append(f"subject opens with a type prefix: `{prefix.group(0).strip()}`")
 
     for pattern in CLAUDE_TRAILER_PATTERNS:
@@ -1181,6 +1190,7 @@ def check_gh(
     arguments: Sequence[str],
     simple: SimpleCommand,
     parsed: ParsedCommand,
+    context: SessionContext,
 ) -> list[Decision]:
     """
     Returns a deny when `gh pr create` or `gh pr edit` sets a title or body breaking the commit style.
@@ -1188,6 +1198,7 @@ def check_gh(
     :param arguments: Words after `gh`.
     :param simple: Simple command, for a heredoc fed to `--body-file -`.
     :param parsed: Whole parsed command, for heredoc bodies.
+    :param context: Session state.
     :return: Verdicts reached, possibly empty.
     """
     positionals: list[str] = []
@@ -1230,12 +1241,20 @@ def check_gh(
 
     decisions: list[Decision] = []
     if title is not None:
-        problems = find_text_problems(subject=title.strip(), text=title)
+        problems = find_text_problems(
+            subject=title.strip(),
+            text=title,
+            type_prefix_allowed=context.type_prefix_allowed,
+        )
         if problems:
             decisions.append(text_problems_deny(kind="PR title", problems=problems))
 
     if body is not None:
-        problems = find_text_problems(subject="", text=body)
+        problems = find_text_problems(
+            subject="",
+            text=body,
+            type_prefix_allowed=context.type_prefix_allowed,
+        )
         if problems:
             decisions.append(text_problems_deny(kind="PR body", problems=problems))
 
