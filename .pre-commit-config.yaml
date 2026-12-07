@@ -36,6 +36,27 @@ repos:
         files: ^ai/(contexts/|files/Users/user/\.claude/(hooks/remind_style_guide|styles/))
         pass_filenames: false
 
+      - id: check-bracket-prefix-tests
+        name: check bracket prefix tests
+        language: system
+        entry: bash ai/files/Users/user/.claude/hooks/check_bracket_prefix_test.sh
+        files: ^ai/files/Users/user/\.claude/hooks/check_bracket_prefix
+        pass_filenames: false
+
+      - id: load-claude-md-supplementals-on-prompt-tests
+        name: load CLAUDE.md supplementals on prompt tests
+        language: system
+        entry: bash ai/files/Users/user/.claude/hooks/load_claude_md_supplementals_on_prompt_test.sh
+        files: ^ai/files/Users/user/\.claude/hooks/load_claude_md_supplementals(\.inc\.sh|_on_prompt)
+        pass_filenames: false
+
+      - id: warn-when-personal-context-untracked-tests
+        name: warn when personal context untracked tests
+        language: system
+        entry: bash ai/files/Users/user/.claude/hooks/warn_when_personal_context_untracked_test.sh
+        files: ^ai/files/Users/user/\.claude/hooks/warn_when_personal_context_untracked
+        pass_filenames: false
+
       - id: shfmt
         name: shfmt
         language: golang

@@ -31,14 +31,17 @@ Compatibility targets: macOS and Ubuntu (`script/post_install.sh` branches on `$
 - Lint (matches CI in `.github/workflows/lint.yml`): `pre-commit run --all-files`. The hooks (see `.pre-commit-config.yaml`):
   - `black` over Python
   - changed-lines style checks (`script/check_changed_lines_style.py`): style rules no formatter covers, reported only on lines the commit adds, plus their test suite; `--all-lines` sizes the existing backlog
+  - `check_bracket_prefix` hook test suite
   - commit identity test suite (`tools/version_control/check_commit_identity_is_real_test.sh`); the check itself blocks a test identity (`test` in the name, an `example.com` email) in every repo through the global `pre-commit` hook `script/post_install.sh` sets
   - doc pointers check (`script/check_doc_pointers_resolve.sh`): every on-demand doc a tracked markdown file points at exists
+  - `load_claude_md_supplementals_on_prompt` hook test suite
   - `pyright` for the one rule `ty` lacks: reject bare generics (`dict`, `list`) that strict Pylance flags
   - `remind_style_guide` hook test suite
   - `ruff-check` over Python
   - settings test suite
   - `shfmt` over shell files
   - `ty` for Python type checking
+  - `warn_when_personal_context_untracked` hook test suite
   - `zizmor` for GitHub Actions security
 - Python version: `.python-version` at the repository root is the single source. CI reads it via `actions/setup-python`, and `ty` picks it up through `uv`; `[tool.ty.environment]` in `pyproject.toml` would be overridden by `uv`, so don't set the version there.
 - Run the self-contained automated tests, one per script: `find . -name '*_test.sh' -o -name '*_test.py'` lists them, `bash <path>` or `python <path>` runs one.
