@@ -266,5 +266,46 @@ class AgentPromptTest(unittest.TestCase):
         self.assertEqual(self.state(), "busy")
 
 
+class WindowRecordTest(unittest.TestCase):
+    """Test the window record `main` rewrites when the user submits a prompt."""
+
+    def setUp(self) -> None:
+        state_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(state_dir.cleanup)
+        self.state_dir = Path(state_dir.name)
+        self.capture_window_id = mock.Mock()
+
+        for patcher in [
+            mock.patch.object(announce_window_state_models, "STATE_DIR", self.state_dir),
+            mock.patch.object(announce_window_state_records, "STATE_DIR", self.state_dir),
+            mock.patch.object(announce_window_state, "log"),
+            mock.patch.object(announce_window_state, "capture_window_id", self.capture_window_id),
+            mock.patch.object(announce_window_state_records, "withdraw_notification"),
+            mock.patch.object(announce_window_state_records, "flag_attention"),
+        ]:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def submit_prompt(self) -> None:
+        """Runs the hook on a UserPromptSubmit event for `SESSION_ID`."""
+        payload = json.dumps({"session_id": SESSION_ID})
+        with (
+            mock.patch.object(sys, "argv", ["announce_window_state.py", "UserPromptSubmit"]),
+            mock.patch.object(sys, "stdin", io.StringIO(payload)),
+        ):
+            announce_window_state.main()
+
+    def test_recaptures_a_missing_window_record(self) -> None:
+        """Ensure main captures the window again when the session's window record is gone."""
+        self.submit_prompt()
+        self.capture_window_id.assert_called_once()
+
+    def test_keeps_a_window_record_on_file(self) -> None:
+        """Ensure main leaves the window record alone when one is already on file."""
+        (self.state_dir / f"{SESSION_ID}.window").write_text("1234 com.example.terminal")
+        self.submit_prompt()
+        self.capture_window_id.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

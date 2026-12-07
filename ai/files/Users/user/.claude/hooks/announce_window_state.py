@@ -177,6 +177,11 @@ def main() -> None:
     elif event_name == "SubagentStop":
         record_agent_stopped(session=session, event=event)
     elif event_name == "UserPromptSubmit":
+        # Rewrite a window record gone missing mid-session. The user just typed in this tab, so the focused window is the session's own.
+        if not session.window_file.exists():
+            log(f"window record missing for session {session.id}; recapturing")
+            capture_window_id(session=session)
+
         record_prompt_submitted(session=session)
 
 
