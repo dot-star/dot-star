@@ -18,10 +18,11 @@
 -
   -
   -
-  - A person's name is a list entry like any other, but naming only values and tokens let one slip into a subject as if it were a new kind of thing. The log also travels further than the diff (`git log` on a shared screen, a status line), so a name kept to the diff stays out of view.
+  - In a change that only adds to a list, the entry looks like the whole point, so cutting it feels like emptying the subject. The diff still carries the entry; the subject only has to say a list grew.
     -
     -
   - A digit is the easiest diff-carried value to spot by eye, so the rule becomes a scan of the draft instead of a judgment recalled from memory.
+- A name is personal data, not a detail cut for brevity: framed as brevity, it lost to a descriptive subject whenever the change was about that person. History is permanent and a pushed repo is public. The log also travels further than the diff (`git log` on a shared screen, a status line), so a name kept to the diff stays out of view.
 - A subject naming the means hides the reason: `Menlo` reads as taste, so a later reader swaps in another font and reintroduces the jitter the switch fixed. The property is what has to survive, so it's what the log should carry.
 -
   -
