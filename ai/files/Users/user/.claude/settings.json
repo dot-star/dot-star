@@ -280,6 +280,10 @@
             "type": "command"
           },
           {
+            "command": "${HOME}/.claude/hooks/warn_when_repo_marked_bare.sh",
+            "type": "command"
+          },
+          {
             "command": "${HOME}/.claude/hooks/announce_window_state.py SessionStart",
             "type": "command"
           },
