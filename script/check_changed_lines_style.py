@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-Check the lines a commit adds against the style rules no formatter enforces.
+Check files against the style rules no formatter enforces.
 
 Each rule set comes from a style guide (`ai/contexts/code-style.md`,
-`ai/files/Users/user/.claude/styles/shell-style.md`). Only findings touching an
-added line are reported, so existing code that predates a rule never blocks a
-commit and nothing gets bulk-rewritten; the touched-code-self-heals principle
-ratchets it as edits come through.
+`ai/files/Users/user/.claude/styles/shell-style.md`). A rule whose backlog is
+cleared reports every line of a file. A rule with a backlog left reports only
+findings touching an added line, so code that predates it never blocks a
+commit; the touched-code-self-heals principle ratchets it as edits come through.
 
 Added lines come from the staged diff, or from the range pre-commit names in
 `PRE_COMMIT_FROM_REF`/`PRE_COMMIT_TO_REF` when it runs with `--from-ref`.
-A run with neither fails rather than passing files it never read.
+A run needing them with neither fails rather than passing files it never read.
 
 Usage:
     check_changed_lines_style.py --rule-set=<name> [--all-lines] <file>...
@@ -99,6 +99,20 @@ RULE_SETS: dict[str, RuleSet] = {
     ),
 }
 
+# Report these rules on every line of a file: the repo holds no hit of theirs, so any finding is new.
+# Leave out a rule whose backlog stands; it reports only added lines.
+FULL_FILE_RULES = frozenset(
+    {
+        CAP_RULE,
+        DEFAULT_RULE,
+        GAP_RULE,
+        LOCAL_RULE,
+        MARKDOWN_JSON_RULE,
+        ONE_LINER_RULE,
+        ONE_PER_LINE_RULE,
+    }
+)
+
 HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 
@@ -184,6 +198,18 @@ def read_added_lines(
     return parse_added_lines(diff=read_diff(path=path))
 
 
+def changed_lines_rules(
+    rule_set: RuleSet,
+) -> frozenset[str]:
+    """
+    Returns the rules in a rule set that report only on added lines.
+
+    :param rule_set: The rule set to run.
+    :return: Its rule ids outside `FULL_FILE_RULES`.
+    """
+    return rule_set.rules - FULL_FILE_RULES
+
+
 def lacks_added_lines_source(
     paths: list[str],
 ) -> bool:
@@ -210,14 +236,16 @@ def check_file(
     path: str,
     checker: Callable[[list[str]], list[Finding]],
     all_lines: bool,
+    full_file_only: bool,
 ) -> list[Finding]:
     """
     Returns the findings in `path` worth reporting.
 
     :param path: File to check.
     :param checker: Rule set to run over the file's lines.
-    :param all_lines: True reports every finding; False only those touching an added line.
-    :return: Findings to print.
+    :param all_lines: True reports every finding; False keeps a changed-lines rule's only where it touches an added line.
+    :param full_file_only: True drops every changed-lines finding, for a run with no added lines to judge them by.
+    :return: Findings to print, ordered by line.
     """
     try:
         text = Path(path).read_text(encoding="utf-8")
@@ -228,11 +256,24 @@ def check_file(
     findings = checker(lines)
     if all_lines:
         return findings
-    added = read_added_lines(path=path)
+
     kept: list[Finding] = []
+    pending: list[Finding] = []
     for finding in findings:
-        if finding.touches(line_numbers=added):
+        if finding.rule in FULL_FILE_RULES:
             kept.append(finding)
+        elif full_file_only:
+            continue
+        else:
+            pending.append(finding)
+
+    if pending:
+        added = read_added_lines(path=path)
+        for finding in pending:
+            if finding.touches(line_numbers=added):
+                kept.append(finding)
+
+    kept.sort(key=lambda finding: finding.first_line)
     return kept
 
 
@@ -240,27 +281,42 @@ def main() -> int:
     """
     Runs one rule set over the named files and prints each finding.
 
-    :return: Exit status: 2 when nothing could count as added, 1 when any finding was printed, else 0.
+    :return: Exit status: 2 when a changed-lines rule had no added lines to judge, 1 when any finding was printed, else 0.
     """
     parser = argparse.ArgumentParser()
     parser.add_argument("--rule-set", choices=sorted(RULE_SETS), required=True)
     parser.add_argument("--all-lines", action="store_true")
     parser.add_argument("paths", nargs="*")
     args = parser.parse_args()
-    checker = RULE_SETS[args.rule_set].checker
-    if not args.all_lines and lacks_added_lines_source(paths=args.paths):
+    rule_set = RULE_SETS[args.rule_set]
+    pending_rules = changed_lines_rules(rule_set=rule_set)
+    if args.all_lines:
+        missing_source = False
+    elif pending_rules:
+        missing_source = lacks_added_lines_source(paths=args.paths)
+    else:
+        missing_source = False
+
+    found_any = False
+    for path in args.paths:
+        for finding in check_file(
+            path=path,
+            checker=rule_set.checker,
+            all_lines=args.all_lines,
+            full_file_only=missing_source,
+        ):
+            found_any = True
+            print(f"{path}:{finding.first_line}: [{finding.rule}] {finding.message}")
+
+    if missing_source:
+        named = ", ".join(f'"{rule}"' for rule in sorted(pending_rules))
         print(
-            "Nothing staged and no ref range, so no line counts as added."
+            f"Nothing staged and no ref range, so {named} checked nothing."
             ' Run pre-commit with "--from-ref" and "--to-ref", or pass "--all-lines".',
             file=sys.stderr,
         )
         return 2
-    found_any = False
-    for path in args.paths:
-        for finding in check_file(path=path, checker=checker, all_lines=args.all_lines):
-            found_any = True
-            print(f"{path}:{finding.first_line}: [{finding.rule}] {finding.message}")
-    if found_any:
+    elif found_any:
         return 1
     else:
         return 0

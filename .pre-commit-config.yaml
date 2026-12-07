@@ -95,7 +95,7 @@ repos:
         pass_filenames: false
 
       - id: changed-lines-shell
-        name: shell style on changed lines
+        name: shell style
         language: system
         entry: python3 script/check_changed_lines_style.py --rule-set=shell
         types: [shell]
@@ -108,19 +108,19 @@ repos:
         types: [markdown]
 
       - id: changed-lines-python
-        name: Python signatures on changed lines
+        name: Python signatures
         language: system
         entry: python3 script/check_changed_lines_style.py --rule-set=python
         types: [python]
 
       - id: changed-lines-comments-python
-        name: Python comment gaps and length on changed lines
+        name: Python comment gaps and length
         language: system
         entry: python3 script/check_changed_lines_style.py --rule-set=comments-python
         types: [python]
 
       - id: changed-lines-comments-shell
-        name: shell comment gaps and length on changed lines
+        name: shell comment gaps and length
         language: system
         entry: python3 script/check_changed_lines_style.py --rule-set=comments-shell
         types: [shell]

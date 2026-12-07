@@ -82,18 +82,20 @@ class StagedRunTest(unittest.TestCase):
 
     def run_check(
         self,
+        rule_set: str,
         path: str,
         extra_args: list[str],
     ) -> subprocess.CompletedProcess[str]:
         """
-        Runs the shell rule set over one file in the repository.
+        Runs one rule set over one file in the repository.
 
+        :param rule_set: Rule set to run (e.g. "shell").
         :param path: Repo-relative file to check (e.g. "foo.sh").
         :param extra_args: Flags placed before the path (e.g. ["--all-lines"]).
         :return: The finished process.
         """
         return subprocess.run(
-            ["python3", str(SCRIPT_PATH), "--rule-set=shell", *extra_args, path],
+            ["python3", str(SCRIPT_PATH), f"--rule-set={rule_set}", *extra_args, path],
             capture_output=True,
             check=False,
             cwd=self.repo,
@@ -102,20 +104,48 @@ class StagedRunTest(unittest.TestCase):
         )
 
     def test_reports_only_the_staged_addition(self) -> None:
-        """Ensure the check passes old violations and reports the one a staged edit adds."""
+        """Ensure a changed-lines rule passes old violations and reports the one a staged edit adds."""
+        script = self.repo / "foo.sh"
+        script.write_text("curl -s a\n", encoding="utf-8")
+        self.git("add", "foo.sh")
+        self.git("commit", "--quiet", "--message", "Add foo")
+        script.write_text("curl -s a\ncurl -s b\n", encoding="utf-8")
+        self.git("add", "foo.sh")
+
+        result = self.run_check(rule_set="shell", path="foo.sh", extra_args=[])
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(
+            result.stdout.splitlines(),
+            ['foo.sh:2: [shell-curl-user-agent] set `--user-agent` on `curl` (`--user-agent ""` drops the header)'],
+        )
+
+    def test_reports_a_full_file_rule_on_an_untouched_line(self) -> None:
+        """Ensure a full-file rule reports a committed violation the staged edit never touched."""
         script = self.repo / "foo.sh"
         script.write_text("f() {\n    local a b\n}\n", encoding="utf-8")
         self.git("add", "foo.sh")
         self.git("commit", "--quiet", "--message", "Add foo")
-        script.write_text("f() {\n    local a b\n    local c d\n}\n", encoding="utf-8")
+        script.write_text("f() {\n    local a b\n}\necho hi\n", encoding="utf-8")
         self.git("add", "foo.sh")
 
-        result = self.run_check(path="foo.sh", extra_args=[])
+        result = self.run_check(rule_set="shell", path="foo.sh", extra_args=[])
+
+        self.assertEqual(
+            result.stdout.splitlines(), ["foo.sh:2: [shell-one-local-per-line] declare one variable per `local`"]
+        )
+
+    def test_runs_a_full_file_rule_set_without_added_lines(self) -> None:
+        """Ensure a rule set with only full-file rules reports with nothing staged and no ref range."""
+        script = self.repo / "foo.sh"
+        script.write_text("x=1\n# Set y.\ny=2\n", encoding="utf-8")
+        self.git("add", "foo.sh")
+        self.git("commit", "--quiet", "--message", "Add foo")
+
+        result = self.run_check(rule_set="comments-shell", path="foo.sh", extra_args=[])
 
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(
-            result.stdout.splitlines(), ["foo.sh:3: [shell-one-local-per-line] declare one variable per `local`"]
-        )
+        self.assertEqual(result.stderr, "")
 
     def test_all_lines_reports_the_backlog(self) -> None:
         """Ensure --all-lines reports a committed violation nothing staged touches."""
@@ -124,30 +154,31 @@ class StagedRunTest(unittest.TestCase):
         self.git("add", "foo.sh")
         self.git("commit", "--quiet", "--message", "Add foo")
 
-        backlog = self.run_check(path="foo.sh", extra_args=["--all-lines"])
+        backlog = self.run_check(rule_set="shell", path="foo.sh", extra_args=["--all-lines"])
 
         self.assertEqual(backlog.returncode, 1)
 
     def test_fails_when_nothing_counts_as_added(self) -> None:
-        """Ensure a run with nothing staged and no ref range fails instead of passing unread files."""
+        """Ensure a changed-lines rule with nothing staged and no ref range fails instead of passing unread files."""
         script = self.repo / "foo.sh"
-        script.write_text("f() {\n    local a b\n}\n", encoding="utf-8")
+        script.write_text("curl -s a\n", encoding="utf-8")
         self.git("add", "foo.sh")
         self.git("commit", "--quiet", "--message", "Add foo")
 
-        result = self.run_check(path="foo.sh", extra_args=[])
+        result = self.run_check(rule_set="shell", path="foo.sh", extra_args=[])
 
         self.assertEqual(result.returncode, 2)
+        self.assertIn("shell-curl-user-agent", result.stderr)
         self.assertIn("--from-ref", result.stderr)
 
     def test_reads_added_lines_from_the_ref_range(self) -> None:
         """Ensure a ref range reports the line its commits add, with nothing staged."""
         script = self.repo / "foo.sh"
-        script.write_text("f() {\n    local a b\n}\n", encoding="utf-8")
+        script.write_text("curl -s a\n", encoding="utf-8")
         self.git("add", "foo.sh")
         self.git("commit", "--quiet", "--message", "Add foo")
-        script.write_text("f() {\n    local a b\n    local c d\n}\n", encoding="utf-8")
-        self.git("commit", "--quiet", "--all", "--message", "Add second local")
+        script.write_text("curl -s a\ncurl -s b\n", encoding="utf-8")
+        self.git("commit", "--quiet", "--all", "--message", "Add second curl")
         environment = isolated_environment()
         environment["PRE_COMMIT_FROM_REF"] = "HEAD~1"
         environment["PRE_COMMIT_TO_REF"] = "HEAD"
@@ -162,7 +193,8 @@ class StagedRunTest(unittest.TestCase):
         )
 
         self.assertEqual(
-            result.stdout.splitlines(), ["foo.sh:3: [shell-one-local-per-line] declare one variable per `local`"]
+            result.stdout.splitlines(),
+            ['foo.sh:2: [shell-curl-user-agent] set `--user-agent` on `curl` (`--user-agent ""` drops the header)'],
         )
 
 
