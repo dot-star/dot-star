@@ -82,6 +82,7 @@ Generated from this file, so the index can't drift from it; one parse per sessio
 -
 -
 -
+- Graphviz places the nodes and routes the edges itself, so a graph with cycles or crossings stays readable where hand-placed glyphs tangle. `-Gdpi=144` is the Retina density the Workflow screenshot rule asks for; `dot` defaults to 72, which renders blurry.
 -
 -
 - Signal lights read faster than `✓`/`✗` when scanning down a column, and `🟡` gives an in-between cell (a "may miss it") a value of its own instead of forcing it to pass or fail.
