@@ -14,8 +14,6 @@ CLAUDE_SUPPLEMENTAL_CAP_BYTES=10000
 # already gone.
 CLAUDE_SUPPLEMENTAL_WARN_BYTES=9000
 
-# Echo a context file's `claude-mention` keywords (the text between
-# "claude-mention:" and "-->"), or nothing when the file carries no marker.
 # List keywords one per line inside a single marker block for readable diffs:
 #     <!-- claude-mention:
 #         deploy
@@ -32,13 +30,23 @@ CLAUDE_SUPPLEMENTAL_WARN_BYTES=9000
 # Space both sides of the "#" to comment; "C#" and "#hashtag" stay keywords.
 # Emit one comma-separated string either way; splitting and matching is the
 # caller's job.
-claude_supplemental_mention_keyword() {
-    local file="$1"
 
-    # Skip an unreadable entry (a dangling symlink to a doc not yet created)
-    # so one stale link can't abort the `set -e` prompt hook and block every
-    # prompt.
-    if [ ! -r "${file}" ]; then
+# Echo "<file><tab><keywords>" for each given context file carrying a
+# `claude-mention` marker, in argument order, reading them all in one awk pass.
+claude_supplemental_mention_keywords() {
+    local file
+    local readable_files=()
+
+    for file in "$@"; do
+        # Skip an unreadable entry (a dangling symlink to a doc not yet created)
+        # so one stale link can't abort the `set -e` prompt hook and block every
+        # prompt.
+        if [ -r "${file}" ]; then
+            readable_files+=("${file}")
+        fi
+    done
+
+    if [ "${#readable_files[@]}" -eq 0 ]; then
         return 0
     fi
 
@@ -58,6 +66,19 @@ claude_supplemental_mention_keyword() {
             if (t != "") {
                 out = (out == "" ? t : out "," t)
             }
+        }
+        function flush() {
+            if (out != "") {
+                print current "\t" out
+            }
+        }
+
+        # Start each file with fresh state; a block left open never spans files.
+        FNR == 1 {
+            flush()
+            current = FILENAME
+            out = ""
+            collecting = 0
         }
 
         # Collect keyword lines until the block closes with "-->".
@@ -86,8 +107,8 @@ claude_supplemental_mention_keyword() {
             }
         }
 
-        END { print out }
-    ' "${file}"
+        END { flush() }
+    ' "${readable_files[@]}"
 }
 
 # Echo the <name> of every SessionStart entry in settings.json that runs this
