@@ -136,6 +136,7 @@
 
   -
   -
+    - The row reads the same in both places, yet only a main-checkout commit lands on local master at once; the location tells the user which of the two a `c` will do before they pick it.
   -
     -
     -

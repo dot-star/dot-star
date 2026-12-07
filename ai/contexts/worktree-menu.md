@@ -94,7 +94,7 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
       >   ✅ 1 of 3: Add foo parser
       >    │
       >    │ 🛠️ **`[i]terate`** (no commit + keep iterating)
-      >    │ 💾 **`[c]ommit`**  (commit 2 of 3, or both + keep iterating)
+      >    │ 💾 **`[c]ommit`**  (commit in worktree: 2 of 3, or both + keep iterating)
       >    │    ├─ 👉 2 of 3: Bar cleanup
       >    │    │  │  `bar.py`: staged 1 file (+7 -6; `c2` to view)
       >    │    │  ├─ **`[c1]`** Drop unused bar helpers
@@ -105,7 +105,7 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
       >    │       ├─ **`[c4]`** Read baz settings from config
       >    │       ├─ **`[c5]`** Move baz settings into config
       >    └───────┴─ **`[c6]`** Load baz options from config file
-    - Name the span in every row whose parenthetical opens with `commit` (`💾 [c]ommit (commit 1 of 4, or all 4)`), so the row picked says which commits it banks; 🏁 land and 🧨 close read `commit all 4` (`commit both` for two).
+    - Name the span in every row whose parenthetical opens with `commit` (`💾 [c]ommit (commit in worktree: 1 of 4, or all 4)`), so the row picked says which commits it banks; 🏁 land and 🧨 close read `commit all 4` (`commit both` for two).
     - **Land and close bank the whole series:** both tear the worktree down, so they need one subject per commit (`L1 L4`). Refuse a pick naming fewer and commit nothing: banking only the staged commit strands the rest in a deleted worktree. Say which commit lacks a subject.
     - **Never render a menu over a change held off disk** (one set aside behind a 🪚 refactor-first split): reapply it on top of the staged commit first, so it sits unstaged in the worktree as the series' next commit and gets its tree like any other. A copy kept only under `/tmp/claude/<session_id>/` has no diff to `dw` and nothing to draft from; 🏁 `[L]and` and 🧨 `[x]` can't bank it and 🧨🧨 `[xx]` strands it, since closing the session discards the only record of where it sits.
   - **Fold gets the same staging**, since both `git commit --amend` and `git commit --fixup` commit the index too.
@@ -136,6 +136,7 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
   The common options:
   - 🛠️ **`[i]terate`**: no commit yet, keep iterating in the worktree (the do-nothing default, named for the action rather than a passive "keep").
   - 💾 **`[c]ommit`**: commit, keep iterating in the worktree (commits what's there; `[i]terate` defers the commit). Carries its three `[cN]` subject drafts beneath it.
+    - Name where the commit lands right after `commit` in its parenthetical: `in worktree` in a worktree, `in root` in the main checkout, where it goes straight onto local master.
   - 📦 **`[f]old`**: fold the pending change into its target commit, keep iterating in the worktree. Carries its three `[fN]` subject drafts beneath it, scored against the combined diff; picking one gives the folded commit that subject.
     - **Target is HEAD:** `git commit --amend --no-edit`; a picked draft swaps the `--no-edit` for `--message "<subject>"`. Parenthetical: `(amend into HEAD)`.
     - **Target is an earlier commit:** `git commit --fixup=<target>`, then `git rebase --autosquash <target>~1`, which runs without an editor (checked on git 2.54); a picked draft rewords the target in a follow-up step. Parenthetical names the target by subject: ``(fixup into `<subject>` + autosquash)``.
@@ -152,7 +153,7 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
 
   > 👉 How do you want to proceed?
   >   🛠️ **`[i]terate`** (no commit + keep iterating)
-  >   💾 **`[c]ommit`**  (commit + keep iterating)
+  >   💾 **`[c]ommit`**  (commit in worktree + keep iterating)
   > 　　 ├─ **`[c1]`** Keep search input usable under long title
   > 　　 ├─ **`[c2]`** Give open search box room when title is long
   > 　　 ├─ **`[c3]`** Stop long title squeezing search input to nothing
@@ -174,7 +175,7 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
 
   > 👉 How do you want to proceed? Pick one subject per commit (e.g. `c1 c4`):
   >   🛠️ **`[i]terate`** (no commit + keep iterating)
-  >   💾 **`[c]ommit`**  (commit both + keep iterating)
+  >   💾 **`[c]ommit`**  (commit both in their worktrees + keep iterating)
   > 　　 ├─ Search box (`toolbar-search`)
   > 　　 │　├─ **`[c1]`** Add search box to toolbar
   > 　　 │　├─ **`[c2]`** Add toolbar search box
@@ -189,7 +190,7 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
   > 👉 How do you want to proceed? Pick one subject, or one per commit to bank both (e.g. `c1 c4`); land and close need one per commit:
   >    │
   >    │ 🛠️ **`[i]terate`** (no commit + keep iterating)
-  >    │ 💾 **`[c]ommit`**  (commit 1 of 2, or both + keep iterating)
+  >    │ 💾 **`[c]ommit`**  (commit in worktree: 1 of 2, or both + keep iterating)
   >    │    ├─ 👉 1 of 2: Toolbar layout refactor
   >    │    │  │  `toolbar.py`: staged 1 file (+12 -4; `c1` to view)
   >    │    │  ├─ **`[c1]`** Extract toolbar slot layout
@@ -236,7 +237,7 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
 
   > 👉 How do you want to proceed?
   >   🛠️ **`[i]terate`** (no commit + keep iterating)
-  >   💾 **`[c]ommit`**  (commit + keep iterating)
+  >   💾 **`[c]ommit`**  (commit in worktree + keep iterating)
   >   📦 **`[f]old`**    (amend into HEAD + keep iterating)
   >   ⬆️ **`[p]romote`** (commit + ✅ promote to local master)
   >   🏁 **`[L]and`**    (commit + ✅ promote to local master + 🪓 tear down worktree)
