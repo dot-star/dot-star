@@ -4,21 +4,21 @@ repos:
       - id: settings-tests
         name: settings tests
         language: system
-        entry: python3 ai/files/Users/user/.claude/settings_test.py
+        entry: bash script/run_test_without_outer_git_env.sh python3 ai/files/Users/user/.claude/settings_test.py
         files: ^ai/files/Users/user/\.claude/(settings\.json|settings_test\.py|settings_test_cases\.json|hooks/)
         pass_filenames: false
 
       - id: commit-identity-is-real-tests
         name: commit identity is real tests
         language: system
-        entry: bash tools/version_control/check_commit_identity_is_real_test.sh
+        entry: bash script/run_test_without_outer_git_env.sh bash tools/version_control/check_commit_identity_is_real_test.sh
         files: ^tools/version_control/check_commit_identity_is_real
         pass_filenames: false
 
       - id: new-file-names-tests
         name: new file names tests
         language: system
-        entry: python3 tools/version_control/check_new_file_names_test.py
+        entry: bash script/run_test_without_outer_git_env.sh python3 tools/version_control/check_new_file_names_test.py
         files: ^(tools/version_control/check_new_file_names|ai/files/Users/user/\.claude/hooks/block_misnamed_new_file)
         pass_filenames: false
 
@@ -32,35 +32,35 @@ repos:
       - id: remind-style-guide-tests
         name: remind style guide tests
         language: system
-        entry: bash ai/files/Users/user/.claude/hooks/remind_style_guide_test.sh
+        entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/remind_style_guide_test.sh
         files: ^ai/(contexts/|files/Users/user/\.claude/(hooks/remind_style_guide|styles/))
         pass_filenames: false
 
       - id: check-bracket-prefix-tests
         name: check bracket prefix tests
         language: system
-        entry: bash ai/files/Users/user/.claude/hooks/check_bracket_prefix_test.sh
+        entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/check_bracket_prefix_test.sh
         files: ^ai/files/Users/user/\.claude/hooks/check_bracket_prefix
         pass_filenames: false
 
       - id: load-claude-md-supplementals-on-prompt-tests
         name: load CLAUDE.md supplementals on prompt tests
         language: system
-        entry: bash ai/files/Users/user/.claude/hooks/load_claude_md_supplementals_on_prompt_test.sh
+        entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/load_claude_md_supplementals_on_prompt_test.sh
         files: ^ai/files/Users/user/\.claude/hooks/load_claude_md_supplementals(\.inc\.sh|_on_prompt)
         pass_filenames: false
 
       - id: remind-when-personal-context-edited-to-bank-it-tests
         name: remind when personal context edited to bank it tests
         language: system
-        entry: bash ai/files/Users/user/.claude/hooks/remind_when_personal_context_edited_to_bank_it_test.sh
+        entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/remind_when_personal_context_edited_to_bank_it_test.sh
         files: ^ai/files/Users/user/\.claude/hooks/(remind_when_personal_context_edited_to_bank_it|claude_session_dir\.inc\.sh)
         pass_filenames: false
 
       - id: warn-when-personal-context-untracked-tests
         name: warn when personal context untracked tests
         language: system
-        entry: bash ai/files/Users/user/.claude/hooks/warn_when_personal_context_untracked_test.sh
+        entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/warn_when_personal_context_untracked_test.sh
         files: ^ai/files/Users/user/\.claude/hooks/warn_when_personal_context_untracked
         pass_filenames: false
 
@@ -75,7 +75,7 @@ repos:
       - id: changed-lines-style-tests
         name: changed-lines style tests
         language: system
-        entry: python3 -m unittest discover --start-directory script --pattern *_test.py
+        entry: bash script/run_test_without_outer_git_env.sh python3 -m unittest discover --start-directory script --pattern *_test.py
         files: ^script/(check_changed_lines_style|style_rules_).*\.py$
         pass_filenames: false
 
