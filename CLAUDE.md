@@ -79,7 +79,7 @@ Consequences for changes:
 
 ## Project conventions
 
-- Shell style: prefer explicit `if` blocks over `&&`/`||` one-liners in functions; this is enforced in review (separate from `shfmt`, which only handles indentation).
+- Shell style: prefer explicit `if` blocks over `&&`/`||` one-liners in functions; the `style-rules-shell` pre-commit hook enforces it (separate from `shfmt`, which only handles indentation).
 - Y/n prompts: accept a single keypress; never make the user press Enter after it.
 - `set -x`, `set -euo pipefail`, and noisy `echo`s are common and intentional in installer / pruning scripts; keep them when editing those files.
 - JSON files: alphabetize keys with `jq --sort-keys` when editing. Skip generated files (lockfiles, build artifacts, snapshots).
