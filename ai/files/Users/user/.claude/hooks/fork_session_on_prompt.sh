@@ -3,9 +3,10 @@
 # UserPromptSubmit hook: fork the session into a new Ghostty or Terminal.app window when the
 # prompt asks for one, then block the prompt, so the parent session spends no
 # turn on it and stays where it was. `fork`, `fork <task>` or `f <task>` opens
-# a window running a clean `claude` passed the task. A bare `miss` (or the
-# dictated `mis`) opens one passed `miss`, so the review of what was missed
-# runs beside the session instead of costing it a turn.
+# a window running a clean `claude` passed the task. `miss` (or the dictated
+# `mis`), alone or followed by a comment, opens one passed `miss` and the
+# comment, so the review of what was missed runs beside the session instead of
+# costing it a turn.
 #
 # See fork_session_window.inc.sh for how the window opens.
 
@@ -57,25 +58,31 @@ fork_typed_task() {
     local trigger_length
     local task
     local start_dir
+    local is_miss=false
 
     # Match `fork` alone or followed by a task, `f` only followed by a task and
-    # a bare `miss` or `mis`, case-insensitively. Leave a bare `f` alone, since
-    # it already means fold.
+    # `miss` or `mis` alone or followed by a comment, case-insensitively. Leave
+    # a bare `f` alone, since it already means fold.
     prompt_lower=$(printf '%s' "${prompt}" | tr '[:upper:]' '[:lower:]')
     if [[ "${prompt_lower}" =~ ^fork([[:space:]]|$) ]]; then
         trigger_length=4
     elif [[ "${prompt_lower}" =~ ^f[[:space:]]+[^[:space:]] ]]; then
         trigger_length=1
-    elif [[ "${prompt_lower}" =~ ^miss?[[:space:]]*$ ]]; then
-        task="miss"
+    elif [[ "${prompt_lower}" =~ ^(miss?)([[:space:]]|$) ]]; then
+        trigger_length=${#BASH_REMATCH[1]}
+        is_miss=true
     else
         return 0
     fi
 
     # Strip the trigger word and the whitespace after it, keeping the task as typed.
-    if [ -z "${task:-}" ]; then
-        task="${prompt:${trigger_length}}"
-        task="${task#"${task%%[![:space:]]*}"}"
+    task="${prompt:${trigger_length}}"
+    task="${task#"${task%%[![:space:]]*}"}"
+
+    # Hand a miss over as the `miss` token, then the comment, so the fork's
+    # shorthand hook reads a dictated `mis` as `miss` too.
+    if [[ "${is_miss}" == true ]]; then
+        task="miss${task:+ ${task}}"
     fi
 
     if ! start_dir=$(open_fork_window "${session_id}" "${transcript_path}" "${cwd}" "${task}"); then

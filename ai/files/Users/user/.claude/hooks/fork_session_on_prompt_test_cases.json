@@ -60,6 +60,21 @@
     "prompt": "miss  "
   },
   {
+    "expected": "fork",
+    "name": "miss followed by a comment",
+    "prompt": "miss the retry case"
+  },
+  {
+    "expected": "fork",
+    "name": "mis followed by a comment",
+    "prompt": "mis you dropped the weekday"
+  },
+  {
+    "expected": "fork",
+    "name": "miss with the comment on the next line",
+    "prompt": "Miss\nyou dropped the weekday"
+  },
+  {
     "expected": "pass-through",
     "name": "bare GitHub Actions run link, which stays in the session",
     "prompt": "https://github.com/foo/bar/actions/runs/1234567"
@@ -111,12 +126,12 @@
   },
   {
     "expected": "pass-through",
-    "name": "miss followed by more words",
-    "prompt": "miss the retry case"
+    "name": "a word starting with miss",
+    "prompt": "missing retry"
   },
   {
     "expected": "pass-through",
-    "name": "a word starting with miss",
-    "prompt": "missing retry"
+    "name": "miss mid-prompt",
+    "prompt": "did you miss the retry case"
   }
 ]
