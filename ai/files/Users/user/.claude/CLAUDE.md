@@ -267,6 +267,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - Treat a generic noun (`the doc`, `the file`, `the hook`) as a pronoun once two things of that kind are in play: name the specific one (`the .md`, `the backup`) each time.
   - Treat a bare direction (`in`, `out`, `up`, `incoming`) as a pronoun too: name the thing it moves into or out of, since `incoming` at a proxy reads as from the client or from the upstream server depending on who's reading. Sign conventions and flow labels are the common miss.
   - Treat a bare branch name (`master`, `main`) as a pronoun once a remote copy exists: write `local master` or `origin/master` each time, diagram labels included.
+  - Treat a bare identifier (a number, an id, a code) as a pronoun too: name its kind on every mention (`institution 12345`, never `12345`), diagram and table labels included.
   - Binds rules in instruction docs and code comments too: their reader can't ask which one was meant.
   - Fail: `# Count of incoming bytes.`
   - Pass: `# Count of bytes arriving from the client.`
