@@ -599,13 +599,15 @@ claude_run() {
         elif [[ -n "${inside_worktree}" && ("$1" == "--resume" || -n "${bare_invocation}") ]]; then
             moved_in_session="$(newest_moved_in_session "${toplevel}" "${main_checkout}")"
             if [[ -n "${moved_in_session}" ]]; then
-                cd "${main_checkout}" &&
-                    claude --resume "${moved_in_session}"
+                # Leave the subshell with cd's failure status, which claude_status records.
+                if ! cd "${main_checkout}"; then
+                    exit 1
+                fi
+                claude --resume "${moved_in_session}"
             elif [[ "$1" == "--resume" ]]; then
                 claude --continue
-            else
-                claude --continue ||
-                    claude
+            elif ! claude --continue; then
+                claude
             fi
 
         # Open the normal picker for a bare `--resume` outside a worktree:

@@ -55,7 +55,9 @@ prompt_git() {
         fi
     fi
 
-    [ -n "${s}" ] && s=" [${s}]"
+    if [ -n "${s}" ]; then
+        s=" [${s}]"
+    fi
 
     echo -e "${1}${branchName}${2}${s}"
 }

@@ -26,34 +26,54 @@ test_all() {
     set -x
 
     run_test 'rm "file.txt"'
-    test $? = 0 || return 1
+    if [[ "$?" != 0 ]]; then
+        return 1
+    fi
 
     run_test 'rm * my\ file.txt'
-    test $? = 1 || return 1
+    if [[ "$?" != 1 ]]; then
+        return 1
+    fi
 
     run_test 'rm "file.txt" table\ of\ contents.txt'
-    test $? = 0 || return 1
+    if [[ "$?" != 0 ]]; then
+        return 1
+    fi
 
     run_test 'rm "file.txt" table\ of\ contents.txt *'
-    test $? = 1 || return 1
+    if [[ "$?" != 1 ]]; then
+        return 1
+    fi
 
     run_test 'rm *'
-    test $? = 1 || return 1
+    if [[ "$?" != 1 ]]; then
+        return 1
+    fi
 
     run_test 'rm file.txt'
-    test $? = 0 || return 1
+    if [[ "$?" != 0 ]]; then
+        return 1
+    fi
 
     run_test 'rm notes*.txt'
-    test $? = 0 || return 1
+    if [[ "$?" != 0 ]]; then
+        return 1
+    fi
 
     run_test 'rm notes*.txt file.txt'
-    test $? = 0 || return 1
+    if [[ "$?" != 0 ]]; then
+        return 1
+    fi
 
     run_test 'rm notes*.txt file.txt table\ of\ contents.txt'
-    test $? = 0 || return 1
+    if [[ "$?" != 0 ]]; then
+        return 1
+    fi
 
     run_test 'rm --verbose notes*.txt file.txt table\ of\ contents.txt'
-    test $? = 0 || return 1
+    if [[ "$?" != 0 ]]; then
+        return 1
+    fi
 
     set +x
 }

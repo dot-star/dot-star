@@ -7,7 +7,9 @@ unalias_node() {
 
 load_nvm() {
     # Load nvm when this function is called.
-    [ -s "/opt/homebrew/opt/nvm/nvm.sh" ] && \. "/opt/homebrew/opt/nvm/nvm.sh" --no-use
+    if [ -s "/opt/homebrew/opt/nvm/nvm.sh" ]; then
+        \. "/opt/homebrew/opt/nvm/nvm.sh" --no-use
+    fi
 
     # Switch to the default version unless an nvm-installed node is already on PATH; the switch is the slow part.
     if [[ "$(command -v node)" != "${NVM_DIR:-$HOME/.nvm}"/* ]]; then

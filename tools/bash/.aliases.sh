@@ -1930,17 +1930,17 @@ alias_cp() {
             done
         fi
 
-        command cp "${file_name}" "${new_file_name}" &&
+        if ! command cp "${file_name}" "${new_file_name}"; then
+            diff --unified <(echo "${file_name}") <(echo -e "${file_name}\n${new_file_name}") | tail -n +4
+        elif $COLORDIFF_INSTALLED; then
             #(
             #    $DIFF_SO_FANCY_INSTALLED &&
             #    diff --unified <(echo "${file_name}") <(echo -e "${file_name}\n${new_file_name}") | "diff-so-fancy" | tail -n +5
             #) ||
-            (
-                $COLORDIFF_INSTALLED &&
-                    diff --unified <(echo "${file_name}") <(echo -e "${file_name}\n${new_file_name}") | "colordiff" | tail -n +4
-            ) || (
+            diff --unified <(echo "${file_name}") <(echo -e "${file_name}\n${new_file_name}") | "colordiff" | tail -n +4
+        else
             diff --unified <(echo "${file_name}") <(echo -e "${file_name}\n${new_file_name}") | tail -n +4
-        )
+        fi
 
     # Call original cp command when any other number of parameters have been specified.
     else

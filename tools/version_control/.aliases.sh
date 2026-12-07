@@ -3401,19 +3401,15 @@ diff_highlight() {
 diff_strings_like_files() {
     string_1="${1}"
     string_2="${2}"
-    (
-        $DIFF_HIGHLIGHT_INSTALLED &&
-            $COLORDIFF_INSTALLED &&
-            diff --unified <(echo "${string_1}") <(echo "${string_2}") | diff_highlight | colordiff | tail -n +4
-    ) || (
-        $DIFF_SO_FANCY_INSTALLED &&
-            diff --unified <(echo "${string_1}") <(echo "${string_2}") | diff-so-fancy | tail -n +5
-    ) || (
-        $COLORDIFF_INSTALLED &&
-            diff --unified <(echo "${string_1}") <(echo "${string_2}") | colordiff | tail -n +4
-    ) || (
+    if $DIFF_HIGHLIGHT_INSTALLED && $COLORDIFF_INSTALLED; then
+        diff --unified <(echo "${string_1}") <(echo "${string_2}") | diff_highlight | colordiff | tail -n +4
+    elif $DIFF_SO_FANCY_INSTALLED; then
+        diff --unified <(echo "${string_1}") <(echo "${string_2}") | diff-so-fancy | tail -n +5
+    elif $COLORDIFF_INSTALLED; then
+        diff --unified <(echo "${string_1}") <(echo "${string_2}") | colordiff | tail -n +4
+    else
         diff --unified <(echo "${string_1}") <(echo "${string_2}") | tail -n +4
-    )
+    fi
 }
 alias diff_like_files="diff_strings_like_files"
 

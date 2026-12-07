@@ -66,8 +66,13 @@ omits_dead_session() {
 }
 
 drops_ended_files() {
-    [[ ! -e "${SANDBOX}/repo/.git/claude-root-sessions/${DEAD_ID}" ]] &&
-        [[ ! -e "${SANDBOX}/repo/.git/claude-root-sessions/${GONE_ID}" ]]
+    if [[ -e "${SANDBOX}/repo/.git/claude-root-sessions/${DEAD_ID}" ]]; then
+        return 1
+    elif [[ -e "${SANDBOX}/repo/.git/claude-root-sessions/${GONE_ID}" ]]; then
+        return 1
+    else
+        return 0
+    fi
 }
 
 keeps_live_file() {
