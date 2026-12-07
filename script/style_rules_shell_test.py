@@ -157,6 +157,20 @@ class BlankStringsTest(unittest.TestCase):
 
         self.assertEqual(blanked, text)
 
+    def test_nests_quotes_inside_a_quoted_command_substitution(self) -> None:
+        """Ensure an apostrophe inside `"$(cmd "...")"` never opens a quote that swallows the next lines."""
+        text = 'x="$(ask "File \\"${f}\\" doesn\'t exist")"\n# note\n'
+
+        blanked = blank_strings_comments_and_heredocs(text=text, keep_comments=True)
+
+        self.assertEqual(blanked.split("\n")[1], "# note")
+
+    def test_returns_to_the_quote_after_a_substitution(self) -> None:
+        """Ensure text after a quoted `$( )` is blanked as part of the same string."""
+        text = 'echo "$(date) # not a comment"'
+
+        self.assertEqual(blank_strings_comments_and_heredocs(text=text, keep_comments=False), 'echo "$(date)"')
+
     def test_keeps_comments_when_asked(self) -> None:
         """Ensure blank_strings_comments_and_heredocs leaves a comment in place when keep_comments is True."""
         text = 'echo "a # b" # note'

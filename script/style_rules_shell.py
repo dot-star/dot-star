@@ -113,6 +113,10 @@ def blank_strings_comments_and_heredocs(
     quote: str | None = None
     heredoc_terminators: list[tuple[str, bool]] = []
     in_heredoc: tuple[str, bool] | None = None
+
+    # Count open parens per `$(` entered from inside double quotes; closing the last one returns to the quote.
+    substitution_depths: list[int] = []
+
     arithmetic_depth = 0
     index = 0
     line_start = True
@@ -145,9 +149,25 @@ def blank_strings_comments_and_heredocs(
             if character == "\\" and quote in ('"', ANSI_C_QUOTE) and next_character not in ("", "\n"):
                 index += 2
                 continue
+            elif quote == '"' and text.startswith("$(", index) and not text.startswith("$((", index):
+                # Read a command substitution inside double quotes as code, so its own quotes nest.
+                substitution_depths.append(1)
+                quote = None
+                result.append("$(")
+                index += 2
+                continue
             elif character == quote[-1]:
                 quote = None
                 result.append(character)
+        elif substitution_depths and arithmetic_depth == 0 and character == "(" and not text.startswith("((", index):
+            substitution_depths[-1] += 1
+            result.append(character)
+        elif substitution_depths and arithmetic_depth == 0 and character == ")":
+            substitution_depths[-1] -= 1
+            if substitution_depths[-1] == 0:
+                substitution_depths.pop()
+                quote = '"'
+            result.append(character)
         elif character == "\\" and next_character not in ("", "\n"):
             result.append(text[index : index + 2])
             index += 2
