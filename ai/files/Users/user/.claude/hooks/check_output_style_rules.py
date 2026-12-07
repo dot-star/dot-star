@@ -649,6 +649,39 @@ def is_sub_option_suffix(
     return suffix.isdigit() or suffix in (letter, "u", "n")
 
 
+def is_tree_row(option: re.Match[str]) -> bool:
+    """
+    Returns whether a menu option hangs off a parent row as a tree row.
+
+    :param option: A `MENU_OPTION_RE` match.
+    :return: True when the option's lead holds a tree glyph.
+    """
+    return any(glyph in option.group("lead") for glyph in TREE_GLYPHS)
+
+
+def is_parent_letter_row(
+    menu: Sequence[re.Match[str]],
+    parent_index: int,
+    row_index: int,
+) -> bool:
+    """
+    Returns whether a tree row repeats its own parent row's letter.
+
+    Such a row is the parent's action with one setting picked (fold's `[f]`
+    row keeps the target's subject), so a reply of that letter means the
+    same action either way.
+
+    :param menu: Option matches of one menu, in reply order.
+    :param parent_index: Index of the candidate parent row.
+    :param row_index: Index of the later row to test.
+    :return: True when the later row is a tree row under that parent with the same letters.
+    """
+    for later in menu[parent_index + 1 : row_index + 1]:
+        if not is_tree_row(option=later):
+            return False
+    return menu[row_index].group("prefix").lower() == menu[parent_index].group("prefix").lower()
+
+
 def find_menu_problems(text: str) -> list[Hit]:
     """
     Returns hits for bracket menus with colliding letters, a misused `[c]` or ragged parentheticals.
@@ -664,7 +697,15 @@ def find_menu_problems(text: str) -> list[Hit]:
             if prefix.lower() == "c" and not COMMIT_REMAINDER_RE.match(rest):
                 hits.append(Hit(rule="menu_c_not_commit", snippet=f"[{prefix}]{rest}"))
 
-            for other in menu[index + 1 :]:
+            for other_index in range(index + 1, len(menu)):
+                other = menu[other_index]
+                if is_parent_letter_row(
+                    menu=menu,
+                    parent_index=index,
+                    row_index=other_index,
+                ):
+                    continue
+
                 if prefixes_collide(first=prefix, second=other.group("prefix")):
                     hits.append(
                         Hit(

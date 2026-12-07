@@ -308,6 +308,18 @@ class MenuRulesTest(unittest.TestCase):
         menu = "  💾 **`[c]ommit`**  (commit)\n  　　 └─ **`[c1]`** Fix it\n  📎 **`[cb]`**      (copy)"
         self.assertIn("menu_letter_collision", rules_hit(text=menu))
 
+    def test_passes_tree_row_repeating_its_parent_letter(self) -> None:
+        """Ensure find_text_hits passes fold's own `[f]` row under `[f]old` but flags the letter on a later row."""
+        menu = (
+            "  📦 **`[f]old`**    (amend into HEAD)\n"
+            "  　　 ├─ **`[f]`**  Add search box (♻️ same subject, still fits)\n"
+            "  　　 └─ **`[f4]`** Add toolbar search box\n"
+            "  🔧 **`[f]ix`**     (fix it)"
+        )
+        snippets = [hit.snippet for hit in find_text_hits(text=menu) if hit.rule == "menu_letter_collision"]
+        self.assertEqual(len(snippets), 2)
+        self.assertTrue(all(snippet.endswith("vs [f]ix") for snippet in snippets))
+
     def test_passes_aligned_menu_with_doubled_close_row(self) -> None:
         """Ensure find_text_hits passes an aligned menu, the doubled-emoji close row included."""
         aligned = (
