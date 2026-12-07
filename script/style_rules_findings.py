@@ -1,7 +1,7 @@
 """
 Hold the finding shape every `style_rules_*` checker returns.
 
-Import-only (no shebang, not executable): `check_changed_lines_style.py` and the
+Import-only (no shebang, not executable): `check_style_rules.py` and the
 checkers share it.
 """
 

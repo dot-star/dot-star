@@ -1,7 +1,7 @@
 """
 Check hand-written shell against the `shell-style.md` rules `shfmt` leaves alone.
 
-Import-only (no shebang, not executable): `check_changed_lines_style.py` runs it.
+Import-only (no shebang, not executable): `check_style_rules.py` runs it.
 
 - One declaration per `local`.
 - Every `curl` passes `--user-agent ""`.

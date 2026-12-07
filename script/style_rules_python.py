@@ -1,7 +1,7 @@
 """
 Check Python function signatures against `ai/contexts/code-style.md`.
 
-Import-only (no shebang, not executable): `check_changed_lines_style.py` runs it.
+Import-only (no shebang, not executable): `check_style_rules.py` runs it.
 
 - Never give a parameter a default; every caller passes each argument.
 - Put each parameter on its own line once a function takes two or more.

@@ -7,7 +7,7 @@ Each rule set comes from a style guide (`ai/contexts/code-style.md`,
 cleared, so any finding is new; clear a new rule's backlog before adding it.
 
 Usage:
-    check_changed_lines_style.py --rule-set=<name> <file>...
+    check_style_rules.py --rule-set=<name> <file>...
 """
 
 import argparse

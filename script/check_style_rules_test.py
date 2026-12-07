@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Tests for check_changed_lines_style: every line of a file gets checked."""
+"""Tests for check_style_rules: every line of a file gets checked."""
 
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from check_changed_lines_style import split_lines_as_git_does
+from check_style_rules import split_lines_as_git_does
 
-SCRIPT_PATH = Path(__file__).resolve().parent / "check_changed_lines_style.py"
+SCRIPT_PATH = Path(__file__).resolve().parent / "check_style_rules.py"
 
 
 class SplitLinesAsGitDoesTest(unittest.TestCase):

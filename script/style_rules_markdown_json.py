@@ -1,7 +1,7 @@
 """
 Check that every JSON sample in markdown is pretty-printed with sorted keys.
 
-Import-only (no shebang, not executable): `check_changed_lines_style.py` runs it.
+Import-only (no shebang, not executable): `check_style_rules.py` runs it.
 Per `ai/contexts/code-style.md`, a JSON sample uses a two-space indent, one key
 per line and keys in code-point order, so adding a key diffs as one line.
 """
