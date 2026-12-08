@@ -137,6 +137,9 @@
 -
   -
   -
+  -
+    -
+    -
     - Say who, not just that someone did: a report of stray paths with no name leaves the user to hunt the session down. `record_session_when_root_edited.sh` (a `PostToolUse` hook) touches `<git-common-dir>/claude-root-sessions/<session_id>` on every Edit/Write into a main checkout; the script reads those against the live session registry. Writes through Bash go unrecorded.
 -
   -
