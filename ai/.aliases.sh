@@ -790,6 +790,9 @@ alias clo="claude_run --obj"
 # Start a session that commits only the already-staged changes, waiving the worktree that couldn't see them.
 alias cs="claude_run 'cs nwt'"
 
+# Start a session that commits all pending edits, waiving the worktree that couldn't see them.
+alias ca='claude_run --obj "commit pending edits" "ca nw"'
+
 agy_run() {
     # Run agy (Google Antigravity), or open its install page when it's missing.
     # Usage:
