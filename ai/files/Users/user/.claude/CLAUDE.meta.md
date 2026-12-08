@@ -159,6 +159,12 @@
   -
   -
 -
+- The rule names the principle rather than another case: the existing splits each covered one kind of code, so a date embedded in a context doc's paragraph had nothing to catch it. A reviewer reading a refresh then sees a whole paragraph rewritten and has to hunt for the one value that moved.
+  - These values change because the world outside the file changed, not because the writer rethought the sentence, so they move on a different schedule than the prose holding them.
+  - The one-line-per-paragraph rule above makes each paragraph a single diff unit, which is what turns an embedded value into a full-paragraph rewrite.
+  -
+  -
+  - The earlier rules stay as the mechanics for their surfaces; this line ties them to one idea so a new surface inherits it.
 - A person reads every one of these surfaces, so the rules beneath serve that reader. Instruction docs were the old scope, but the cost is the same in a README, a PR or a chat reply; scoping the rule to one surface let the others slip through.
   - A packed bullet makes the reader find where each fact ends before they can weigh any of them.
   - The joining words are where a second fact hides, so scanning for them catches the splice at write time instead of in review.

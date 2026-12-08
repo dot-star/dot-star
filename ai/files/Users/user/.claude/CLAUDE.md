@@ -159,6 +159,12 @@
   - **The test:** read the first word alone, with no context. If it could open a noun phrase, pick another verb. `Baseline the new lint errors` reads as "the lint baseline"; `Silence` or `Ignore` reads as an instruction.
   - **TODOs specifically:** give every entry its own `TODO: `, never one comment governing several sibling entries. Entries get deleted one at a time, so a shared TODO strands the survivors' rationale when the first one goes.
 - Match the file's existing line-wrapping convention; don't hard-wrap prose or markdown to a column. If the surrounding bullets/paragraphs each run one line, keep yours on one line too. Only wrap where the existing lines already wrap. For a new file with no convention to match, default to no wrapping: one line per paragraph and per bullet.
+- Give every value that changes on its own schedule its own line, in prose as much as in code: git diffs by line, so a refresh then changes that one line instead of rewriting the sentence around it.
+  - Watch for a value read off something outside the file: a date checked, a count, a version, a status.
+  - Expect the miss in a one-line paragraph, since the whole paragraph is one diff unit.
+  - Fail: `Copied from the release notes on Mon, Mar 2. The notes also list every fix.`
+  - Pass: `Copied from the release notes. The notes also list every fix.`, then `- **Last read:** Mon, Mar 2` on its own line.
+  - Command flags, config lists and function parameters split one per line for this same reason (Shell commands above, `code-style.md`).
 - Write markdown for the human reader, not just the AI (instruction docs, READMEs, PR descriptions, PR comments and replies, chat replies).
   - Give each fact its own bullet: a second fact nests as a sub-bullet, never spliced on with a comma or semicolon.
   - Test each bullet before writing it: two independent clauses joined by `,` `;` `while` or `which also` mean two bullets.
