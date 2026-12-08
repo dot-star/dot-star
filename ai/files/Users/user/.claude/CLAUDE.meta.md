@@ -363,6 +363,7 @@
 -
   -
   -
+  - The `❯` is a single thin glyph that's easy to miss in a dense list; a medal reads as "the winner" with no legend. It sits after the number, not beside the arrow, so the double-width emoji never pushes the pick's number off the column the other rows line up on.
   - The reader lands on the top row first, so the option the reply backs belongs there; a pick buried mid-list makes the reader hunt for the ❯, and a lead-in saying "first" over it contradicts itself. Order by rank, never by when an option was written: the user's own draft is a baseline, so it sits wherever its rank puts it.
   -
   - Most readers skim, so a version that hits weaker on the first pass never gets its point across, however precise it is. Precision a reader needs can go in a later sentence; a punchline split by an aside can't be repaired later.

@@ -339,7 +339,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   Source form:
 
   ````
-  ❯ 1\. Drop the retry and fail fast:\
+  ❯ 1\. 🥇 Drop the retry and fail fast:\
   　 Upload failed. Check your connection and try again.
 
   2\. Retry once, then fail:
@@ -363,6 +363,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
 - When a numbered suggestion list has a recommended pick, prefix that row with a heavy arrow `❯` and indent the rest with two spaces so the numbers line up.
   - Render one-line options in a fenced code block to hold the alignment, and options with samples as the paragraphs above, marker on the name line.
   - `❯` marks "my pick" (the option to favor); it's distinct from the lighter `→`, which marks the live/currently-applied state.
+  - Lead the pick's text with 🥇, after the number (`❯ 1. 🥇 Recommended approach`), so the winner reads at a glance.
   - List the pick first and the rest beneath it in rank order.
   - State the recommendation in the lead-in too (e.g. "my pick first") so the marker reinforces it rather than carrying it alone.
   - Pick the version that lands strongest when weighing versions of one piece of writing: the one whose point hits hardest on a first skim. Rank landing above precision and completeness; say in the lead-in why the pick lands harder.
@@ -370,7 +371,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   Rendered example:
 
   ```
-  ❯ 1. Recommended approach
+  ❯ 1. 🥇 Recommended approach
     2. Alternative approach
     3. Fallback approach
   ```
