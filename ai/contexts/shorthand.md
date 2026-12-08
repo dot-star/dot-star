@@ -85,9 +85,17 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
 - `vflow` means "visual flow": render the thing under discussion (a pipeline, control flow, data flow, architecture) as a Graphviz graph. Write the DOT source to the session dir, render it with `dot -Tpng -Gdpi=144`, name the PNG per the review-round rule and reveal it in Finder. Prefer it over `flow` when the graph has cycles, crossing edges or too many nodes for box-drawing glyphs.
 - `tl`, `timeline` mean "render the events under discussion as a timeline table": one row per event, oldest first, each showing the gap from the row above. A channel style doc may specialize the layout.
 - `defend`, `prove` mean "defend/prove the prior reply" (justify each claim or item in it)
-- `w`, `weigh` mean "weigh the options the previous message numbered and pick one": a table with one row per criterion and one column per option, each cell led by a signal light (`🟢` good, `🟡` partly, `🔴` bad) plus a few-word qualifier, then a `❯` on the pick with the deciding reason. The grid lets the reader compare options across a row at a glance, where a gains/costs paragraph per option makes them diff two blocks of prose. It's a judgment, so don't edit anything. Trailing numbers narrow the field (`w 2 4` weighs only options 2 and 4).
+- `w`, `weigh` mean "weigh the options the previous message numbered and pick one":
+  - Render a table with one row per criterion and one column per option, each cell led by a signal light (`🟢` good, `🟡` partly, `🔴` bad) plus a few-word qualifier, then a `❯` on the pick with the deciding reason.
+  - The grid lets the reader compare options across a row at a glance, where a gains/costs paragraph per option makes them diff two blocks of prose.
+  - It's a judgment, so don't edit anything.
+  - Trailing numbers narrow the field (`w 2 4` weighs only options 2 and 4).
   <!-- shorthand-match: ^w( \d+)+$ -->
-- `tcomp` means "do a table compare of the options the previous message numbered": the `w` grid (one row per criterion, one column per option, each cell led by a signal light (`🟢` good, `🟡` partly, `🔴` bad) plus a few-word qualifier) with no pick and no `❯`. The verdict stays mine. It's a read, so don't edit anything. Trailing numbers narrow the field (`tcomp 2 4` compares only options 2 and 4).
+- `tcomp` means "do a table compare of the options the previous message numbered":
+  - Render the `w` grid (one row per criterion, one column per option, each cell led by a signal light (`🟢` good, `🟡` partly, `🔴` bad) plus a few-word qualifier) with no pick and no `❯`.
+  - The verdict stays mine.
+  - It's a read, so don't edit anything.
+  - Trailing numbers narrow the field (`tcomp 2 4` compares only options 2 and 4).
   <!-- shorthand-match: ^tcomp( \d+)+$ -->
 - `harden`, `bake`, `firm` mean "strengthen the rule i just hit" by tightening it in the doc that holds it: `CLAUDE.md`, a `CLAUDE_*.md` sibling or a personal context doc. Promote it into the matching one if it lives in memory. Memory isn't durable enough to harden into.
 - `miss`, `miss <x>` mean "you missed something I then had to fix or correct": look back over the last turn or two for the correction I made (or, in a forked session, over the parent session's recent turns), name what was missed and why, then offer to `harden` the rule that should have caught it. A trailing `<x>` is my comment on the miss (`miss you dropped the weekday`); take it as the lead on what was missed. Never ask what `miss` means.
