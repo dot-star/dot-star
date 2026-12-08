@@ -39,7 +39,13 @@ def get_best_stable_candidate_tag(
     :param git_repo: Path to pre-commit's clone of the hook repo.
     :return: Tag name, or pre-commit's own pick when no stable tag exists.
     """
-    tags = cmd_output("git", *NO_FS_MONITOR, "tag", "--list", cwd=git_repo)[1].splitlines()
+    tags = cmd_output(
+        "git",
+        *NO_FS_MONITOR,
+        "tag",
+        "--list",
+        cwd=git_repo,
+    )[1].splitlines()
 
     best: tuple[Version, str] | None = None
     for tag in tags:
