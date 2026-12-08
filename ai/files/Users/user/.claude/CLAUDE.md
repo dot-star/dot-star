@@ -134,10 +134,10 @@
       --silent \
       "${url}"
   ```
-- Stage git changes by naming every path: `git add -- <path> [<path> ...]`, and only paths this session edited.
+- Stage git changes by naming every path: `git add -- <path> [<path> ...]`, and only paths this session owns: ones it edited, plus those pending when a `ca` prompt arrived.
   - The user edits the same checkout in parallel, so anything blanket commits their unreviewed work.
   - Reject these forms outright, even when they look convenient: `git add --all`, `git add -A`, `git add .`, `git add --update`, `git add -u`, `git commit --all`, `git commit -a`, `git commit -am`.
-  - Check the tree before staging: run `git status --porcelain` and compare it against the paths this session edited.
+  - Check the tree before staging: run `git status --porcelain` and compare it against the paths this session owns.
     - Stop when the list holds anything else, report those paths, and let the user decide; never fold them in.
     - Deletions are the easy miss, since a file gone from disk shows as a staged-looking change nobody asked for.
     - Name the session behind those paths in a main checkout: `~/.dot-star/ai/claude/list_root_sessions.sh <repo>` lists the live sessions that edited it directly.

@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from typing import Any
 
 from block_rule_breaking_tool_calls_parse import Redirect
@@ -53,6 +54,7 @@ def make_context(
         session_id=SESSION_ID,
         has_transcript=has_transcript,
         touched_paths=touched_paths,
+        handed_over_paths=frozenset(),
         last_prompt=last_prompt,
         skills_since_prompt=skills_since_prompt,
         type_prefix_allowed=type_prefix_allowed,
@@ -248,6 +250,16 @@ class GitAddTest(unittest.TestCase):
     def test_asks_for_untouched_path(self) -> None:
         """Ensure decide_bash asks before staging a path the session never touched."""
         self.assertEqual(verdict_for(command="git add -- other.py", context=PLAIN_CONTEXT), "ask")
+
+    def test_allows_handed_over_path(self) -> None:
+        """Ensure decide_bash allows `git add` of a path a `ca` prompt handed the session."""
+        context = replace(PLAIN_CONTEXT, handed_over_paths=frozenset(["/repo/pending.py"]))
+        self.assertIsNone(verdict_for(command="git add -- pending.py", context=context))
+
+    def test_asks_for_path_edited_after_handover(self) -> None:
+        """Ensure decide_bash still asks about a path that wasn't pending when the `ca` prompt arrived."""
+        context = replace(PLAIN_CONTEXT, handed_over_paths=frozenset(["/repo/pending.py"]))
+        self.assertEqual(verdict_for(command="git add -- pending.py later.py", context=context), "ask")
 
     def test_resolves_paths_against_dash_c(self) -> None:
         """Ensure decide_bash resolves `git -C dir add` paths inside that dir."""

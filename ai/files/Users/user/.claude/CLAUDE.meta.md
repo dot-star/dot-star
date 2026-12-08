@@ -134,7 +134,7 @@
 
 
   ```
--
+- A `ca` prompt hands over what is pending at that moment, never what shows up after: `record_pending_paths_when_commit_all_requested.py` saves those paths so the `git add` check in `block_rule_breaking_tool_calls.py` trusts them, while a file the user starts editing mid-commit still prompts.
   -
   -
   -

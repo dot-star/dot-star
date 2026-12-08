@@ -290,6 +290,7 @@ class SessionContext:
     session_id: str
     has_transcript: bool
     touched_paths: frozenset[str]
+    handed_over_paths: frozenset[str]
     last_prompt: str | None
     skills_since_prompt: frozenset[str]
     type_prefix_allowed: bool
@@ -757,7 +758,7 @@ def check_git_add(
     context: SessionContext,
 ) -> list[Decision]:
     """
-    Returns a deny for a blanket `git add`, else an ask for a path the session never touched.
+    Returns a deny for a blanket `git add`, else an ask for a path the session neither touched nor was handed.
 
     `-A` and `-u` are blanket only without a pathspec: with one they stage just
     the named paths, deletions included. A scratch repo under a temp root is
@@ -807,7 +808,11 @@ def check_git_add(
         return []
 
     untouched = [
-        path for path in paths if is_literal_path(word=path) and not was_touched(path=path, base=base, context=context)
+        path
+        for path in paths
+        if is_literal_path(word=path)
+        and not was_touched(path=path, base=base, context=context)
+        and not was_handed_over(path=path, base=base, context=context)
     ]
     if untouched:
         listed = ", ".join(f"`{path}`" for path in untouched)
@@ -815,9 +820,9 @@ def check_git_add(
             Decision(
                 verdict="ask",
                 reason=(
-                    f"`git add` names {listed}, which this session never edited. The user edits the same "
-                    "checkout in parallel, so check `git status --porcelain` and stage only this session's "
-                    "own paths."
+                    f"`git add` names {listed}, which this session never edited and no `ca` prompt handed "
+                    "it. The user edits the same checkout in parallel, so check `git status --porcelain` "
+                    "and stage only this session's own paths."
                 ),
             )
         ]
@@ -877,6 +882,24 @@ def was_touched(
     :return: True when the session has a hand in the path.
     """
     return normalize(path=base / path) in context.touched_paths
+
+
+def was_handed_over(
+    path: str,
+    base: PurePosixPath,
+    context: SessionContext,
+) -> bool:
+    """
+    Returns whether a path was pending when a `ca` prompt handed the checkout's edits to the session.
+
+    A file the user starts editing after that prompt isn't on the list, so it still asks.
+
+    :param path: Path as `git add` names it (relative to `base`, or absolute).
+    :param base: Directory the command runs in.
+    :param context: Session state.
+    :return: True when the path was handed over.
+    """
+    return normalize(path=base / path) in context.handed_over_paths
 
 
 def normalize(path: PurePosixPath | str) -> str:

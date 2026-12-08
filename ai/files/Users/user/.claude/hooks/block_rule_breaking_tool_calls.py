@@ -30,6 +30,7 @@ from block_rule_breaking_tool_calls_rules import ToolCall
 from block_rule_breaking_tool_calls_rules import decide_bash
 from block_rule_breaking_tool_calls_rules import decide_file_write
 from block_rule_breaking_tool_calls_rules import touched_paths_from_tool_calls
+from record_pending_paths_when_commit_all_requested_rules import handed_over_paths_file
 from transcript_entries import entry_prompts
 
 
@@ -178,6 +179,7 @@ def build_context(
             session_id=session_id,
             has_transcript=False,
             touched_paths=frozenset(),
+            handed_over_paths=frozenset(),
             last_prompt=None,
             skills_since_prompt=frozenset(),
             type_prefix_allowed=allows_type_prefix(cwd=cwd),
@@ -223,10 +225,30 @@ def build_context(
         session_id=session_id,
         has_transcript=True,
         touched_paths=touched_paths_from_tool_calls(calls=calls),
+        handed_over_paths=read_handed_over_paths(session_id=session_id),
         last_prompt=last_prompt,
         skills_since_prompt=frozenset(skills),
         type_prefix_allowed=allows_type_prefix(cwd=cwd),
     )
+
+
+def read_handed_over_paths(session_id: str) -> frozenset[str]:
+    """
+    Returns the paths a `ca` prompt handed the session, as saved by its prompt-time hook.
+
+    :param session_id: Raw session id from the hook payload.
+    :return: Absolute paths, empty when no `ca` prompt arrived or the list is unreadable.
+    """
+    source = handed_over_paths_file(session_id=session_id)
+    if source is None:
+        return frozenset()
+
+    try:
+        text = source.read_text()
+    except OSError:
+        return frozenset()
+
+    return frozenset(line for line in text.split("\n") if line)
 
 
 def build_output(decision: Decision) -> dict[str, Any]:

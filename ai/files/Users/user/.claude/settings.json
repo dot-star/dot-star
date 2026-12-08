@@ -436,6 +436,10 @@
           {
             "command": "${HOME}/.claude/hooks/inject_switch_debug_recipe_when_switch_mentioned.py",
             "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/record_pending_paths_when_commit_all_requested.py",
+            "type": "command"
           }
         ]
       }
