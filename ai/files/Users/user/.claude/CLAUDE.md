@@ -168,6 +168,9 @@
 - Write markdown for the human reader, not just the AI (instruction docs, READMEs, PR descriptions, PR comments and replies, chat replies).
   - Give each fact its own bullet: a second fact nests as a sub-bullet, never spliced on with a comma or semicolon.
   - Test each bullet before writing it: two independent clauses joined by `,` `;` `while` or `which also` mean two bullets.
+  - Split a paragraph that lists separate rules or steps into bullets too.
+    - Keep a paragraph that makes one argument as prose: bullets cut the `but` or `so` joining its sentences.
+    - Test it by deleting one sentence: when the rest still stand, the paragraph was a list.
   - Spend whatever else helps that reader (whitespace, a table, an ASCII diagram); these aids don't count as the column-wrapping the previous rule forbids.
 - Write an absolute rule in an instruction or context doc with `always` or `never`, never `MUST`. Shouting costs both readers: a model over-applies the rule and a human learns to skim caps, so the one rule needing emphasis can't get it.
   - Reserve caps for the rare rule outranking its neighbors (`NEVER force-push`).
