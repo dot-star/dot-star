@@ -354,6 +354,7 @@
 -
   -
   -
+  - The reader lands on the top row first, so the option the reply backs belongs there; a pick buried mid-list makes the reader hunt for the ❯, and a lead-in saying "first" over it contradicts itself. Order by rank, never by when an option was written: the user's own draft is a baseline, so it sits wherever its rank puts it.
   -
   - Most readers skim, so a version that hits weaker on the first pass never gets its point across, however precise it is. Precision a reader needs can go in a later sentence; a punchline split by an aside can't be repaired later.
 
