@@ -27,8 +27,10 @@
 -- Re-place the bars after a display change or a wake, which move the screens without switching Spaces.
 -- Redraw a beat after each Space change too, so bars of a full-screen Space that just closed get deleted.
 
+-- Group the settings' defaults, choices and key prefix in one table, keeping the chunk under Lua's limit of 200 locals.
+local SETTINGS = {}
 -- Apply each experiment's default until it's toggled; a saved setting wins after that.
-local DEFAULT_ENABLED = {
+SETTINGS.DEFAULT_ENABLED = {
     bottom_bar = true,
     cycle_colors = false,
     desktop_dots = true,
@@ -47,7 +49,7 @@ local DEFAULT_ENABLED = {
     vertical_dots = false,
 }
 -- Apply each style's default until it's set; a saved choice wins after that.
-local DEFAULT_STYLES = {
+SETTINGS.DEFAULT_STYLES = {
     decision_style = 'heartbeat',
     desktop_dots_size = 'small',
     desktop_dots_style = 'bottom',
@@ -58,7 +60,7 @@ local DEFAULT_STYLES = {
     pending_style = 'pulse',
     swipe_hint_style = 'double',
 }
-local STYLE_CHOICES = {
+SETTINGS.STYLE_CHOICES = {
     decision_style = { 'blink', 'flash', 'heartbeat', 'nudge' },
     desktop_dots_size = { 'full', 'small' },
     desktop_dots_style = { 'bottom', 'center', 'corner' },
@@ -71,11 +73,11 @@ local STYLE_CHOICES = {
     swipe_hint_style = { 'block', 'chevron', 'double', 'large', 'tab' },
 }
 -- Apply each number's default until it's set; a saved value wins after that.
-local DEFAULT_NUMBERS = {
+SETTINGS.DEFAULT_NUMBERS = {
     -- Wait out a pause for thought, so a session finishing while you're mid-task never pulls you off it.
     follow_idle_seconds = 30,
 }
-local SETTINGS_PREFIX = 'show_space_position.'
+SETTINGS.PREFIX = 'show_space_position.'
 local EDGE_BAR_WIDTH = 5
 -- Keep the top and bottom bands thinner than the edge strips, so they hint at the Space's color without eating into the terminal.
 local BAND_HEIGHT = 4
@@ -338,7 +340,7 @@ local settingsCache = {}
 local function readSetting(name)
     local box = settingsCache[name]
     if box == nil then
-        box = { value = hs.settings.get(SETTINGS_PREFIX .. name) }
+        box = { value = hs.settings.get(SETTINGS.PREFIX .. name) }
         settingsCache[name] = box
     end
     return box.value
@@ -348,7 +350,7 @@ local function writeSetting(
     name,
     value
 )
-    hs.settings.set(SETTINGS_PREFIX .. name, value)
+    hs.settings.set(SETTINGS.PREFIX .. name, value)
     settingsCache[name] = nil
     -- Place every row on the next state write, since a setting can change how each one draws.
     placedSessionKey = nil
@@ -357,13 +359,13 @@ end
 local function isEnabled(name)
     local value = readSetting(name)
     if value == nil then
-        return DEFAULT_ENABLED[name]
+        return SETTINGS.DEFAULT_ENABLED[name]
     end
     return value
 end
 
 local function isStyleChoice(name, value)
-    for _, choice in ipairs(STYLE_CHOICES[name]) do
+    for _, choice in ipairs(SETTINGS.STYLE_CHOICES[name]) do
         if choice == value then
             return true
         end
@@ -374,9 +376,9 @@ end
 local function styleOf(name)
     local value = readSetting(name)
     if value == nil then
-        return DEFAULT_STYLES[name]
+        return SETTINGS.DEFAULT_STYLES[name]
     elseif not isStyleChoice(name, value) then
-        return DEFAULT_STYLES[name]
+        return SETTINGS.DEFAULT_STYLES[name]
     end
     return value
 end
@@ -384,7 +386,7 @@ end
 local function numberOf(name)
     local value = readSetting(name)
     if type(value) ~= 'number' then
-        return DEFAULT_NUMBERS[name]
+        return SETTINGS.DEFAULT_NUMBERS[name]
     end
     return value
 end
@@ -399,7 +401,7 @@ local function sortedKeys(map)
 end
 
 local function experimentNames()
-    return sortedKeys(DEFAULT_ENABLED)
+    return sortedKeys(SETTINGS.DEFAULT_ENABLED)
 end
 
 local function newOverlay(frame, behavior)
@@ -3115,14 +3117,14 @@ function showSpacePosition.set(name, value)
         for _, experiment in ipairs(experimentNames()) do
             lines[#lines + 1] = experiment .. ' ' .. (isEnabled(experiment) and 'on' or 'off')
         end
-        for _, style in ipairs(sortedKeys(DEFAULT_STYLES)) do
+        for _, style in ipairs(sortedKeys(SETTINGS.DEFAULT_STYLES)) do
             lines[#lines + 1] = style .. ' ' .. styleOf(style)
         end
-        for _, number in ipairs(sortedKeys(DEFAULT_NUMBERS)) do
+        for _, number in ipairs(sortedKeys(SETTINGS.DEFAULT_NUMBERS)) do
             lines[#lines + 1] = number .. ' ' .. numberOf(number)
         end
         return table.concat(lines, '\n')
-    elseif DEFAULT_NUMBERS[name] ~= nil then
+    elseif SETTINGS.DEFAULT_NUMBERS[name] ~= nil then
         if type(value) ~= 'number' then
             return name .. ' takes a number of seconds, not ' .. tostring(value)
         elseif value < 0 then
@@ -3130,21 +3132,21 @@ function showSpacePosition.set(name, value)
         end
         writeSetting(name, value)
         return name .. ' ' .. value
-    elseif DEFAULT_STYLES[name] ~= nil then
+    elseif SETTINGS.DEFAULT_STYLES[name] ~= nil then
         if not isStyleChoice(name, value) then
-            return 'unknown ' .. name .. ': ' .. tostring(value) .. ' (expected one of: ' .. table.concat(STYLE_CHOICES[name], ', ') .. ')'
+            return 'unknown ' .. name .. ': ' .. tostring(value) .. ' (expected one of: ' .. table.concat(SETTINGS.STYLE_CHOICES[name], ', ') .. ')'
         end
         writeSetting(name, value)
         render()
         -- Re-place the alternate clock, whose spot follows desktop_dots_style.
         update_clock_position()
         return name .. ' ' .. value
-    elseif DEFAULT_ENABLED[name] == nil then
+    elseif SETTINGS.DEFAULT_ENABLED[name] == nil then
         local names = experimentNames()
-        for _, style in ipairs(sortedKeys(DEFAULT_STYLES)) do
+        for _, style in ipairs(sortedKeys(SETTINGS.DEFAULT_STYLES)) do
             names[#names + 1] = style
         end
-        for _, number in ipairs(sortedKeys(DEFAULT_NUMBERS)) do
+        for _, number in ipairs(sortedKeys(SETTINGS.DEFAULT_NUMBERS)) do
             names[#names + 1] = number
         end
         return 'unknown experiment: ' .. name .. ' (expected one of: ' .. table.concat(names, ', ') .. ')'
