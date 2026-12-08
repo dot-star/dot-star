@@ -373,7 +373,7 @@
   ```
 -
   -
-  -
+  - A dash reads as a note, so a finding parked under one is a finding the reader can only name by quoting it.
 
   ```
   1.
@@ -384,7 +384,7 @@
 - The principle is one meaning per number, wherever the second numbering comes from; nested lists are only the most common source.
   - Candidates Claude generates (files, mockups, drafts) get numbered as they're made; those numbers drift from the option order once the list is re-sorted or a later batch starts mid-sequence. Acting on the wrong reading ships the option the user didn't pick. The reply doesn't show which reading Claude took.
   -
-  -
+  - The test is whether the sub-point would stand as a finding on its own, not whether it sits under a parent. Lettering costs nothing when nobody replies to it; a dash costs a quoted line each time someone does, so the tie goes to the letter.
 
 
 
