@@ -10,5 +10,8 @@
 # Ignore the lockfile `uv check` writes.
 /uv.lock
 
+# Ignore the bytecode Python writes when a test suite imports its sibling modules.
+__pycache__/
+
 tools/bash/extra.sh
 tools/bash/extra.local.sh
