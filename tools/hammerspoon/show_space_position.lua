@@ -78,9 +78,11 @@ SETTINGS.DEFAULT_NUMBERS = {
     follow_idle_seconds = 30,
 }
 SETTINGS.PREFIX = 'show_space_position.'
-local EDGE_BAR_WIDTH = 5
+-- Group the edge bars' sizes, colors and canvas behavior in one table, keeping the chunk under Lua's limit of 200 locals.
+local EDGE_BAR = {}
+EDGE_BAR.WIDTH = 5
 -- Keep the top and bottom bands thinner than the edge strips, so they hint at the Space's color without eating into the terminal.
-local BAND_HEIGHT = 4
+EDGE_BAR.BAND_HEIGHT = 4
 -- Group the swipe hint's sizes and colors in one table, keeping the chunk under Lua's limit of 200 locals.
 local SWIPE_HINT = {
     -- Size the swipe hint to the old last-page bumper, which read at a glance without crowding the desktop.
@@ -113,7 +115,7 @@ SWIPE_HINT.LARGE_WIDTH = SWIPE_HINT.LARGE_CHEVRON_DEPTH + SWIPE_HINT.LARGE_OUTLI
 SWIPE_HINT.DOUBLE_OUTLINE_WIDTH = SWIPE_HINT.DOUBLE_CHEVRON_WIDTH + 2 * SWIPE_HINT.OUTLINE_WIDTH
 SWIPE_HINT.DOUBLE_WIDTH = SWIPE_HINT.DOUBLE_SPACING + SWIPE_HINT.DOUBLE_CHEVRON_DEPTH + SWIPE_HINT.DOUBLE_OUTLINE_WIDTH
 -- Paint each Space's pair the next color, so pairs are told apart and a recreated pair shows up as a color change.
-local EDGE_BAR_COLORS = {
+EDGE_BAR.COLORS = {
     { red = 1, green = 0.2, blue = 0.2, alpha = 0.9 },
     { red = 0.2, green = 0.8, blue = 0.2, alpha = 0.9 },
     { red = 0.2, green = 0.5, blue = 1, alpha = 0.9 },
@@ -122,7 +124,7 @@ local EDGE_BAR_COLORS = {
     { red = 1, green = 0.9, blue = 0.1, alpha = 0.9 },
 }
 -- Paint every Space's bars this one color while cycle_colors is off, so the bars read as a single landmark.
-local UNIFORM_EDGE_BAR_COLOR = { red = 1, green = 0.9, blue = 0.1, alpha = 0.9 }
+EDGE_BAR.UNIFORM_COLOR = { red = 1, green = 0.9, blue = 0.1, alpha = 0.9 }
 local DOT_GAP = 14
 -- Inset a desktop's centered dots from the menu bar's edges, so they read as sitting in the bar rather than filling it.
 local MENU_BAR_DOTS_MARGIN = 2
@@ -292,7 +294,7 @@ require('remember_focused_windows')
 local numberedSpaceKeys = require('numbered_space_keys')
 local spaceTypes = require('space_types')
 
-local EDGE_BAR_BEHAVIOR = pinCanvasesToSpaces.BEHAVIOR
+EDGE_BAR.BEHAVIOR = pinCanvasesToSpaces.BEHAVIOR
 
 showSpacePosition = {}
 
@@ -425,19 +427,19 @@ local function focusedPosition()
 end
 
 local function edgeBarFrame(screenFrame, x)
-    return { x = x, y = screenFrame.y, w = EDGE_BAR_WIDTH, h = screenFrame.h }
+    return { x = x, y = screenFrame.y, w = EDGE_BAR.WIDTH, h = screenFrame.h }
 end
 
 -- Fade the whole canvas rather than its fill, the same as a band.
 local function newEdgeBar(color)
-    local bar = newOverlay({ x = 0, y = 0, w = EDGE_BAR_WIDTH, h = 1 }, EDGE_BAR_BEHAVIOR)
+    local bar = newOverlay({ x = 0, y = 0, w = EDGE_BAR.WIDTH, h = 1 }, EDGE_BAR.BEHAVIOR)
     bar:alpha(color.alpha)
     return bar
 end
 
 -- Fill the whole canvas, so resizing the band to a new screen width needs no redraw.
 local function newBand(color)
-    local bar = newOverlay({ x = 0, y = 0, w = 1, h = BAND_HEIGHT }, EDGE_BAR_BEHAVIOR)
+    local bar = newOverlay({ x = 0, y = 0, w = 1, h = EDGE_BAR.BAND_HEIGHT }, EDGE_BAR.BEHAVIOR)
     bar:alpha(color.alpha)
     bar[1] = {
         type = 'rectangle',
@@ -457,16 +459,16 @@ local function layoutEdgeBar(
         type = 'rectangle',
         action = 'fill',
         fillColor = { red = color.red, green = color.green, blue = color.blue, alpha = 1 },
-        frame = { x = 0, y = 0, w = EDGE_BAR_WIDTH, h = height },
+        frame = { x = 0, y = 0, w = EDGE_BAR.WIDTH, h = height },
     }
 end
 
 local function newSwipeHint()
-    return newOverlay({ x = 0, y = 0, w = SWIPE_HINT.WIDTH, h = SWIPE_HINT.HEIGHT }, EDGE_BAR_BEHAVIOR)
+    return newOverlay({ x = 0, y = 0, w = SWIPE_HINT.WIDTH, h = SWIPE_HINT.HEIGHT }, EDGE_BAR.BEHAVIOR)
 end
 
 local function newPageDots()
-    local dots = newOverlay({ x = 0, y = 0, w = 1, h = TITLE_BAR_HEIGHT }, EDGE_BAR_BEHAVIOR)
+    local dots = newOverlay({ x = 0, y = 0, w = 1, h = TITLE_BAR_HEIGHT }, EDGE_BAR.BEHAVIOR)
     -- Keep Hammerspoon in the background on a click, so focusing the clicked Space's window isn't undone.
     dots:clickActivating(false)
     return dots
@@ -475,7 +477,7 @@ end
 -- Hold a row's moving rings above its still row, so an animation frame repaints a few elements rather than the whole row.
 -- Give it no mouse callback, which leaves it click-through to the row beneath.
 local function newPageDotsMotion()
-    local motion = newOverlay({ x = 0, y = 0, w = 1, h = TITLE_BAR_HEIGHT }, EDGE_BAR_BEHAVIOR)
+    local motion = newOverlay({ x = 0, y = 0, w = 1, h = TITLE_BAR_HEIGHT }, EDGE_BAR.BEHAVIOR)
     -- Stack above the still row, which shares the overlay level.
     motion:level(hs.canvas.windowLevels.overlay + 1)
     return motion
@@ -484,7 +486,7 @@ end
 -- Hold the hover frame on its own canvas over the row, so a hover repaints one element rather than the whole row.
 -- Give it no mouse callback, which leaves it click-through to the row beneath.
 local function newPageDotsHover()
-    local hover = newOverlay({ x = 0, y = 0, w = 1, h = TITLE_BAR_HEIGHT }, EDGE_BAR_BEHAVIOR)
+    local hover = newOverlay({ x = 0, y = 0, w = 1, h = TITLE_BAR_HEIGHT }, EDGE_BAR.BEHAVIOR)
     -- Stack above the moving rings, which sit one level over the still row.
     hover:level(hs.canvas.windowLevels.overlay + 2)
     return hover
@@ -495,7 +497,7 @@ end
 function BAND.newFocusArrow()
     local arrow = BAND.FOCUS_ARROW
     -- Start it at a placeholder size; BAND.placeFocusArrow sizes it to the focus_arrow_size style.
-    local focusArrow = newOverlay({ x = 0, y = 0, w = 1, h = 1 }, EDGE_BAR_BEHAVIOR)
+    local focusArrow = newOverlay({ x = 0, y = 0, w = 1, h = 1 }, EDGE_BAR.BEHAVIOR)
     focusArrow[1] = {
         type = 'segments',
         action = 'strokeAndFill',
@@ -511,7 +513,7 @@ end
 
 -- Right-align the text, so it hugs the dots however long it runs.
 local function newCountdown()
-    local countdown = newOverlay({ x = 0, y = 0, w = COUNTDOWN.WIDTH, h = DOT_SIZE }, EDGE_BAR_BEHAVIOR)
+    local countdown = newOverlay({ x = 0, y = 0, w = COUNTDOWN.WIDTH, h = DOT_SIZE }, EDGE_BAR.BEHAVIOR)
     local textHeight = COUNTDOWN.TEXT_SIZE + 4
     countdown[1] = {
         type = 'text',
@@ -2284,7 +2286,7 @@ local function edgeBarColor(cycleColor)
     if isEnabled('cycle_colors') then
         return cycleColor
     end
-    return UNIFORM_EDGE_BAR_COLOR
+    return EDGE_BAR.UNIFORM_COLOR
 end
 
 local function deleteEdgeBarPair(pair)
@@ -2531,8 +2533,8 @@ local function placeEdgeBars(
         pair.rightHeight = rightBarFrame.h
     end
     pair.left:frame(edgeBarFrame(barFrame, barFrame.x))
-    pair.right:frame(edgeBarFrame(rightBarFrame, rightBarFrame.x + rightBarFrame.w - EDGE_BAR_WIDTH))
-    pair.bottom:frame({ x = frame.x, y = frame.y + frame.h - BAND_HEIGHT, w = frame.w, h = BAND_HEIGHT })
+    pair.right:frame(edgeBarFrame(rightBarFrame, rightBarFrame.x + rightBarFrame.w - EDGE_BAR.WIDTH))
+    pair.bottom:frame({ x = frame.x, y = frame.y + frame.h - EDGE_BAR.BAND_HEIGHT, w = frame.w, h = EDGE_BAR.BAND_HEIGHT })
     -- Redraw the hint only when its style changed, the same as the bars' height check.
     local swipeHintStyle = styleOf('swipe_hint_style')
     if pair.swipeHintStyle ~= swipeHintStyle then
@@ -2615,7 +2617,7 @@ local function placeEdgeBars(
     elseif dotsSide(pair) == 'bottom' then
         -- Center the row just above the bottom band, so the band runs unbroken beneath it.
         dotsX = frame.x + (frame.w - dotsSize.w) / 2
-        dotsY = frame.y + frame.h - BAND_HEIGHT - dotsSize.h
+        dotsY = frame.y + frame.h - EDGE_BAR.BAND_HEIGHT - dotsSize.h
     else
         -- Sit the dots flush against the screen's right edge, or left of the clock where it holds the corner.
         dotsX = frame.x + frame.w - cornerClockWidth(pair) - dotsSize.w
@@ -2645,7 +2647,7 @@ local function placeEdgeBars(
     else
         topBandWidth = dotsX - frame.x
     end
-    pair.top:frame({ x = topBandX, y = frame.y, w = topBandWidth, h = BAND_HEIGHT })
+    pair.top:frame({ x = topBandX, y = frame.y, w = topBandWidth, h = EDGE_BAR.BAND_HEIGHT })
     local dotsFrame = {
         x = dotsX,
         y = dotsY,
@@ -2774,7 +2776,7 @@ local function renderEdgeBars(
     local cycleColor
     if pair == nil then
         edgeBarPairsCreated = edgeBarPairsCreated + 1
-        cycleColor = EDGE_BAR_COLORS[(edgeBarPairsCreated - 1) % #EDGE_BAR_COLORS + 1]
+        cycleColor = EDGE_BAR.COLORS[(edgeBarPairsCreated - 1) % #EDGE_BAR.COLORS + 1]
     else
         cycleColor = pair.cycleColor
     end
