@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for shell_quote, save_fork_task and fork_task_argument in fork_session_window.inc.sh.
+# Tests for shell_quote, save_fork_task, fork_task_argument and fork_terminal_app in fork_session_window.inc.sh.
 # Quotes each sample, then asserts the result is valid UTF-8 (osascript rejects
 # anything else with error -1700) and that bash and zsh both read it back as the
 # original. Run under macOS's /bin/bash to cover the bash 3.2 the hooks run on.
@@ -83,6 +83,40 @@ run_task_argument_test "plain words" "add a retry to the upload"
 run_task_argument_test "box-drawing characters" $'┌ ▸ staged 1 file\n└ · pending'
 run_task_argument_test "single quotes" "it's a 'quoted' task"
 run_task_argument_test "shell metacharacters" 'dollar $HOME `backtick` $(date) \backslash ! bang'
+
+run_terminal_app_test() {
+    local label="$1"
+    local term_program="$2"
+    local ghostty_resources_dir="$3"
+    local expected="$4"
+    local actual
+
+    # Leave each variable unset when its sample is empty, the way a session without it sees the environment.
+    actual=$(
+        unset TERM_PROGRAM GHOSTTY_RESOURCES_DIR
+        if [[ -n "${term_program}" ]]; then
+            export TERM_PROGRAM="${term_program}"
+        fi
+        if [[ -n "${ghostty_resources_dir}" ]]; then
+            export GHOSTTY_RESOURCES_DIR="${ghostty_resources_dir}"
+        fi
+        fork_terminal_app
+    )
+    if [[ "${actual}" == "${expected}" ]]; then
+        passes=$((passes + 1))
+        printf "  PASS  %s\n" "${label}"
+    else
+        fails=$((fails + 1))
+        printf "  FAIL  got \"%s\", expected \"%s\"  %s\n" "${actual}" "${expected}" "${label}"
+    fi
+}
+
+echo ""
+echo "== fork_terminal_app picks the window's terminal app =="
+run_terminal_app_test "Ghostty shell" "ghostty" "/Applications/Ghostty.app/Contents/Resources/ghostty" "ghostty"
+run_terminal_app_test "Terminal.app shell" "Apple_Terminal" "" "Apple_Terminal"
+run_terminal_app_test "background session started from Ghostty" "" "/Applications/Ghostty.app/Contents/Resources/ghostty" "ghostty"
+run_terminal_app_test "no known terminal" "" "" ""
 
 echo ""
 echo "== Summary: ${passes} passed, ${fails} failed =="

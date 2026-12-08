@@ -63,6 +63,17 @@ fork_task_argument() {
     printf '%s' "\"\$(cat $(shell_quote "${task_file}"))\""
 }
 
+# Echo the terminal app to open the fork window in, as TERM_PROGRAM names it; echo nothing when it's unknown.
+fork_terminal_app() {
+    if [ -n "${TERM_PROGRAM:-}" ]; then
+        printf '%s' "${TERM_PROGRAM}"
+
+    # Fall back to Ghostty's own variable, which still reaches a background session the Claude Code daemon starts without TERM_PROGRAM.
+    elif [ -n "${GHOSTTY_RESOURCES_DIR:-}" ]; then
+        printf '%s' "ghostty"
+    fi
+}
+
 # Open the fork window and echo the directory it opened in; echo the reason and return 1 when it can't.
 # Usage:
 #   open_fork_window <session-id> <transcript-path> <cwd> [<task>]
@@ -76,6 +87,7 @@ open_fork_window() {
     local command_line
     local parent_address
     local task_file
+    local terminal_app
     local error
 
     # Resolve the main checkout through the shared git dir, which every worktree points at.
@@ -106,8 +118,10 @@ open_fork_window() {
         command_line+=" $(fork_task_argument "${task_file}")"
     fi
 
+    terminal_app=$(fork_terminal_app)
+
     # Pass every string as an argument, so nothing in the task needs AppleScript escaping.
-    if [ "${TERM_PROGRAM:-}" = "ghostty" ]; then
+    if [ "${terminal_app}" = "ghostty" ]; then
         if ! error=$(
             osascript - "${start_dir}" "${command_line}"$'\n' 2>&1 <<'APPLESCRIPT'
 on run argv
@@ -120,7 +134,7 @@ APPLESCRIPT
             printf '%s' "fork couldn't open a Ghostty window: ${error}"
             return 1
         fi
-    elif [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ]; then
+    elif [ "${terminal_app}" = "Apple_Terminal" ]; then
         # Change directory in the command itself, since `do script` has no working-directory option.
         if ! error=$(
             osascript - "cd -- $(shell_quote "${start_dir}") && ${command_line}" 2>&1 <<'APPLESCRIPT'
