@@ -569,7 +569,10 @@ local function pageDotsPill(pillVisible)
     }
 end
 
-local function pageDotCenter(slot)
+local function pageDotCenter(
+    slot,
+    agesAbove
+)
     local along = dotsEndPadding() + (slot - 1) * (DOT_SIZE + DOT_GAP) + DOT_SIZE / 2
     if isEnabled('vertical_dots') then
         return { x = TITLE_BAR_HEIGHT / 2, y = along }
@@ -579,9 +582,12 @@ local function pageDotCenter(slot)
 end
 
 -- Return the frame of the band the `count` dots run along.
-local function pageDotsBandFrame(count)
-    local first = pageDotCenter(1)
-    local last = pageDotCenter(count)
+local function pageDotsBandFrame(
+    count,
+    agesAbove
+)
+    local first = pageDotCenter(1, agesAbove)
+    local last = pageDotCenter(count, agesAbove)
     -- Span the canvas's full width, so only the dots' top and bottom edges set it apart from the tint.
     return {
         x = 0,
@@ -594,9 +600,10 @@ end
 -- Return the frame of the dots' band plus the strip under it, where the focus underline and, in a row, state ages and anything in its `growth` sit.
 local function pageDotsBadgeFrame(
     count,
-    growth
+    growth,
+    agesAbove
 )
-    local frame = pageDotsBandFrame(count)
+    local frame = pageDotsBandFrame(count, agesAbove)
     frame.h = frame.h + BADGE_TEXT_HEIGHT
     if not isEnabled('vertical_dots') then
         frame.h = frame.h + STATE_AGE.TEXT_HEIGHT + growth
@@ -605,8 +612,11 @@ local function pageDotsBadgeFrame(
 end
 
 -- Return the frame of the dots' band plus the focus marker's strip under it, leaving out the state ages and fork brackets below, which read fine unbacked.
-function BAND.shadeFrame(count)
-    local frame = pageDotsBandFrame(count)
+function BAND.shadeFrame(
+    count,
+    agesAbove
+)
+    local frame = pageDotsBandFrame(count, agesAbove)
     frame.h = frame.h + BADGE_TEXT_HEIGHT
     return frame
 end
@@ -642,11 +652,12 @@ end
 -- Hang only those slots by the drop, so a dropped dot's focus marker stays on black while the band's rule stays clear of the other dots' ages.
 function BAND.dropFrame(
     first,
-    last
+    last,
+    agesAbove
 )
-    local band = BAND.shadeFrame(1)
-    local left = pageDotCenter(first).x - (DOT_SIZE + DOT_GAP) / 2
-    local right = pageDotCenter(last).x + (DOT_SIZE + DOT_GAP) / 2
+    local band = BAND.shadeFrame(1, agesAbove)
+    local left = pageDotCenter(first, agesAbove).x - (DOT_SIZE + DOT_GAP) / 2
+    local right = pageDotCenter(last, agesAbove).x + (DOT_SIZE + DOT_GAP) / 2
     return { x = left, y = band.y + band.h, w = right - left, h = LINEAGE.DROP }
 end
 
@@ -654,20 +665,21 @@ end
 local function appendDotsBand(
     elements,
     count,
-    dropped
+    dropped,
+    agesAbove
 )
     elements[#elements + 1] = {
         type = 'rectangle',
         action = 'fill',
         fillColor = BAND.COLOR,
-        frame = BAND.shadeFrame(count),
+        frame = BAND.shadeFrame(count, agesAbove),
     }
     for _, run in ipairs(BAND.dropRuns(dropped)) do
         elements[#elements + 1] = {
             type = 'rectangle',
             action = 'fill',
             fillColor = BAND.COLOR,
-            frame = BAND.dropFrame(run.first, run.last),
+            frame = BAND.dropFrame(run.first, run.last, agesAbove),
         }
     end
 end
@@ -678,18 +690,19 @@ local function appendDotsBottomEdge(
     elements,
     pillVisible,
     count,
-    dropped
+    dropped,
+    agesAbove
 )
     if pillVisible then
         return
     end
-    local frame = BAND.shadeFrame(count)
+    local frame = BAND.shadeFrame(count, agesAbove)
     -- Inset by half the stroke, so the whole line lands inside the canvas and each tab.
     local inset = 0.5
     local y = frame.y + frame.h - inset
     local coordinates = { { x = frame.x, y = y } }
     for _, run in ipairs(BAND.dropRuns(dropped)) do
-        local tab = BAND.dropFrame(run.first, run.last)
+        local tab = BAND.dropFrame(run.first, run.last, agesAbove)
         local tabY = tab.y + tab.h - inset
         local tabLeft = tab.x + inset
         local tabRight = tab.x + tab.w - inset
@@ -714,7 +727,8 @@ local function appendDotsOutline(
     elements,
     pillVisible,
     count,
-    growth
+    growth,
+    agesAbove
 )
     if not pillVisible then
         return
@@ -739,7 +753,7 @@ local function appendDotsOutline(
         -- Stroke it yellow, apart from the red and cyan boxes; draw it before the cyan so the cyan lands on top where they share edges.
         strokeColor = { red = 1, green = 1, blue = 0, alpha = 1 },
         strokeWidth = 1,
-        frame = pageDotsBadgeFrame(count, growth),
+        frame = pageDotsBadgeFrame(count, growth, agesAbove),
     }
     elements[#elements + 1] = {
         type = 'rectangle',
@@ -747,7 +761,7 @@ local function appendDotsOutline(
         -- Stroke the black backing orange, apart from the yellow labels box it sits inside; its bottom edge is where the white rule lands once debugging is off.
         strokeColor = { red = 1, green = 0.5, blue = 0, alpha = 1 },
         strokeWidth = 1,
-        frame = BAND.shadeFrame(count),
+        frame = BAND.shadeFrame(count, agesAbove),
     }
     elements[#elements + 1] = {
         type = 'rectangle',
@@ -755,7 +769,7 @@ local function appendDotsOutline(
         -- Stroke it cyan, apart from the magenta canvas tint.
         strokeColor = { red = 0, green = 1, blue = 1, alpha = 1 },
         strokeWidth = 1,
-        frame = pageDotsBandFrame(count),
+        frame = pageDotsBandFrame(count, agesAbove),
     }
 end
 
@@ -781,10 +795,11 @@ local function dotSlotAt(
     return slot
 end
 
--- Run a row's frame down `rowHeight`, the height of its black band.
+-- Run a row's frame down `rowHeight` from `rowTop`, the top and height of its black band.
 local function dotFrameElement(
     center,
     color,
+    rowTop,
     rowHeight
 )
     local frame
@@ -803,7 +818,7 @@ local function dotFrameElement(
         local inset = DOT_FRAME.WIDTH / 2
         frame = {
             x = center.x - halfWidth,
-            y = inset,
+            y = rowTop + inset,
             w = 2 * halfWidth,
             h = rowHeight - 2 * inset,
         }
@@ -850,18 +865,19 @@ local function layoutPageDots(
     count,
     color,
     pillVisible,
-    slotHotkeys
+    slotHotkeys,
+    agesAbove
 )
     local elements = { pageDotsPill(pillVisible) }
-    appendDotsBand(elements, count, {})
-    appendDotsBottomEdge(elements, pillVisible, count, {})
-    appendDotsOutline(elements, pillVisible, count, 0)
+    appendDotsBand(elements, count, {}, agesAbove)
+    appendDotsBottomEdge(elements, pillVisible, count, {}, agesAbove)
+    appendDotsOutline(elements, pillVisible, count, 0, agesAbove)
     -- Draw the dots fully opaque, so they hold up against glare.
     local opaque = { red = color.red, green = color.green, blue = color.blue, alpha = 1 }
     for position = 1, count do
         local dot = {
             type = 'circle',
-            center = pageDotCenter(position),
+            center = pageDotCenter(position, agesAbove),
             radius = DOT_SIZE / 2,
             strokeColor = opaque,
             strokeWidth = 1.5,
@@ -873,7 +889,7 @@ local function layoutPageDots(
             dot.action = 'stroke'
         end
         elements[#elements + 1] = dot
-        appendHotkey(elements, position, pageDotCenter(position), slotHotkeys)
+        appendHotkey(elements, position, pageDotCenter(position, agesAbove), slotHotkeys)
     end
     dots:replaceElements(elements)
 end
@@ -1464,9 +1480,10 @@ end
 -- Return the center of the ring at `position` in the row, one slot past the home triangle and dropped when `parentOf` holds it as a fork.
 function sessionLineage.center(
     position,
-    parentOf
+    parentOf,
+    agesAbove
 )
-    local center = pageDotCenter(position + 1)
+    local center = pageDotCenter(position + 1, agesAbove)
     if parentOf[position] ~= nil then
         center.y = center.y + LINEAGE.DROP
     end
@@ -1475,19 +1492,22 @@ end
 
 -- Draw one bracket per parent in `parentOf`: a bus beneath the row in the family's lane, a riser down to it from under the parent's age and one up from it to under each fork's age.
 -- Draw a straight line from each fork's ring to its parent's instead in the line style.
-function sessionLineage.elements(parentOf)
+function sessionLineage.elements(
+    parentOf,
+    agesAbove
+)
     if styleOf('lineage_style') == 'line' then
-        return sessionLineage.lines(parentOf)
+        return sessionLineage.lines(parentOf, agesAbove)
     end
     local elements = {}
     for _, family in ipairs(sessionLineage.families(parentOf)) do
         local busY = HORIZONTAL_DOTS_HEIGHT + LINEAGE.DROP + LINEAGE.BUS_GAP + (family.lane - 1) * LINEAGE.LANE_SPACING
-        elements[#elements + 1] = sessionLineage.riser(family.parent, parentOf, busY)
+        elements[#elements + 1] = sessionLineage.riser(family.parent, parentOf, busY, agesAbove)
         for _, fork in ipairs(family.forks) do
-            elements[#elements + 1] = sessionLineage.riser(fork, parentOf, busY)
+            elements[#elements + 1] = sessionLineage.riser(fork, parentOf, busY, agesAbove)
         end
-        local left = sessionLineage.center(family.left, parentOf).x
-        local right = sessionLineage.center(family.right, parentOf).x
+        local left = sessionLineage.center(family.left, parentOf, agesAbove).x
+        local right = sessionLineage.center(family.right, parentOf, agesAbove).x
         elements[#elements + 1] = line({ { x = left, y = busY }, { x = right, y = busY } }, LINEAGE.COLOR, LINEAGE.WIDTH)
     end
     return elements
@@ -1495,7 +1515,10 @@ end
 
 -- Draw a line from the ring of each fork in `parentOf` to its parent's ring.
 -- Pass each line behind the stroke of every ring it spans, which an aging ring's fading color would otherwise let it show through.
-function sessionLineage.lines(parentOf)
+function sessionLineage.lines(
+    parentOf,
+    agesAbove
+)
     local elements = {}
     local spanned = {}
     -- Tuck both ends under their rings' strokes, so the line reads as joining the two rings.
@@ -1504,8 +1527,8 @@ function sessionLineage.lines(parentOf)
         for between = math.min(position, parentPosition), math.max(position, parentPosition) do
             spanned[between] = true
         end
-        local from = sessionLineage.center(parentPosition, parentOf)
-        local to = sessionLineage.center(position, parentOf)
+        local from = sessionLineage.center(parentPosition, parentOf, agesAbove)
+        local to = sessionLineage.center(position, parentOf, agesAbove)
         local dx = to.x - from.x
         local dy = to.y - from.y
         local length = math.sqrt(dx * dx + dy * dy)
@@ -1516,7 +1539,7 @@ function sessionLineage.lines(parentOf)
 
     -- Back each spanned ring's stroke in the band's black after every line, leaving its middle open so the line still crosses it.
     for _, position in ipairs(sortedKeys(spanned)) do
-        elements[#elements + 1] = ring(sessionLineage.center(position, parentOf), RING_RADIUS, BAND.COLOR, RING_WIDTH)
+        elements[#elements + 1] = ring(sessionLineage.center(position, parentOf, agesAbove), RING_RADIUS, BAND.COLOR, RING_WIDTH)
     end
     return elements
 end
@@ -1525,9 +1548,10 @@ end
 function sessionLineage.riser(
     position,
     parentOf,
-    busY
+    busY,
+    agesAbove
 )
-    local center = sessionLineage.center(position, parentOf)
+    local center = sessionLineage.center(position, parentOf, agesAbove)
     local stackBottom = center.y + DOT_SIZE / 2 + BADGE_TEXT_HEIGHT + STATE_AGE.TEXT_HEIGHT
     return line({ { x = center.x, y = stackBottom }, { x = center.x, y = busY } }, LINEAGE.COLOR, LINEAGE.WIDTH)
 end
@@ -1541,9 +1565,10 @@ local function sessionDotElements(
     seconds,
     animate,
     slotHotkeys,
-    parentOf
+    parentOf,
+    agesAbove
 )
-    local center = sessionLineage.center(position, parentOf)
+    local center = sessionLineage.center(position, parentOf, agesAbove)
     local state = sessionStateOf(space)
     local pingProgress = nil
     if animate then
@@ -1654,7 +1679,8 @@ local function layoutSessionDotsMotion(
     seconds,
     moving,
     slotHotkeys,
-    parentOf
+    parentOf,
+    agesAbove
 )
     local elements = {}
     for position, space in ipairs(spaces) do
@@ -1662,13 +1688,13 @@ local function layoutSessionDotsMotion(
             -- Skip a still dot, which the still row draws.
         elseif sessionStateOf(space) == 'busy' then
             -- Draw only the arc, since the still row holds the busy dot's track, focus mark and digit.
-            elements[#elements + 1] = busyArcElement(sessionLineage.center(position, parentOf), seconds)
+            elements[#elements + 1] = busyArcElement(sessionLineage.center(position, parentOf, agesAbove), seconds)
         else
-            for _, element in ipairs(sessionDotElements(index, position, space, seconds, true, slotHotkeys, parentOf)) do
+            for _, element in ipairs(sessionDotElements(index, position, space, seconds, true, slotHotkeys, parentOf, agesAbove)) do
                 elements[#elements + 1] = element
             end
             -- Label the ring here rather than on the still row, so the digit stays on top of it.
-            appendHotkey(elements, position + 1, sessionLineage.center(position, parentOf), slotHotkeys)
+            appendHotkey(elements, position + 1, sessionLineage.center(position, parentOf, agesAbove), slotHotkeys)
         end
         if not moving[position + 1] then
             -- Skip a still dot, whose badge the still row draws.
@@ -1676,7 +1702,7 @@ local function layoutSessionDotsMotion(
             -- Leave an unranked dot unbadged.
         else
             -- Badge the ring here rather than on the still row, so the moving ring never paints over the letter.
-            for _, element in ipairs(followOrderElements(sessionLineage.center(position, parentOf), followOrder[space])) do
+            for _, element in ipairs(followOrderElements(sessionLineage.center(position, parentOf, agesAbove), followOrder[space])) do
                 elements[#elements + 1] = element
             end
         end
@@ -1707,34 +1733,35 @@ local function layoutSessionDots(
     seconds,
     moving,
     slotHotkeys,
-    parentOf
+    parentOf,
+    agesAbove
 )
     local growth = sessionLineage.growth(parentOf)
     local dropped = sessionLineage.droppedSlots(parentOf)
     -- Count the home triangle too.
     local elements = { pageDotsPill(pillVisible) }
-    appendDotsBand(elements, #spaces + 1, dropped)
-    appendDotsBottomEdge(elements, pillVisible, #spaces + 1, dropped)
-    appendDotsOutline(elements, pillVisible, #spaces + 1, growth)
-    for _, element in ipairs(sessionLineage.elements(parentOf)) do
+    appendDotsBand(elements, #spaces + 1, dropped, agesAbove)
+    appendDotsBottomEdge(elements, pillVisible, #spaces + 1, dropped, agesAbove)
+    appendDotsOutline(elements, pillVisible, #spaces + 1, growth, agesAbove)
+    for _, element in ipairs(sessionLineage.elements(parentOf, agesAbove)) do
         elements[#elements + 1] = element
     end
-    local home = homeElements(pageDotCenter(1))
+    local home = homeElements(pageDotCenter(1, agesAbove))
     -- Mark the home triangle while you're on the home Space, which sits before the first ring.
     if index == 0 then
-        addFocusMarker(home, pageDotCenter(1))
+        addFocusMarker(home, pageDotCenter(1, agesAbove))
     end
     for _, element in ipairs(home) do
         elements[#elements + 1] = element
     end
-    appendHotkey(elements, 1, pageDotCenter(1), slotHotkeys)
+    appendHotkey(elements, 1, pageDotCenter(1, agesAbove), slotHotkeys)
     for position, space in ipairs(spaces) do
-        local center = sessionLineage.center(position, parentOf)
+        local center = sessionLineage.center(position, parentOf, agesAbove)
         local moves = moving[position + 1] == true
         -- Hold a busy dot's track, focus mark and digit here even while it moves, since only its arc changes and the arc never crosses the digit.
         local busyMoves = moves and sessionStateOf(space) == 'busy'
         if not moves then
-            for _, element in ipairs(sessionDotElements(index, position, space, seconds, false, slotHotkeys, parentOf)) do
+            for _, element in ipairs(sessionDotElements(index, position, space, seconds, false, slotHotkeys, parentOf, agesAbove)) do
                 elements[#elements + 1] = element
             end
         elseif busyMoves then
@@ -1826,7 +1853,8 @@ local function drawSessionDots(
             seconds,
             moving,
             pair.slotHotkeys,
-            pair.sessionParentOf
+            pair.sessionParentOf,
+            pair.agesAbove
         )
         pair.sessionKey = key
     end
@@ -1839,7 +1867,8 @@ local function drawSessionDots(
         seconds,
         moving,
         pair.slotHotkeys,
-        pair.sessionParentOf
+        pair.sessionParentOf,
+        pair.agesAbove
     )
 end
 
@@ -2259,14 +2288,16 @@ local function canvasDotFrameElement(
     slot,
     color,
     scale,
-    dropped
+    dropped,
+    agesAbove
 )
     local size = canvas:frame()
-    local rowHeight = BAND.shadeFrame(1).h
+    local band = BAND.shadeFrame(1, agesAbove)
+    local rowHeight = band.h
     if BAND.isDropped(dropped, slot) then
         rowHeight = rowHeight + LINEAGE.DROP
     end
-    local element = dotFrameElement(pageDotCenter(slot), color, rowHeight)
+    local element = dotFrameElement(pageDotCenter(slot, agesAbove), color, band.y, rowHeight)
     -- Trim an end slot's frame to the canvas, so the stroke stays inside the clickable row like a CSS border; the stroke straddles its line, so inset by half of it.
     local inset = DOT_FRAME.WIDTH / 2
     local left = math.max(element.frame.x, inset)
@@ -2283,15 +2314,16 @@ local function layoutHoverFrame(
     hoverSlot,
     focusSlot,
     scale,
-    dropped
+    dropped,
+    agesAbove
 )
     local elements = {}
     if focusSlot ~= nil then
-        elements[#elements + 1] = canvasDotFrameElement(hover, focusSlot, DOT_FRAME.FOCUS_COLOR, scale, dropped)
+        elements[#elements + 1] = canvasDotFrameElement(hover, focusSlot, DOT_FRAME.FOCUS_COLOR, scale, dropped, agesAbove)
     end
     -- Draw the hover frame last, so it lands on top while the pointer sits on the focused dot.
     if hoverSlot ~= nil then
-        elements[#elements + 1] = canvasDotFrameElement(hover, hoverSlot, DOT_FRAME.HOVER_COLOR, scale, dropped)
+        elements[#elements + 1] = canvasDotFrameElement(hover, hoverSlot, DOT_FRAME.HOVER_COLOR, scale, dropped, agesAbove)
     end
     if #elements == 0 then
         clearCanvas(hover)
@@ -2431,7 +2463,7 @@ function BAND.placeFocusArrow(
         arrowY = dotsY + scale * (dotsSize.h + arrow.GAP)
     end
     pair.focusArrow:frame({
-        x = dotsX + scale * (pageDotCenter(slot).x - width / 2),
+        x = dotsX + scale * (pageDotCenter(slot, pair.agesAbove).x - width / 2),
         y = arrowY,
         w = scale * width,
         h = scale * height,
@@ -2502,6 +2534,7 @@ local function placeEdgeBars(
     local dotsDropped = {}
     -- Map each dot slot to its Space for a click; both rows run in swipe order, the session row's home triangle standing in for the first Space.
     pair.dotSpaces = screenSpaces
+    pair.agesAbove = false
     -- Label each slot with the Ctrl+N key that reaches its Space.
     local keys = numberedSpaceKeys.keysFor(screenSpaces)
     pair.slotHotkeys = {}
@@ -2524,7 +2557,7 @@ local function placeEdgeBars(
         -- Forget the plain dots, so turning session_state off redraws them.
         pair.dotsIndex = nil
     elseif pair.dotsIndex ~= index or pair.dotsCount ~= count or pair.dotsPill ~= pillVisible or pair.dotsVertical ~= vertical or pair.dotsCaret ~= caret then
-        layoutPageDots(pair.dots, index, count, pair.color, pillVisible, pair.slotHotkeys)
+        layoutPageDots(pair.dots, index, count, pair.color, pillVisible, pair.slotHotkeys, pair.agesAbove)
         pair.dotsIndex = index
         pair.dotsCount = count
         pair.dotsPill = pillVisible
@@ -2602,7 +2635,7 @@ local function placeEdgeBars(
     local droppedKey = table.concat(dotsDropped, ',')
     if pair.hoverVertical ~= vertical or pair.hoverCount ~= dotsCount or pair.hoverScale ~= scale or pair.focusSlot ~= focusSlot or pair.hoverGrowth ~= dotsGrowth or pair.hoverDroppedKey ~= droppedKey then
         pair.focusSlot = focusSlot
-        layoutHoverFrame(pair.dotsHover, pair.hoverSlot, pair.focusSlot, scale, dotsDropped)
+        layoutHoverFrame(pair.dotsHover, pair.hoverSlot, pair.focusSlot, scale, dotsDropped, pair.agesAbove)
         pair.hoverVertical = vertical
         pair.hoverCount = dotsCount
         pair.hoverScale = scale
@@ -2611,7 +2644,7 @@ local function placeEdgeBars(
         pair.hoverDroppedKey = droppedKey
     end
     -- Line the countdown up with the first dot's band, so it reads as part of the row.
-    local firstBand = pageDotsBandFrame(1)
+    local firstBand = pageDotsBandFrame(1, pair.agesAbove)
     -- Put the countdown on the dots' inner side, away from the screen edge they sit against, its text hugging the dots.
     local countdownX
     if dotsSide(pair) == 'left' then
@@ -2644,7 +2677,7 @@ local function hoverPageDot(
         return
     end
     pair.hoverSlot = slot
-    layoutHoverFrame(pair.dotsHover, slot, pair.focusSlot, pair.dotsScale, pair.hoverDropped)
+    layoutHoverFrame(pair.dotsHover, slot, pair.focusSlot, pair.dotsScale, pair.hoverDropped, pair.agesAbove)
 end
 
 -- Return the dot slot under the pointer, or nil when the pointer is off the row.
