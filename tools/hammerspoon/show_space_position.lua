@@ -255,7 +255,7 @@ local HOTKEY = {
     COLOR = { white = 1, alpha = 1 },
 }
 HOTKEY.TEXT_HEIGHT = HOTKEY.TEXT_SIZE + 2
--- Write how long each dot has held its state a line under the focus underline's strip, smaller and dimmer so it reads as a footnote to the dot.
+-- Write how long each dot has held its state a line under the focus underline's strip, or above the dot where `agesAbove`, smaller and dimmer so it reads as a footnote to the dot.
 local STATE_AGE = {
     TEXT_SIZE = 12,
     FONT = 'Menlo',
@@ -577,7 +577,10 @@ local function pageDotCenter(
     if isEnabled('vertical_dots') then
         return { x = TITLE_BAR_HEIGHT / 2, y = along }
     end
-    -- Hang a row from the canvas's top edge, which sits at the screen's top.
+    -- Hang a row from the canvas's top edge, or a line of ages below it where `agesAbove`.
+    if agesAbove then
+        return { x = along, y = STATE_AGE.TEXT_HEIGHT + DOT_SIZE / 2 }
+    end
     return { x = along, y = DOT_SIZE / 2 }
 end
 
@@ -597,7 +600,7 @@ local function pageDotsBandFrame(
     }
 end
 
--- Return the frame of the dots' band plus the strip under it, where the focus underline and, in a row, state ages and anything in its `growth` sit.
+-- Return the frame of the dots' band plus the strip under it, where the focus underline and, in a row, state ages and anything in its `growth` sit; take in the ages above the band instead where `agesAbove`.
 local function pageDotsBadgeFrame(
     count,
     growth,
@@ -605,9 +608,13 @@ local function pageDotsBadgeFrame(
 )
     local frame = pageDotsBandFrame(count, agesAbove)
     frame.h = frame.h + BADGE_TEXT_HEIGHT
-    if not isEnabled('vertical_dots') then
-        frame.h = frame.h + STATE_AGE.TEXT_HEIGHT + growth
+    if isEnabled('vertical_dots') then
+        return frame
     end
+    if agesAbove then
+        frame.y = frame.y - STATE_AGE.TEXT_HEIGHT
+    end
+    frame.h = frame.h + STATE_AGE.TEXT_HEIGHT + growth
     return frame
 end
 
@@ -813,7 +820,7 @@ local function dotFrameElement(
         }
     else
         local halfWidth = DOT_SIZE / 2 + DOT_FRAME.SIDE_PADDING
-        -- Run the frame from the screen's top to the black band's bottom, since the dots already touch the top and leave no room above them, and the state ages below the band read fine unframed.
+        -- Run the frame down the black band alone, since the state ages above or below it read fine unframed.
         -- Inset each edge by half the stroke, which straddles its line.
         local inset = DOT_FRAME.WIDTH / 2
         frame = {
@@ -1544,7 +1551,7 @@ function sessionLineage.lines(
     return elements
 end
 
--- Draw a bracket's riser at the ring at `position`, from under its age, which a dropped ring carries lower, to the bus at `busY`.
+-- Draw a bracket's riser at the ring at `position`, from under its age, or its focus strip where `agesAbove`, which a dropped ring carries lower, to the bus at `busY`.
 function sessionLineage.riser(
     position,
     parentOf,
@@ -1552,7 +1559,10 @@ function sessionLineage.riser(
     agesAbove
 )
     local center = sessionLineage.center(position, parentOf, agesAbove)
-    local stackBottom = center.y + DOT_SIZE / 2 + BADGE_TEXT_HEIGHT + STATE_AGE.TEXT_HEIGHT
+    local stackBottom = center.y + DOT_SIZE / 2 + BADGE_TEXT_HEIGHT
+    if not agesAbove then
+        stackBottom = stackBottom + STATE_AGE.TEXT_HEIGHT
+    end
     return line({ { x = center.x, y = stackBottom }, { x = center.x, y = busY } }, LINEAGE.COLOR, LINEAGE.WIDTH)
 end
 
@@ -1783,6 +1793,10 @@ local function layoutSessionDots(
             end
         end
         local ageText = stateAgeLabelOf(space, seconds)
+        local ageY = center.y + DOT_SIZE / 2 + BADGE_TEXT_HEIGHT
+        if agesAbove then
+            ageY = center.y - DOT_SIZE / 2 - STATE_AGE.TEXT_HEIGHT
+        end
         if ageText ~= nil then
             -- Widen the text to the dot's whole slot, so an age wider than the dot still fits on one line.
             elements[#elements + 1] = {
@@ -1794,7 +1808,7 @@ local function layoutSessionDots(
                 textAlignment = 'center',
                 frame = {
                     x = center.x - (DOT_SIZE + DOT_GAP) / 2,
-                    y = center.y + DOT_SIZE / 2 + BADGE_TEXT_HEIGHT,
+                    y = ageY,
                     w = DOT_SIZE + DOT_GAP,
                     h = STATE_AGE.TEXT_HEIGHT,
                 },
@@ -1817,11 +1831,13 @@ local function sessionDotsKey(
     pillVisible,
     moving,
     seconds,
-    parentOf
+    parentOf,
+    agesAbove
 )
     local parts = {
         index,
         tostring(pillVisible),
+        tostring(agesAbove),
         styleOf('decision_style'),
         styleOf('pending_style'),
         styleOf('focus_marker'),
@@ -1842,7 +1858,7 @@ local function drawSessionDots(
     seconds
 )
     local moving = movingSlots(pair.sessionSpaces, seconds)
-    local key = sessionDotsKey(pair.sessionIndex, pair.sessionSpaces, pair.followOrder, pillVisible, moving, seconds, pair.sessionParentOf)
+    local key = sessionDotsKey(pair.sessionIndex, pair.sessionSpaces, pair.followOrder, pillVisible, moving, seconds, pair.sessionParentOf, pair.agesAbove)
     if pair.sessionKey ~= key then
         layoutSessionDots(
             pair.dots,
@@ -2415,6 +2431,16 @@ local function dotsSide(pair)
     return nil
 end
 
+-- Return whether `pair`'s row writes its state ages above the dots, which a row along the bottom does so the ages face the screen's middle, as they do under a row along the top.
+function BAND.agesAboveDots(pair)
+    if dotsSide(pair) ~= 'bottom' then
+        return false
+    elseif isEnabled('vertical_dots') then
+        return false
+    end
+    return true
+end
+
 -- Return the scale and top inset that fit a row's dots inside `screen`'s menu bar, never growing them past full size.
 local function menuBarDotsFit(screen)
     local barHeight = screen:frame().y - screen:fullFrame().y
@@ -2534,7 +2560,7 @@ local function placeEdgeBars(
     local dotsDropped = {}
     -- Map each dot slot to its Space for a click; both rows run in swipe order, the session row's home triangle standing in for the first Space.
     pair.dotSpaces = screenSpaces
-    pair.agesAbove = false
+    pair.agesAbove = BAND.agesAboveDots(pair)
     -- Label each slot with the Ctrl+N key that reaches its Space.
     local keys = numberedSpaceKeys.keysFor(screenSpaces)
     pair.slotHotkeys = {}
@@ -2556,13 +2582,14 @@ local function placeEdgeBars(
         drawSessionDots(pair, pillVisible, hs.timer.secondsSinceEpoch())
         -- Forget the plain dots, so turning session_state off redraws them.
         pair.dotsIndex = nil
-    elseif pair.dotsIndex ~= index or pair.dotsCount ~= count or pair.dotsPill ~= pillVisible or pair.dotsVertical ~= vertical or pair.dotsCaret ~= caret then
+    elseif pair.dotsIndex ~= index or pair.dotsCount ~= count or pair.dotsPill ~= pillVisible or pair.dotsVertical ~= vertical or pair.dotsCaret ~= caret or pair.dotsAgesAbove ~= pair.agesAbove then
         layoutPageDots(pair.dots, index, count, pair.color, pillVisible, pair.slotHotkeys, pair.agesAbove)
         pair.dotsIndex = index
         pair.dotsCount = count
         pair.dotsPill = pillVisible
         pair.dotsVertical = vertical
         pair.dotsCaret = caret
+        pair.dotsAgesAbove = pair.agesAbove
         pair.sessionKey = nil
         -- Drop any moving rings left from session_state, which the plain dots replace.
         clearCanvas(pair.dotsMotion)
@@ -2633,7 +2660,7 @@ local function placeEdgeBars(
     end
     -- Redraw the frames when the column toggles, the row resizes or grows for a fork, a different ring drops, or the focus moves, which move a frame's slot center, depth or the end slots' trim.
     local droppedKey = table.concat(dotsDropped, ',')
-    if pair.hoverVertical ~= vertical or pair.hoverCount ~= dotsCount or pair.hoverScale ~= scale or pair.focusSlot ~= focusSlot or pair.hoverGrowth ~= dotsGrowth or pair.hoverDroppedKey ~= droppedKey then
+    if pair.hoverVertical ~= vertical or pair.hoverCount ~= dotsCount or pair.hoverScale ~= scale or pair.focusSlot ~= focusSlot or pair.hoverGrowth ~= dotsGrowth or pair.hoverDroppedKey ~= droppedKey or pair.hoverAgesAbove ~= pair.agesAbove then
         pair.focusSlot = focusSlot
         layoutHoverFrame(pair.dotsHover, pair.hoverSlot, pair.focusSlot, scale, dotsDropped, pair.agesAbove)
         pair.hoverVertical = vertical
@@ -2642,6 +2669,7 @@ local function placeEdgeBars(
         pair.hoverGrowth = dotsGrowth
         pair.hoverDropped = dotsDropped
         pair.hoverDroppedKey = droppedKey
+        pair.hoverAgesAbove = pair.agesAbove
     end
     -- Line the countdown up with the first dot's band, so it reads as part of the row.
     local firstBand = pageDotsBandFrame(1, pair.agesAbove)
