@@ -58,6 +58,12 @@ local function makeNewGhosttyWindowFullScreen(existingIds)
     )
 end
 
+-- Put the next Ghostty window to open in full screen, for a caller that opens the window itself (fork_session_window.inc.sh, through `hs -c`).
+-- Call it before opening the window: the window ids it notes now are what tell the new window apart.
+function fullScreenNextGhosttyWindow()
+    makeNewGhosttyWindowFullScreen(ghosttyWindowIds())
+end
+
 -- Open a Ghostty window typing options.input into its shell, so each caller picks the command that starts its session.
 function openClaudeWindow(options)
     local existingIds = ghosttyWindowIds()

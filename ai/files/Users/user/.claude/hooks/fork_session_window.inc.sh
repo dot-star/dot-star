@@ -74,6 +74,19 @@ fork_terminal_app() {
     fi
 }
 
+# Ask Hammerspoon to put the next Ghostty window in full screen, as the Option(⌥) + D hotkey does.
+# Skip quietly when Hammerspoon can't be reached, so the fork still opens.
+arm_fork_window_full_screen() {
+    local hammerspoon_cli="/Applications/Hammerspoon.app/Contents/Frameworks/hs/hs"
+
+    if [ ! -x "${hammerspoon_cli}" ]; then
+        return 0
+    fi
+    if ! "${hammerspoon_cli}" -c "fullScreenNextGhosttyWindow()" >/dev/null 2>&1; then
+        return 0
+    fi
+}
+
 # Open the fork window and echo the directory it opened in; echo the reason and return 1 when it can't.
 # Usage:
 #   open_fork_window <session-id> <transcript-path> <cwd> [<task>]
@@ -122,6 +135,8 @@ open_fork_window() {
 
     # Pass every string as an argument, so nothing in the task needs AppleScript escaping.
     if [ "${terminal_app}" = "ghostty" ]; then
+        # Arm the full-screen move before the window opens, since Hammerspoon spots the new window against the ones open now.
+        arm_fork_window_full_screen
         if ! error=$(
             osascript - "${start_dir}" "${command_line}"$'\n' 2>&1 <<'APPLESCRIPT'
 on run argv
