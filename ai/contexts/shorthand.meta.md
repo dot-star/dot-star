@@ -86,8 +86,7 @@ Generated from this file, so the index can't drift from it; one parse per sessio
 -
 -
 -
-  - Signal lights read faster than `✓`/`✗` when scanning down a column, and `🟡` gives an in-between cell (a "may miss it") a value of its own instead of forcing it to pass or fail.
-  -
+  - The grid is defined once in `CLAUDE.md`, so a grid built without the token takes the same shape; the parenthetical stays because this entry gets injected alone.
   -
   -
 

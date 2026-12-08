@@ -382,6 +382,14 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   ❌ Lint fails: 2 unused imports
   🟡 Coverage dipped: 91% to 88%
   ```
+- Grade every option-comparison table with signal lights: when a table puts options in columns and criteria in rows, lead each cell with `🟢` good, `🟡` partly or `🔴` bad, then a few-word qualifier. Binds every such grid, whether a shorthand (`w`, `tcomp`) asked for it or the reply built one unprompted. Keep `❌` for the pass/fail checklist above; a grid cell grades an option rather than failing a check, so it takes `🔴`. Rendered example:
+
+  ```
+  |                  | 1. Cache in memory | 2. Cache on disk |
+  |------------------|--------------------|------------------|
+  | Speed            | 🟢 Fastest         | 🟡 One disk read |
+  | Survives restart | 🔴 No              | 🟢 Yes           |
+  ```
 - Number every top-level item in a list of findings, verdicts or status items, so a bare-number reply points at one without quoting it.
   - A status emoji still leads the item's text, after the number (`1. ✅ Diff unchanged`).
   - Letter each sub-point that states a finding of its own, per the nesting rule below; only an aside qualifying its parent stays a plain dash. Rendered example:

@@ -86,13 +86,12 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
 - `tl`, `timeline` mean "render the events under discussion as a timeline table": one row per event, oldest first, each showing the gap from the row above. A channel style doc may specialize the layout.
 - `defend`, `prove` mean "defend/prove the prior reply" (justify each claim or item in it)
 - `w`, `weigh` mean "weigh the options the previous message numbered and pick one":
-  - Render a table with one row per criterion and one column per option, each cell led by a signal light (`🟢` good, `🟡` partly, `🔴` bad) plus a few-word qualifier, then a `❯` on the pick with the deciding reason.
-  - The grid lets the reader compare options across a row at a glance, where a gains/costs paragraph per option makes them diff two blocks of prose.
+  - Render the option-comparison grid from the `~/.claude/CLAUDE.md` Output section (one row per criterion, one column per option, each cell led by a signal light), then a `❯` on the pick with the deciding reason.
   - It's a judgment, so don't edit anything.
   - Trailing numbers narrow the field (`w 2 4` weighs only options 2 and 4).
   <!-- shorthand-match: ^w( \d+)+$ -->
 - `tcomp` means "do a table compare of the options the previous message numbered":
-  - Render the `w` grid (one row per criterion, one column per option, each cell led by a signal light (`🟢` good, `🟡` partly, `🔴` bad) plus a few-word qualifier) with no pick and no `❯`.
+  - Render the option-comparison grid from the `~/.claude/CLAUDE.md` Output section (one row per criterion, one column per option, each cell led by a signal light) with no pick and no `❯`.
   - The verdict stays mine.
   - It's a read, so don't edit anything.
   - Trailing numbers narrow the field (`tcomp 2 4` compares only options 2 and 4).

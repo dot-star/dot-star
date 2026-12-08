@@ -382,6 +382,14 @@
 
 
   ```
+- The grid lets the reader compare options across a row at a glance, where a gains/costs paragraph per option makes them diff two blocks of prose. Signal lights read faster than `✓`/`✗` when scanning down a column, so `🟡` gives an in-between cell (a "may miss it") a value of its own instead of forcing it to pass or fail. The grid shape once lived only in the `w` and `tcomp` shorthand entries, which load only when typed, so a grid built without the token went out with bare cells.
+
+  ```
+
+
+
+
+  ```
 -
   -
   - A dash reads as a note, so a finding parked under one is a finding the reader can only name by quoting it.
