@@ -1003,6 +1003,7 @@ alias sipy="case_insensitive_search_python"
 alias_tree() {
     command tree \
         -a \
+        --dirsfirst \
         -F \
         -I ".git" \
         -I "__pycache__" \
