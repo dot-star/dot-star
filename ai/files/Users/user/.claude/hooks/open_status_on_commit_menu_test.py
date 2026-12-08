@@ -86,8 +86,9 @@ class SessionStartTest(unittest.TestCase):
         for patcher in [
             mock.patch.object(open_status_on_commit_menu, "STATE_DIR", self.state_dir),
             mock.patch.object(open_status_on_commit_menu, "LOG_FILE", self.state_dir / "open_status.log"),
-            # Stand in for Ghostty, which answers the front-window query.
-            mock.patch.object(open_status_on_commit_menu, "run_osascript", return_value="5678"),
+            mock.patch.object(open_status_on_commit_menu, "controlling_tty", return_value="/dev/ttys003"),
+            # Stand in for Ghostty, which answers the tty lookup.
+            mock.patch.object(open_status_on_commit_menu, "ghostty_window_for_tty", return_value="5678"),
             mock.patch.dict(os.environ, {"TERM_PROGRAM": "ghostty"}),
             mock.patch.object(sys, "argv", ["open_status_on_commit_menu.py", "SessionStart"]),
         ]:

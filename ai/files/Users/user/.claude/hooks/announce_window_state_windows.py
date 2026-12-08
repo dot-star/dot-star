@@ -9,11 +9,24 @@ a script there.
 from dataclasses import dataclass
 
 from announce_window_state_models import Session
+from announce_window_state_scripting import HAMMERSPOON_TIMEOUT_SECONDS
 from announce_window_state_scripting import log
 from announce_window_state_scripting import lua_quote
 from announce_window_state_scripting import run_hammerspoon
 from announce_window_state_scripting import run_osascript
+from find_ghostty_window_by_tty import label_ghostty_tab_for_tty
+from terminal_tty import IN_GHOSTTY
 from terminal_tty import IN_TERMINAL_APP
+from terminal_tty import controlling_tty
+
+GHOSTTY_BUNDLE_ID = "com.mitchellh.ghostty"
+
+# Wait for Ghostty to retitle the window, which takes a frame or two.
+# Stay inside the Hammerspoon timeout, so a label that never shows fails here.
+LABEL_WAIT_SECONDS = 0.5
+
+# Re-read the window titles this often while the label is pending.
+LABEL_POLL_SECONDS = 0.05
 
 
 @dataclass(frozen=True)
@@ -44,11 +57,15 @@ class Window:
 
 def capture_window_id(session: Session) -> None:
     """
-    Record the frontmost window at session launch.
+    Record the session's window at launch.
 
     Terminal.app yields a bare window id. Hammerspoon yields the window id and
     the owning app's bundle id, space-separated, so the raise can fall back to
     activating the app when the window has slipped behind another tab.
+
+    Under Ghostty the window is found by the session's tty, since the focused
+    window can still be another session's while a new window opens. Other
+    emulators record the focused window.
 
     :param session: Claude session the record is filed under.
     """
@@ -62,6 +79,12 @@ def capture_window_id(session: Session) -> None:
             return
 
         record = result.stdout.strip()
+    elif IN_GHOSTTY:
+        record = ghostty_window_record(session=session)
+
+        if not record:
+            log(f"no Ghostty window found by tty at launch; cannot record one for session {session.id}")
+            return
     else:
         record = run_hammerspoon(
             lua="""
@@ -81,6 +104,71 @@ def capture_window_id(session: Session) -> None:
 
     session.window_file.write_text(record)
     log(f"captured window {record} for session {session.id}")
+
+
+def ghostty_window_record(session: Session) -> str | None:
+    """
+    Returns the Hammerspoon record of the Ghostty window holding the session's tty.
+
+    Ghostty's AppleScript knows each terminal's tty but not the window id
+    Hammerspoon uses, so this labels the session's tab with a name no other
+    window carries, finds the window showing it, then clears the label.
+
+    :param session: Claude session whose window to find.
+    :return: The window id and bundle id, space-separated, or None when the
+        tty, its tab or the labeled window can't be found.
+    """
+    tty = controlling_tty()
+
+    if tty is None:
+        log(f"no controlling tty for session {session.id}; cannot find its Ghostty window")
+        return None
+
+    label = f"claude-window-{session.id}"
+
+    if not label_ghostty_tab_for_tty(tty=tty, label=label, log=log):
+        return None
+
+    try:
+        record = run_hammerspoon(
+            lua=find_labeled_window_lua(label=label),
+            action="find labeled Ghostty window",
+            session=session,
+        )
+    finally:
+        label_ghostty_tab_for_tty(tty=tty, label="", log=log)
+
+    return record or None
+
+
+def find_labeled_window_lua(label: str) -> str:
+    """
+    Returns Lua that polls Ghostty's windows for one whose title shows the label.
+
+    Matches a substring rather than the whole title, since Ghostty prefixes a
+    title with a bell mark while the tab has rung.
+
+    :param label: Tab label to look for (e.g. "claude-window-<session id>").
+    :return: Lua source returning the window id and bundle id, space-separated,
+        or "" when no window shows the label in time.
+    """
+    attempts = round(min(LABEL_WAIT_SECONDS, HAMMERSPOON_TIMEOUT_SECONDS / 2) / LABEL_POLL_SECONDS)
+    poll_microseconds = round(LABEL_POLL_SECONDS * 1_000_000)
+
+    return f"""
+    local label = {lua_quote(label)}
+    for attempt = 1, {attempts} do
+        for _, app in ipairs(hs.application.applicationsForBundleID({lua_quote(GHOSTTY_BUNDLE_ID)})) do
+            for _, window in ipairs(app:allWindows()) do
+                if window:title():find(label, 1, true) ~= nil then
+                    return string.format("%d %s", window:id(), app:bundleID())
+                end
+            end
+        end
+        hs.timer.usleep({poll_microseconds})
+    end
+    return ""
+    """
 
 
 def recorded_window(session: Session) -> Window | None:

@@ -22,6 +22,7 @@ STATE_DIR = Path("/tmp/claude-state-hook")
 # claude's environment, and Terminal.app stamps this value on every shell it
 # opens.
 IN_TERMINAL_APP = os.environ.get("TERM_PROGRAM") == "Apple_Terminal"
+IN_GHOSTTY = os.environ.get("TERM_PROGRAM") == "ghostty"
 
 
 def append_log(

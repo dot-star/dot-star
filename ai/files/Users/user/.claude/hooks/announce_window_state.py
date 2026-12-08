@@ -4,7 +4,7 @@
 Wired in settings.json so each event runs this script with the event name as
 argv[1] and the event's JSON payload on stdin:
 
-  SessionStart -> record the front window id, label the tab `[RUNNING]`.
+  SessionStart -> record the session's window id, label the tab `[RUNNING]`.
   Notification -> Claude is waiting on you: `[READY]` title, Dock bounce,
                   desktop notification (a click raises the window under
                   Hammerspoon), and pull the window frontmost unless

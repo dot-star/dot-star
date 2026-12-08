@@ -23,8 +23,8 @@ right number of rows below it.
 Wired in settings.json so each event runs this script with the event name as
 argv[1] and the event's JSON payload on stdin:
 
-  SessionStart -> record the id of Ghostty's front window, the one the session
-                  launched in; Ghostty's AppleScript has no tty to match on.
+  SessionStart -> record the id of the Ghostty window holding claude's tty, the
+                  one the session launched in.
   Stop         -> on a reply carrying commit subject drafts (`[c1]`), open the
                   second view if missing. Skipped while the session's window
                   isn't in front, since opening it there jumps you to it.
@@ -52,6 +52,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from find_ghostty_window_by_tty import ghostty_window_for_tty
 from report_cwd_for_new_tabs import tab_dir
 from terminal_tty import STATE_DIR
 from terminal_tty import append_log
@@ -129,19 +130,20 @@ def run_osascript(
 
 def record_window(session_id: str) -> None:
     """
-    Record the id of Ghostty's front window, the one the session launched in.
+    Record the id of the Ghostty window holding claude's tty, the one the session launched in.
+
+    Matches the tty rather than reading the front window, which can still be
+    another session's while a new window opens.
 
     :param session_id: Claude session id the record is filed under.
     """
-    window_id = run_osascript(
-        """
-        on run argv
-            tell application "Ghostty" to get id of front window
-        end run
-        """,
-        [],
-        "capture window id",
-    )
+    tty = controlling_tty()
+
+    if tty is None:
+        log(f"no controlling tty for session {session_id}; cannot record its window")
+        return
+
+    window_id = ghostty_window_for_tty(tty=tty, log=log)
 
     if not window_id:
         return
