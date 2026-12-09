@@ -3336,7 +3336,11 @@ rc_status() {
         # Show untracked files individually rather than under a collapsed parent dir.
         # Pass before "$@" so a caller's `--untracked-files=...` still wins.
         # Force color so the rename stacker's pipe keeps git's status colors.
-        git -c color.status=always status --untracked-files=all "$@" |
+        git \
+            -c color.status="always" \
+            status \
+            --untracked-files="all" \
+            "$@" |
             label_untracked_paths |
             stack_renamed_paths |
             indent_status_paths |
