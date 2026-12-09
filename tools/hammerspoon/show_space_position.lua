@@ -1808,11 +1808,8 @@ local function layoutSessionDotsMotion(
     return elements
 end
 
--- Return the rule in the gap between the last window ring and the first Space ring of the row's `spaces`, or nothing when either group is empty.
-function WINDOW_DOT.dividerElements(
-    spaces,
-    agesAbove
-)
+-- Return the slot of the last window ring in the row's `spaces`, which the divider follows, or nil when the window rings or the Space rings are missing.
+function WINDOW_DOT.dividerSlot(spaces)
     local windowRings = 0
     for _, space in ipairs(spaces) do
         if WINDOW_DOT.isKey(space) then
@@ -1820,13 +1817,25 @@ function WINDOW_DOT.dividerElements(
         end
     end
     if windowRings == 0 then
-        return {}
+        return nil
     elseif windowRings == #spaces then
+        return nil
+    end
+    -- Count the home triangle as slot 1.
+    return windowRings + 1
+end
+
+-- Return the rule in the gap between the last window ring and the first Space ring of the row's `spaces`, or nothing when either group is empty.
+function WINDOW_DOT.dividerElements(
+    spaces,
+    agesAbove
+)
+    local slot = WINDOW_DOT.dividerSlot(spaces)
+    if slot == nil then
         return {}
     end
-    -- Count the home triangle as slot 1, so the last window ring sits at slot windowRings + 1.
-    local before = pageDotCenter(windowRings + 1, agesAbove)
-    local after = pageDotCenter(windowRings + 2, agesAbove)
+    local before = pageDotCenter(slot, agesAbove)
+    local after = pageDotCenter(slot + 1, agesAbove)
     local middle = { x = (before.x + after.x) / 2, y = (before.y + after.y) / 2 }
     local reach = DOT_SIZE / 2 - WINDOW_DOT.DIVIDER_INSET
     local points
