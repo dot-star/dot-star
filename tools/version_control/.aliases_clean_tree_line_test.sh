@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Exercise the clean-tree mark end to end: render `s` in a throwaway clone with
-# nothing else to report and assert "🟢 Clean" is all it prints, then add an
+# nothing else to report and assert "🟢 Clean." is all it prints, then add an
 # unpushed commit and assert the warning replaces it, then track the upstream
 # and assert git's in-sync line drops.
 # Usage:
@@ -92,14 +92,14 @@ git push \
     "master"
 
 output="$(render)"
-check "clean mark prints when alone" "🟢 Clean" "${output}"
+check "clean mark prints when alone" "🟢 Clean." "${output}"
 
 commit_sample "sample:unpushed"
 
 output="$(render)"
 if grep --quiet --fixed-strings -- "nothing to commit" <<<"${output}"; then
     check "clean line drops beside the unpushed warning" "no clean line" "clean line present"
-elif grep --quiet --fixed-strings -- "🟢 Clean" <<<"${output}"; then
+elif grep --quiet --fixed-strings -- "🟢 Clean." <<<"${output}"; then
     check "clean mark stays off beside the unpushed warning" "no clean mark" "clean mark present"
 else
     check "clean line and mark drop beside the unpushed warning" "neither" "neither"
@@ -116,7 +116,7 @@ git push \
     "master" >/dev/null
 
 output="$(render)"
-check "clean mark prints alone when in sync with upstream" "🟢 Clean" "${output}"
+check "clean mark prints alone when in sync with upstream" "🟢 Clean." "${output}"
 
 # Link a worktree, whose listing reports somewhere else and leaves this checkout clean.
 git worktree add \
@@ -125,7 +125,7 @@ git worktree add \
 
 output="$(render)"
 last_line="$(tail -n 1 <<<"${output}")"
-check "clean mark closes the output beneath the worktree list" "🟢 Clean" "${last_line}"
+check "clean mark closes the output beneath the worktree list" "🟢 Clean." "${last_line}"
 first_line="$(head -n 1 <<<"${output}")"
 if [[ -z "${first_line}" ]]; then
     check "output opens on the worktree list, not a blank line" "list row" "blank line"

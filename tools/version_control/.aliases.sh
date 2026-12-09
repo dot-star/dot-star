@@ -3427,7 +3427,7 @@ rc_status() {
             # Swap git's clean-tree sentence for a glanceable mark; pass any
             # other "nothing to commit" wording through as git wrote it.
             if [[ "${bare_status}" == "nothing to commit, working tree clean" ]]; then
-                clean_output="🟢 Clean"
+                clean_output="🟢 Clean."
             else
                 clean_output="${status_text}"
             fi
