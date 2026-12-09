@@ -13,13 +13,14 @@ reporting it on SessionStart and after every tool that can move it (Bash,
 EnterWorktree, ExitWorktree) keeps the tab's copy current. Nothing to undo at
 SessionEnd: once claude exits, the shell's next prompt reports the real pwd.
 
-The repo the session last worked in wins over `cwd`. Claude can't enter a
+The place the session works wins over `cwd`. Claude can't enter a
 worktree or repo outside the one it launched in, so its cwd stays at launch
 while every edit lands elsewhere. `record_worktree_for_statusline.sh` keeps two
-markers naming that place: `last_repo` (the repo of the last Edit or Write, the
+markers naming that place: `worktree` (the last worktree the session worked in) first, so a
+side edit in another repo can't pull new tabs off the session's main work, else
+`last_repo` (the repo of the last Edit or Write, the
 last worktree a tool named, or the last repo a Bash `git clone` or `git -C`
-named) first, else `worktree` (a session from before
-`last_repo` existed). That hook runs alongside this one, so a freshly recorded
+named). That hook runs alongside this one, so a freshly recorded
 repo reaches the tab one tool call later. Set `TAB_FOLLOWS` to "worktree" to
 skip `last_repo` and keep the tab on the session's worktree.
 
@@ -53,7 +54,7 @@ from terminal_tty import write_to_terminal
 
 LOG_FILE = STATE_DIR / "report_cwd.log"
 
-# Pick where a new tab opens: "active_work" follows the last repo edited, "worktree" stays on the session's worktree.
+# Pick where a new tab opens: "active_work" follows the last worktree worked in, else the last repo edited; "worktree" stays on the session's worktree.
 TAB_FOLLOWS = "active_work"
 
 
@@ -125,7 +126,7 @@ def report_cwd(
 
 def tab_dir_following_active_work(event: dict[str, Any]) -> str | None:
     """
-    Return the repo the session last worked in, else its worktree, else claude's cwd.
+    Return the last worktree the session worked in, else the repo it last worked in, else claude's cwd.
 
     :param event: Hook payload parsed from stdin JSON, so its values are untyped (e.g. `{"session_id": "...", "cwd": "/Users/me/foo"}`).
     :return: Directory for a new tab, or None when the payload carries no cwd.
@@ -135,11 +136,11 @@ def tab_dir_following_active_work(event: dict[str, Any]) -> str | None:
     return (
         session_marker(
             session_id=session_id,
-            name="last_repo",
+            name="worktree",
         )
         or session_marker(
             session_id=session_id,
-            name="worktree",
+            name="last_repo",
         )
         or event.get("cwd")
     )
