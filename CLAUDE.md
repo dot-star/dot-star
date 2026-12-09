@@ -35,6 +35,7 @@ Compatibility targets: macOS and Ubuntu (`script/post_install.sh` branches on `$
   - `check_bracket_prefix` hook test suite
   - commit identity test suite (`tools/version_control/check_commit_identity_is_real_test.sh`); the check itself blocks a test identity (`test` in the name, an `example.com` email) in every repo through the global `pre-commit` hook `script/post_install.sh` sets
   - doc pointers check (`script/check_doc_pointers_resolve.sh`): every on-demand doc a tracked markdown file points at exists
+  - `git` aliases test suites (`tools/version_control/.aliases_*_test.sh`)
   - `load_claude_md_supplementals_on_prompt` hook test suite
   - `pyright` for the one rule `ty` lacks: reject bare generics (`dict`, `list`) that strict Pylance flags
   - `remind_style_guide` hook test suite

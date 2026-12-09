@@ -29,6 +29,27 @@ repos:
         files: ^tools/bat/
         pass_filenames: false
 
+      - id: git-aliases-push-saved-head-tests
+        name: git aliases push saved head tests
+        language: system
+        entry: bash script/run_test_without_outer_git_env.sh bash tools/version_control/.aliases_push_saved_head_test.sh
+        files: ^tools/(bash/\.aliases\.sh|version_control/\.aliases(\.sh|_push_saved_head_test\.sh))$
+        pass_filenames: false
+
+      - id: git-aliases-untracked-label-tests
+        name: git aliases untracked label tests
+        language: system
+        entry: bash script/run_test_without_outer_git_env.sh bash tools/version_control/.aliases_untracked_label_test.sh
+        files: ^tools/version_control/\.aliases(\.sh|_untracked_label_test\.sh)$
+        pass_filenames: false
+
+      - id: git-aliases-worktree-age-tests
+        name: git aliases worktree age tests
+        language: system
+        entry: bash script/run_test_without_outer_git_env.sh bash tools/version_control/.aliases_worktree_age_test.sh
+        files: ^tools/version_control/\.aliases(\.sh|_worktree_age_test\.sh)$
+        pass_filenames: false
+
       - id: doc-pointers-resolve
         name: doc pointers resolve
         language: system
