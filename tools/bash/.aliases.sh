@@ -1465,6 +1465,7 @@ run_watchman() {
     cmd_to_run="${3}"
     quiet="${4:-false}"
     run_once_first="${5}"
+    dir_to_watch="${6}"
 
     if ! ${quiet}; then
         echo "run_watchman"
@@ -1489,8 +1490,9 @@ run_watchman() {
                 watchman-wait \
                     --max-events="1" \
                     --pattern "${pattern_to_watch}" \
+                    --relative "${dir_to_watch}" \
                     -- \
-                    . \
+                    "${dir_to_watch}" \
                     2>&1
             )"
             watchman_exit_code="${?}"
@@ -1673,7 +1675,7 @@ watch_dir() {
         return
     fi
 
-    run_watchman "${loop}" "${pattern_to_watch}" "${cmd_to_run}" "${quiet}" false
+    run_watchman "${loop}" "${pattern_to_watch}" "${cmd_to_run}" "${quiet}" false "."
 }
 alias wd="watch_dir"
 
@@ -1740,11 +1742,13 @@ alias_watch_file() {
         # diff_strings_like_files "${pattern_to_watch_before}" "${pattern_to_watch_after}"
 
         pattern_to_watch="${pattern_to_watch_after}"
+        dir_to_watch="."
     else
         echo "pattern is not root"
+        dir_to_watch="."
     fi
 
-    run_watchman "${loop}" "${pattern_to_watch}" "${cmd_to_run}" "${quiet}" true
+    run_watchman "${loop}" "${pattern_to_watch}" "${cmd_to_run}" "${quiet}" true "${dir_to_watch}"
 }
 alias watch_file="alias_watch_file"
 alias wf="alias_watch_file"
