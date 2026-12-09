@@ -53,8 +53,8 @@ from terminal_tty import write_to_terminal
 
 LOG_FILE = STATE_DIR / "report_cwd.log"
 
-# Pick where a new tab opens: "last_repo" follows the last repo edited, "worktree" stays on the session's worktree.
-TAB_FOLLOWS = "last_repo"
+# Pick where a new tab opens: "active_work" follows the last repo edited, "worktree" stays on the session's worktree.
+TAB_FOLLOWS = "active_work"
 
 
 def log(message: str) -> None:
@@ -123,7 +123,7 @@ def report_cwd(
         log(f"report {cwd} failed (write to {tty}): {error}")
 
 
-def tab_dir_following_last_repo(event: dict[str, Any]) -> str | None:
+def tab_dir_following_active_work(event: dict[str, Any]) -> str | None:
     """
     Return the repo the session last worked in, else its worktree, else claude's cwd.
 
@@ -132,7 +132,17 @@ def tab_dir_following_last_repo(event: dict[str, Any]) -> str | None:
     """
     session_id = event.get("session_id", "")
 
-    return session_marker(session_id, "last_repo") or session_marker(session_id, "worktree") or event.get("cwd")
+    return (
+        session_marker(
+            session_id=session_id,
+            name="last_repo",
+        )
+        or session_marker(
+            session_id=session_id,
+            name="worktree",
+        )
+        or event.get("cwd")
+    )
 
 
 def tab_dir_following_worktree(event: dict[str, Any]) -> str | None:
@@ -152,8 +162,8 @@ def tab_dir(event: dict[str, Any]) -> str | None:
     :param event: Hook payload parsed from stdin JSON, so its values are untyped (e.g. `{"session_id": "...", "cwd": "/Users/me/foo"}`).
     :return: Directory for a new tab, or None when there is none or `TAB_FOLLOWS` is unknown.
     """
-    if TAB_FOLLOWS == "last_repo":
-        return tab_dir_following_last_repo(event)
+    if TAB_FOLLOWS == "active_work":
+        return tab_dir_following_active_work(event)
     elif TAB_FOLLOWS == "worktree":
         return tab_dir_following_worktree(event)
 
