@@ -791,8 +791,18 @@ alias clo="claude_run --obj"
 alias cs="claude_run 'cs nwt'"
 
 # Start a session that commits all pending edits, waiving the worktree that couldn't see them.
+# Hand a clean tree to a machine-local `ca_without_pending_edits` instead, since a commit session would have nothing to do.
 conditional_ca() {
-    claude_run --obj "commit pending edits" "ca nw"
+    local pending_edits
+
+    pending_edits="$(git status --porcelain 2>/dev/null)"
+    if [[ -n "${pending_edits}" ]]; then
+        claude_run --obj "commit pending edits" "ca nw"
+    elif type ca_without_pending_edits &>/dev/null; then
+        ca_without_pending_edits
+    else
+        echo "No pending edits to commit."
+    fi
 }
 alias ca="conditional_ca"
 
