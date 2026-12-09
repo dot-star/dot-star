@@ -2345,7 +2345,7 @@ local function deleteEdgeBarPair(pair)
     pair.focusArrow:delete()
 end
 
--- Return a `color` frame around the dot at `slot` on `canvas` drawn at `scale`, running down the band's tab when `slot` is among the `dropped` slots.
+-- Return a `color` frame around the dot at `slot` on `canvas` drawn at `scale`, running down the band's tab when `slot` is among the `dropped` slots, or down the whole lowered band.
 local function canvasDotFrameElement(
     canvas,
     slot,
@@ -2357,7 +2357,9 @@ local function canvasDotFrameElement(
     local size = canvas:frame()
     local band = BAND.shadeFrame(1, agesAbove)
     local rowHeight = band.h
-    if BAND.isDropped(dropped, slot) then
+    if BAND.lowersWholeBand(dropped, agesAbove) then
+        rowHeight = rowHeight + LINEAGE.DROP
+    elseif BAND.isDropped(dropped, slot) then
         rowHeight = rowHeight + LINEAGE.DROP
     end
     local element = dotFrameElement(pageDotCenter(slot, agesAbove), color, band.y, rowHeight)
