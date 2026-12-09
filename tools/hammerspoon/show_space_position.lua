@@ -23,7 +23,7 @@
 --   Link each fork to its parent with a bracket beneath the row or a straight line between the rings (lineage_style, needs session_lineage).
 -- Hand follow_closed_full_screen_space the ranked Spaces with hopOrder, so a closing session hops to the one most in need of you.
 -- Toggle from the shell with `space_position_experiment`; each flag persists across reloads.
--- Pick the session dots' decision style, pending style, focus marker and lineage style the same way; each style persists too.
+-- Pick the session dots' decision style, pending style, focus marker, lineage style and ready fade the same way; each style persists too.
 -- Set how long you must be idle before follow_ready switches Spaces the same way, with follow_idle_seconds.
 -- Re-place the bars after a display change or a wake, which move the screens without switching Spaces.
 -- Redraw a beat after each Space change too, so bars of a full-screen Space that just closed get deleted.
@@ -59,6 +59,7 @@ SETTINGS.DEFAULT_STYLES = {
     lineage_style = 'line',
     page_dots_side = 'left',
     pending_style = 'pulse',
+    ready_fade = 'rank',
     swipe_hint_style = 'double',
 }
 SETTINGS.STYLE_CHOICES = {
@@ -71,6 +72,7 @@ SETTINGS.STYLE_CHOICES = {
     -- Offer the bottom for a display whose camera notch hides the middle of the title bar.
     page_dots_side = { 'bottom', 'left', 'right' },
     pending_style = { 'dashed', 'dot', 'pulse' },
+    ready_fade = { 'age', 'halving', 'newest_few', 'newest_few_thin', 'rank', 'rank_shallow' },
     swipe_hint_style = { 'block', 'chevron', 'double', 'large', 'tab' },
 }
 -- Apply each number's default until it's set; a saved value wins after that.
@@ -179,10 +181,27 @@ SESSION_DOT.STATE_COLORS = {
     pending = { white = 0.55, alpha = 1 },
     none = { white = 0.55, alpha = 1 },
 }
--- Dim the oldest green ring to where it still reads as green against the black band, spreading the rest evenly up to the newest.
-SESSION_DOT.READY_FADE_FLOOR = 0.35
--- Hold a green ring at full brightness while its session finished recently enough to still be fresh in your head, fading by rank only after that.
+-- Hold a green ring at full brightness while its session finished recently enough to still be fresh in your head, fading by rank or age only after that.
 SESSION_DOT.READY_FRESH_SECONDS = 5 * 60
+-- Size each ready_fade style's fade, so the few sessions you're working in stand out from the ones finished long ago.
+SESSION_DOT.READY_FADE = {
+    -- Dim the oldest green ring nearly into the black band, spreading the rest evenly up to the newest.
+    RANK_FLOOR = 0.15,
+    -- Dim the oldest green ring only to where it still reads as green against the black band.
+    RANK_SHALLOW_FLOOR = 0.35,
+    -- Keep as many green rings at full brightness as sessions you work in at once.
+    NEWEST_FEW_COUNT = 3,
+    NEWEST_FEW_ALPHA = 0.2,
+    -- Leave the thin ring brighter than the plain fade, since its hairline stroke covers less of the band.
+    NEWEST_FEW_THIN_ALPHA = 0.3,
+    NEWEST_FEW_THIN_WIDTH = 1.5,
+    -- Reach the floor once a finished session has likely left your head.
+    AGE_FADED_SECONDS = 2 * 60 * 60,
+    AGE_FLOOR = 0.15,
+    -- Dim each green ring to this share of the next newer one's brightness.
+    HALVING_RATIO = 0.6,
+    HALVING_FLOOR = 0.1,
+}
 -- Rank the states, so a Space shared by several sessions shows the one most in need of you.
 SESSION_DOT.STATE_URGENCY = {
     busy = 1,
@@ -1196,8 +1215,17 @@ local function readyElements(
     readyAlpha
 )
     local color = withAlpha(SESSION_DOT.STATE_COLORS.ready, readyAlpha)
-    local elements = { ring(center, SESSION_DOT.RING_RADIUS, color, SESSION_DOT.RING_WIDTH) }
-    if not labeled then
+    local ringWidth = SESSION_DOT.RING_WIDTH
+    local showsCheck = not labeled
+    if readyAlpha == 1 then
+        -- Draw a ring at full brightness the same in every ready_fade style.
+    elseif styleOf('ready_fade') == 'newest_few_thin' then
+        -- Thin a faded ring and drop its check, so it reads as a trace of an old session rather than one waiting on you.
+        ringWidth = SESSION_DOT.READY_FADE.NEWEST_FEW_THIN_WIDTH
+        showsCheck = false
+    end
+    local elements = { ring(center, DOT_SIZE / 2 - ringWidth / 2, color, ringWidth) }
+    if showsCheck then
         -- Grow the check with the dot; its points were drawn for a 20-point dot.
         local scale = DOT_SIZE / 20
         elements[#elements + 1] = line({
@@ -1391,16 +1419,39 @@ function SESSION_DOT.rankAlpha(
     return 1 - (1 - floor) * newer / (greens - 1)
 end
 
--- Return the alpha for the Space's green ring: full while it's fresh, else by its rank among the green rings, from full for the session that turned ready last to the floor for the oldest.
+-- Return the alpha for the Space's green ring in the ready_fade style, from full for the session that turned ready last down to a floor for older ones.
 local function readyAlphaOf(space)
     local since = readySince[space]
     if since == nil then
         return 1
-    elseif hs.timer.secondsSinceEpoch() - since < SESSION_DOT.READY_FRESH_SECONDS then
-        return 1
     end
+    local fade = SESSION_DOT.READY_FADE
+    local style = styleOf('ready_fade')
+    local ageSeconds = hs.timer.secondsSinceEpoch() - since
     local newer, greens = SESSION_DOT.readyRankOf(since)
-    return SESSION_DOT.rankAlpha(newer, greens, SESSION_DOT.READY_FADE_FLOOR)
+    if style == 'halving' then
+        return math.max(fade.HALVING_FLOOR, fade.HALVING_RATIO ^ newer)
+    elseif style == 'newest_few' then
+        if newer < fade.NEWEST_FEW_COUNT then
+            return 1
+        end
+        return fade.NEWEST_FEW_ALPHA
+    elseif style == 'newest_few_thin' then
+        if newer < fade.NEWEST_FEW_COUNT then
+            return 1
+        end
+        return fade.NEWEST_FEW_THIN_ALPHA
+    elseif ageSeconds < SESSION_DOT.READY_FRESH_SECONDS then
+        return 1
+    elseif style == 'age' then
+        local fadedShare = (ageSeconds - SESSION_DOT.READY_FRESH_SECONDS) / (fade.AGE_FADED_SECONDS - SESSION_DOT.READY_FRESH_SECONDS)
+        return 1 - (1 - fade.AGE_FLOOR) * math.min(1, fadedShare)
+    elseif style == 'rank' then
+        return SESSION_DOT.rankAlpha(newer, greens, fade.RANK_FLOOR)
+    elseif style == 'rank_shallow' then
+        return SESSION_DOT.rankAlpha(newer, greens, fade.RANK_SHALLOW_FLOOR)
+    end
+    error('unknown ready fade: ' .. style)
 end
 
 -- Return whether the Space's dot moves: an orbit, a decision's beat, a pending pulse or a ping still rippling.
@@ -1979,6 +2030,7 @@ local function sessionDotsKey(
         styleOf('pending_style'),
         styleOf('focus_marker'),
         styleOf('lineage_style'),
+        styleOf('ready_fade'),
         tostring(isEnabled('vertical_dots')),
         tostring(isEnabled('hotkey_caret')),
     }
