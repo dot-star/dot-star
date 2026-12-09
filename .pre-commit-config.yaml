@@ -172,6 +172,7 @@ repos:
       - id: ty
         args: ["--isolated"]
 
+  # TODO: Replace pyright with ty.
   - repo: https://github.com/RobertCraigie/pyright-python
     rev: v1.1.414
     hooks:
