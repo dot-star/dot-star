@@ -297,7 +297,15 @@ main_checkout_cases() {
 
     DOTSTAR_WORKTREE_PUSH="pr-branch" expect_pushed "push after the rebase" origin.git asmith/riders
 
-    if git --git-dir=../origin.git log --format='%s' refs/heads/asmith/riders | grep --quiet --line-regexp 'master only'; then
+    # Check the branch landed first, since a missing branch has no log for the grep below to match.
+    if ! git \
+        --git-dir="../origin.git" \
+        rev-parse \
+        --verify \
+        --quiet \
+        "refs/heads/asmith/riders" >/dev/null; then
+        fail "push after the rebase: asmith/riders never reached origin"
+    elif git --git-dir=../origin.git log --format='%s' refs/heads/asmith/riders | grep --quiet --line-regexp 'master only'; then
         fail "push after the rebase: master commit reached the pull request branch"
     else
         pass "push after the rebase: master commit left out"
