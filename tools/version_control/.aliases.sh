@@ -3114,6 +3114,11 @@ drop_status_framing_lines() {
             next
         }
 
+        # Drop the in-sync line; only ahead, behind or diverged is news.
+        bare ~ /^Your branch is up to date with / {
+            next
+        }
+
         # Drop closing lines that restate the "Changes not staged" or "Untracked
         # files" header above; keep "working tree clean", the only line a clean
         # status prints.

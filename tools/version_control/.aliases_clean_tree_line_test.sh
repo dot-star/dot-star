@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Exercise the clean-tree line end to end: render `s` in a throwaway clone with
 # nothing else to report and assert git's "working tree clean" line is all it
-# prints, then add an unpushed commit and assert the warning replaces it.
+# prints, then add an unpushed commit and assert the warning replaces it, then
+# track the upstream and assert git's in-sync line drops.
 # Usage:
 #   $ bash tools/version_control/.aliases_clean_tree_line_test.sh [<checkout to test>]
 
@@ -95,6 +96,16 @@ fi
 
 first_line="$(head -n 1 <<<"${output}")"
 check "output opens on the warning, not a blank line" " Warning : There are unpushed commits: 1" "${first_line}"
+
+# Push with tracking, so git adds its in-sync line, which says nothing new either.
+git push \
+    --quiet \
+    --set-upstream \
+    "origin" \
+    "master" >/dev/null
+
+output="$(render)"
+check "clean line prints alone when in sync with upstream" "nothing to commit, working tree clean" "${output}"
 
 if [[ "${failures}" -gt 0 ]]; then
     exit 1
