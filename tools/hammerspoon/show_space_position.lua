@@ -953,6 +953,7 @@ local function appendHotkey(
     if isEnabled('hotkey_caret') then
         text = '⌃' .. text
     end
+    local frame = { x = center.x - DOT_SIZE / 2, y = center.y - HOTKEY.TEXT_HEIGHT / 2, w = DOT_SIZE, h = HOTKEY.TEXT_HEIGHT }
     elements[#elements + 1] = {
         type = 'text',
         text = text,
@@ -960,7 +961,7 @@ local function appendHotkey(
         textFont = 'Menlo',
         textSize = HOTKEY.TEXT_SIZE,
         textAlignment = 'center',
-        frame = { x = center.x - DOT_SIZE / 2, y = center.y - HOTKEY.TEXT_HEIGHT / 2, w = DOT_SIZE, h = HOTKEY.TEXT_HEIGHT },
+        frame = frame,
     }
 end
 
