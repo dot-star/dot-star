@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Exercise the clean-tree line end to end: render `s` in a throwaway clone with
-# nothing else to report and assert git's "working tree clean" line is all it
-# prints, then add an unpushed commit and assert the warning replaces it, then
-# track the upstream and assert git's in-sync line drops.
+# Exercise the clean-tree mark end to end: render `s` in a throwaway clone with
+# nothing else to report and assert "🟢 Clean" is all it prints, then add an
+# unpushed commit and assert the warning replaces it, then track the upstream
+# and assert git's in-sync line drops.
 # Usage:
 #   $ bash tools/version_control/.aliases_clean_tree_line_test.sh [<checkout to test>]
 
@@ -83,15 +83,17 @@ git push \
     "master"
 
 output="$(render)"
-check "clean line prints when alone" "nothing to commit, working tree clean" "${output}"
+check "clean mark prints when alone" "🟢 Clean" "${output}"
 
 commit_sample "sample:unpushed"
 
 output="$(render)"
 if grep --quiet --fixed-strings -- "nothing to commit" <<<"${output}"; then
     check "clean line drops beside the unpushed warning" "no clean line" "clean line present"
+elif grep --quiet --fixed-strings -- "🟢 Clean" <<<"${output}"; then
+    check "clean mark stays off beside the unpushed warning" "no clean mark" "clean mark present"
 else
-    check "clean line drops beside the unpushed warning" "no clean line" "no clean line"
+    check "clean line and mark drop beside the unpushed warning" "neither" "neither"
 fi
 
 first_line="$(head -n 1 <<<"${output}")"
@@ -105,7 +107,7 @@ git push \
     "master" >/dev/null
 
 output="$(render)"
-check "clean line prints alone when in sync with upstream" "nothing to commit, working tree clean" "${output}"
+check "clean mark prints alone when in sync with upstream" "🟢 Clean" "${output}"
 
 if [[ "${failures}" -gt 0 ]]; then
     exit 1

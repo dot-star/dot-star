@@ -3410,7 +3410,16 @@ rc_status() {
                 printf '%s\n' "${extra_output}" | awk 'NF || printed { printed = 1; print }'
             fi
         elif [[ -z "${trimmed_status}" && -n "${status_text}" ]]; then
-            printf '%s\n' "${status_text}"
+            local bare_status
+            bare_status="$(printf '%s\n' "${status_text}" | sed $'s/\033\\[[0-9;]*m//g')"
+
+            # Swap git's clean-tree sentence for a glanceable mark; pass any
+            # other "nothing to commit" wording through as git wrote it.
+            if [[ "${bare_status}" == "nothing to commit, working tree clean" ]]; then
+                echo "🟢 Clean"
+            else
+                printf '%s\n' "${status_text}"
+            fi
         fi
     elif is_g; then
         pending
