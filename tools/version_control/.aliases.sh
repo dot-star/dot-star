@@ -2756,8 +2756,8 @@ git_worktree_list_triage() {
         ) \
         <(
             # Run one `git status` per worktree in parallel, since dirty state
-            # has no single-call form. Skip Claude Code's runtime permissions
-            # file the way `wtd` does, so it alone never reads as work.
+            # has no single-call form. Skip the runtime permissions file Claude
+            # Code writes, the way `wtd` does, so it alone never reads as work.
             printf '%s\n' "${entries}" |
                 xargs \
                     -I{} \
@@ -2768,8 +2768,8 @@ git_worktree_list_triage() {
                     ' _ {}
         ) \
         <(
-            # List worktree names whose changes a `/try` parked in the main
-            # checkout's stash, where the worktree itself reads clean.
+            # List worktree names whose changes a `/try` parked in the stash of
+            # the main checkout, where the worktree itself reads clean.
             command git -C "${main_checkout}" stash list --format="%gs" | awk '
                 match($0, /try:wt-source:/) {
                     print substr($0, RSTART + RLENGTH)
@@ -2777,7 +2777,7 @@ git_worktree_list_triage() {
             '
         ) \
         <(
-            # Map each worktree to its Claude session's objective through the
+            # Map each worktree to the objective of its Claude session through the
             # session dirs `claude_session_dir.inc.sh` names. Feed the markers
             # oldest first so the newest session wins when a worktree name was
             # reused.
