@@ -13,54 +13,57 @@ cd ..
 
 # source "tools/bash/.timer.sh"
 
-source "tools/bash/.config.sh"
-source "tools/bash/.requires.sh"
-source "tools/bash/.confirm_prompts.sh"
-source "tools/bash/.aliases.sh"
+# Flag any file that fails to source, so the first prompt keeps its error on screen instead of running `s` over it.
+DOTSTAR_STARTUP_FAILED=0
+
+source "tools/bash/.config.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/bash/.requires.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/bash/.confirm_prompts.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/bash/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
 
 if [[ -n "${ZSH_VERSION}" ]]; then
-    source "tools/zsh/.aliases.sh"
+    source "tools/zsh/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
 fi
 
 if [[ -n "${BASH_VERSION}" ]]; then
-    source "tools/bash/.behavior.sh"
+    source "tools/bash/.behavior.sh" || DOTSTAR_STARTUP_FAILED=1
 fi
 
-source "ai/.aliases.sh"
-source "tools/bash/.cd.sh"
-source "tools/bash/.data_analysis.sh"
-source "tools/bash/.data_transform.sh"
-source "tools/bash/.history.sh"
-source "tools/bash/.path.sh"
-source "tools/bash/.pomodoro.sh"
+source "ai/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/bash/.cd.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/bash/.data_analysis.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/bash/.data_transform.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/bash/.history.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/bash/.path.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/bash/.pomodoro.sh" || DOTSTAR_STARTUP_FAILED=1
 
 if [[ -n "${BASH_VERSION}" ]]; then
-    source "tools/bash/.prompt.sh"
+    source "tools/bash/.prompt.sh" || DOTSTAR_STARTUP_FAILED=1
 fi
 
-source "tools/bash/.safer_rm.sh"
-source "tools/bat/.aliases.sh"
-source "tools/brew/.aliases.sh"
-source "tools/coffeescript/.aliases.sh"
-source "tools/django/.aliases.sh"
-source "tools/docker/.aliases.sh"
-source "tools/glow/.aliases.sh"
-source "tools/hammerspoon/.aliases.sh"
-source "tools/lazygit/.aliases.sh"
-source "tools/lynx/.aliases.sh"
-source "tools/node/.aliases.sh"
-source "tools/php/.aliases.sh"
-source "tools/python/.aliases.sh"
-source "tools/sass/.aliases.sh"
-source "tools/ssh/.aliases.sh"
-source "tools/vim/.aliases.sh"
-source "tools/version_control/.aliases.sh"
-source "tools/virtualenv/.aliases.sh"
-source "tools/quilt/.aliases.sh"
-source "tools/bash/.conditionals.sh"
-source "tools/bash/.settings.sh"
-source "tools/bash/.extra.sh"
-source "tools/bash/.install_check.sh"
+source "tools/bash/.safer_rm.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/bat/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/brew/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/coffeescript/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/django/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/docker/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/glow/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/hammerspoon/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/lazygit/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/lynx/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/node/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/php/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/python/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/sass/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/ssh/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/vim/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/version_control/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/virtualenv/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/quilt/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/bash/.conditionals.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/bash/.settings.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/bash/.extra.sh" || DOTSTAR_STARTUP_FAILED=1
+source "tools/bash/.install_check.sh" || DOTSTAR_STARTUP_FAILED=1
 \cd "${CWD}"
 if is_ssh; then
     if [[ -z "${BYOBU_WINDOW_NAME}" ]]; then

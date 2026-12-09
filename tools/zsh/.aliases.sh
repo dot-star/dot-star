@@ -41,7 +41,10 @@ status_on_first_prompt() {
     add-zsh-hook -d precmd status_on_first_prompt
     unfunction status_on_first_prompt
 
-    if is_git; then
+    # Skip the status when startup failed, since its clear would wipe the error.
+    if [[ "${DOTSTAR_STARTUP_FAILED}" -eq 1 ]]; then
+        :
+    elif is_git; then
         conditional_s
     fi
 
