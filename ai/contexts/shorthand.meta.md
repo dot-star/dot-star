@@ -135,12 +135,12 @@ Generated from this file, so the index can't drift from it; one parse per sessio
   -
   -
 - A first-draft PR title and body rarely land without edits, and an edit after creation means retyping in the browser while reviewers may already be notified; previewing first moves the edit to where it's free.
-  - The branches show where the PR goes, catching a wrong base before any text gets polished.
-  - A fenced body keeps its markdown as source: rendered, the headings and bullets lose the characters that need editing.
+  - The branches show where the PR goes, catching a wrong base before any text gets polished. A bold label per field is what makes each one findable: placed but unlabeled, the branches blend into a prose sentence and the title reads as one more line of prose.
+  - A fenced body keeps its markdown as source: rendered, the headings and bullets lose the characters that need editing. A complaint that the preview is hard to read is a call for labels, never for dropping the fence, which trades one defect for another.
   - Re-drafting at creation time would discard the edits the preview existed to collect.
 - The `ppr` preview applied to tickets: a filed ticket notifies watchers and lands in triage before an edit can catch up, so the text gets settled first. Worded tracker-neutral so one entry covers GitHub issues and Jira alike.
-  - The destination catches a ticket headed for the wrong repo or project before any text gets polished, the same job the branch line does for `ppr`. The other fields ride along because a tracker like Jira requires some (issue type) that a title-and-body preview would silently pick for me.
-  - The tracker's markup, not markdown by default: Jira's description syntax differs, so a markdown preview could show text the filed ticket won't.
+  - The destination catches a ticket headed for the wrong repo or project before any text gets polished, the same job the branch line does for `ppr`. The other fields ride along because a tracker like Jira requires some (issue type) that a title-and-body preview would silently pick for me. The bold labels do the same job as in `ppr`: each field stays findable instead of blending into prose.
+  - The tracker's markup, not markdown by default: Jira's description syntax differs, so a markdown preview could show text the filed ticket won't. The fence stays on a re-render for the same reason as in `ppr`.
   - Re-drafting at filing time would discard the edits the preview existed to collect.
 -
 -
