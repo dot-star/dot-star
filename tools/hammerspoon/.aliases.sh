@@ -35,6 +35,8 @@ space_position_experiment() {
         "${hammerspoon_cli}" -c "return showSpacePosition.set('${name}', '${state}')"
     elif [[ "${name}" == "pending_style" && -n "${state}" ]]; then
         "${hammerspoon_cli}" -c "return showSpacePosition.set('${name}', '${state}')"
+    elif [[ "${name}" == "ready_fade" && -n "${state}" ]]; then
+        "${hammerspoon_cli}" -c "return showSpacePosition.set('${name}', '${state}')"
     elif [[ "${name}" == "swipe_hint_style" && -n "${state}" ]]; then
         "${hammerspoon_cli}" -c "return showSpacePosition.set('${name}', '${state}')"
     elif [[ "${name}" == "follow_idle_seconds" && "${state}" =~ ^[0-9]+$ ]]; then
@@ -48,6 +50,7 @@ space_position_experiment() {
         echo "       space_position_experiment focus_marker <center|frame|underline>"
         echo "       space_position_experiment page_dots_side <bottom|left|right>"
         echo "       space_position_experiment pending_style <dashed|dot|pulse>"
+        echo "       space_position_experiment ready_fade <age|halving|newest_few|newest_few_thin|rank|rank_shallow>"
         echo "       space_position_experiment swipe_hint_style <block|chevron|double|large|tab>"
         echo "       space_position_experiment follow_idle_seconds <seconds>"
         return 1
