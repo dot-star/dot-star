@@ -184,6 +184,36 @@ git checkout --quiet master
 git push --quiet origin master
 echo
 
+echo "Post-git-push hook:"
+
+# Log each run of the repo's hook, excluded from git so the guard sees a clean tree.
+hook_runs="${root}/post_git_push_runs"
+mkdir hooks
+printf '#!/bin/sh\necho "ran" >>"%s"\n' "${hook_runs}" >hooks/post_git_push.sh
+\chmod +x hooks/post_git_push.sh
+echo "hooks/" >>.git/info/exclude
+
+expect_pushed "hook present" origin.git master origin
+if [[ "$(cat "${hook_runs}")" == "ran" ]]; then
+    pass "hook present: hook ran once after the push"
+else
+    fail "hook present: hook runs logged '$(cat "${hook_runs}")', not one"
+fi
+
+expect_refused "hook present, push refused" origin feature
+if [[ "$(cat "${hook_runs}")" == "ran" ]]; then
+    pass "hook present, push refused: hook didn't run"
+else
+    fail "hook present, push refused: hook runs logged '$(cat "${hook_runs}")'"
+fi
+
+rm -r hooks
+
+# Publish the hook cases' leftovers, so the worktree branches below start
+# with no unpushed master commits under them.
+git push --quiet origin master
+echo
+
 echo "Worktree branch, default-branch mode:"
 git checkout --quiet -b worktree-fix-login master
 DOTSTAR_WORKTREE_PUSH="default-branch" expect_pushed "push to default branch" origin.git master

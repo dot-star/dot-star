@@ -2261,7 +2261,33 @@ rc_push_suggest_force() {
     echo -e "Skipping the rebase onto ${remote}/${branch}; push over it with \`pus --force\`, which pushes with a lease"
 }
 
+# Run the repo's own after-push step (a deploy prompt, say), since git has no
+# post-push hook. Return its status, so `rc_push_and_quit` keeps a failed
+# deploy on screen.
+rc_push_run_post_git_push_hook() {
+    local hook
+    hook="$(git rev-parse --show-toplevel)/hooks/post_git_push.sh"
+    if [[ ! -x "${hook}" ]]; then
+        return 0
+    fi
+
+    echo
+    "${hook}"
+}
+
 rc_push() {
+    local push_status
+
+    rc_push_to_remote "$@"
+    push_status="${?}"
+    if [[ "${push_status}" -ne 0 ]]; then
+        return "${push_status}"
+    fi
+
+    rc_push_run_post_git_push_hook
+}
+
+rc_push_to_remote() {
     local current_branch
     local lease
     local push_remote
