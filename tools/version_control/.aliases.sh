@@ -3233,10 +3233,9 @@ label_untracked_paths() {
     '
 }
 
-rc_status_extra_checks() {
-    # Print the notices `s` adds below the status: unpushed commits, then the
-    # main checkout's Claude sessions and linked worktrees. Runs in the calling
-    # shell so the `dN`, digit and `rN` aliases it binds stay defined.
+rc_status_warnings() {
+    # Print the warnings `s` adds below the status: a missing remote or unpushed
+    # commits. Runs in the calling shell so the `dN` aliases it binds stay defined.
     local i
 
     # Reset the `dN` aliases to their static defaults so a prior unpushed-commits override doesn't linger after pushing. The unpushed block below may then re-override the first N.
@@ -3300,6 +3299,11 @@ rc_status_extra_checks() {
             done < <(git log -n "${listing_cap}" --format="%h" HEAD --not "${exclude_refs[@]}")
         fi
     fi
+}
+
+rc_status_lists() {
+    # Print the main checkout's Claude sessions and linked worktrees. Runs in the
+    # calling shell so the digit and `rN` aliases it binds stay defined.
 
     # Notice uncleaned linked worktrees, only from the main checkout.
     local main_toplevel
@@ -3359,6 +3363,12 @@ rc_status_extra_checks() {
         done <"${resume_file}"
         rm -- "${resume_file}"
     fi
+}
+
+rc_status_extra_checks() {
+    # Print every notice `s` adds below the status.
+    rc_status_warnings
+    rc_status_lists
 }
 
 rc_status() {
