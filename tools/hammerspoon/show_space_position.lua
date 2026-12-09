@@ -12,6 +12,7 @@
 --   Show the dark pill behind the dots, to check where their canvas sits (page_dots_pill, needs page_dots).
 --   Stack the dots in a column down the upper-right corner, in swipe order from the top (vertical_dots, needs page_dots).
 --   Show on each dot the state of the Claude session whose window sits on that Space (session_state, needs page_dots).
+--   Give each session in an ordinary window on a desktop its own ring after the home triangle, set off from the full-screen Spaces' rings by a divider; click one to focus its window (session_state).
 --   Switch to a Space whose session turned ready, once you've been idle a while (follow_ready, needs session_state).
 --   Show a countdown left of the dots to when follow_ready arms, for debugging (follow_countdown, needs follow_ready).
 --   Mark the dots with letters in the order a closing session hops to them, by state then last seen, so they don't read as the Ctrl+number Space keys; for debugging (follow_order, needs session_state).
@@ -334,6 +335,33 @@ local countdownTimer = nil
 local placedSessionKey = nil
 -- Map each forked session's Space to a Space of the session it forked from, from the last read; its functions follow the drawing helpers below.
 local sessionLineage = { parents = {} }
+-- Group the rings of sessions in ordinary windows in one table, keeping the chunk under Lua's limit of 200 locals.
+-- Key each such ring by its window rather than its desktop, so every session there gets a ring of its own; a Space id is a number, so a string key never collides with one.
+local WINDOW_DOT = {
+    -- Inset the divider from the band's top and bottom, so it reads as a rule between rings rather than a cut through the band.
+    DIVIDER_INSET = 6,
+    DIVIDER_WIDTH = 1.5,
+    -- Keep the divider the gray of an empty ring, so it reads as structure rather than a state.
+    DIVIDER_COLOR = { white = 0.55, alpha = 1 },
+}
+
+function WINDOW_DOT.keyOf(windowId)
+    return 'window:' .. windowId
+end
+
+function WINDOW_DOT.isKey(key)
+    return type(key) == 'string'
+end
+
+-- Return the Space `key`'s ring stands for: the key itself for a Space, else the desktop its window sat on at the last read, or nil before any read.
+function WINDOW_DOT.spaceOf(key)
+    if not WINDOW_DOT.isKey(key) then
+        return key
+    elseif sessionReading == nil then
+        return nil
+    end
+    return sessionReading.spaceOf[key]
+end
 
 -- Map each setting name to a box holding its saved value, since each read crosses into the defaults store and the frame timer asks for several per frame.
 local settingsCache = {}
@@ -412,7 +440,10 @@ local function sortedKeys(map)
     for name in pairs(map) do
         names[#names + 1] = name
     end
-    table.sort(names)
+    -- Compare as text, since a map of rings mixes Space ids with window keys and Lua won't compare a number with a string.
+    table.sort(names, function(a, b)
+        return tostring(a) < tostring(b)
+    end)
     return names
 end
 
@@ -1777,6 +1808,36 @@ local function layoutSessionDotsMotion(
     return elements
 end
 
+-- Return the rule in the gap between the last window ring and the first Space ring of the row's `spaces`, or nothing when either group is empty.
+function WINDOW_DOT.dividerElements(
+    spaces,
+    agesAbove
+)
+    local windowRings = 0
+    for _, space in ipairs(spaces) do
+        if WINDOW_DOT.isKey(space) then
+            windowRings = windowRings + 1
+        end
+    end
+    if windowRings == 0 then
+        return {}
+    elseif windowRings == #spaces then
+        return {}
+    end
+    -- Count the home triangle as slot 1, so the last window ring sits at slot windowRings + 1.
+    local before = pageDotCenter(windowRings + 1, agesAbove)
+    local after = pageDotCenter(windowRings + 2, agesAbove)
+    local middle = { x = (before.x + after.x) / 2, y = (before.y + after.y) / 2 }
+    local reach = DOT_SIZE / 2 - WINDOW_DOT.DIVIDER_INSET
+    local points
+    if isEnabled('vertical_dots') then
+        points = { { x = middle.x - reach, y = middle.y }, { x = middle.x + reach, y = middle.y } }
+    else
+        points = { { x = middle.x, y = middle.y - reach }, { x = middle.x, y = middle.y + reach } }
+    end
+    return { line(points, WINDOW_DOT.DIVIDER_COLOR, WINDOW_DOT.DIVIDER_WIDTH) }
+end
+
 -- Draw the home triangle, then one ring per Space in `spaces` showing its session's state, marking the ring at `index` and badging each ranked in `followOrder`.
 -- Leave each slot in `moving` empty for the motion canvas to draw.
 -- Label each slot with its key in `slotHotkeys`, counting the home triangle as slot 1.
@@ -1801,6 +1862,9 @@ local function layoutSessionDots(
     appendDotsBottomEdge(elements, pillVisible, #spaces + 1, dropped, agesAbove)
     appendDotsOutline(elements, pillVisible, #spaces + 1, growth, agesAbove)
     for _, element in ipairs(sessionLineage.elements(parentOf, agesAbove)) do
+        elements[#elements + 1] = element
+    end
+    for _, element in ipairs(WINDOW_DOT.dividerElements(spaces, agesAbove)) do
         elements[#elements + 1] = element
     end
     local home = homeElements(pageDotCenter(1, agesAbove))
@@ -1893,7 +1957,8 @@ local function sessionDotsKey(
         tostring(isEnabled('hotkey_caret')),
     }
     for position, space in ipairs(spaces) do
-        parts[#parts + 1] = sessionStateOf(space) .. ':' .. tostring(followOrder[space]) .. ':' .. tostring(moving[position + 1] == true) .. ':' .. readyAlphaOf(space) .. ':' .. tostring(stateAgeLabelOf(space, seconds)) .. ':' .. tostring(parentOf[position])
+        -- Lead with the ring's key, so a window ring swapping places with a Space ring of the same state still moves the divider.
+        parts[#parts + 1] = tostring(space) .. ':' .. sessionStateOf(space) .. ':' .. tostring(followOrder[space]) .. ':' .. tostring(moving[position + 1] == true) .. ':' .. readyAlphaOf(space) .. ':' .. tostring(stateAgeLabelOf(space, seconds)) .. ':' .. tostring(parentOf[position])
     end
     return table.concat(parts, ' ')
 end
@@ -1958,7 +2023,21 @@ local function sessionSpaces(sessionId)
     return hs.spaces.windowSpaces(windowId) or {}, windowId
 end
 
--- Return each forked session's Spaces mapped to a Space of the session it forked from, from the parent ids `announce_window_state.py` records.
+-- Return the ring keys of a session's recorded window, each mapped to the Space it sits on, and that window's id: a full-screen Space keys by itself, a desktop by the window.
+function WINDOW_DOT.sessionKeys(sessionId)
+    local spaces, windowId = sessionSpaces(sessionId)
+    local keys = {}
+    for _, space in ipairs(spaces) do
+        if spaceTypes.of(space) == 'fullscreen' then
+            keys[space] = space
+        else
+            keys[WINDOW_DOT.keyOf(windowId)] = space
+        end
+    end
+    return keys, windowId
+end
+
+-- Return each forked session's ring keys mapped to a ring key of the session it forked from, from the parent ids `announce_window_state.py` records.
 -- Leave out a fork whose parent's window is gone, so a closed parent drops the bracket rather than pointing at nothing.
 function sessionLineage.read()
     local parents = {}
@@ -1972,10 +2051,10 @@ function sessionLineage.read()
             parentId = (readFile(SESSION_STATE_DIR .. fileName) or ''):match('^[%w-]+')
         end
         if parentId ~= nil then
-            local parentSpaces = sessionSpaces(parentId)
-            if #parentSpaces > 0 then
-                for _, space in ipairs(sessionSpaces(sessionId)) do
-                    parents[space] = parentSpaces[1]
+            local parentKey = next(WINDOW_DOT.sessionKeys(parentId))
+            if parentKey ~= nil then
+                for key in pairs(WINDOW_DOT.sessionKeys(sessionId)) do
+                    parents[key] = parentKey
                 end
             end
         end
@@ -1983,13 +2062,14 @@ function sessionLineage.read()
     return parents
 end
 
--- Return each Space's most urgent session state, from the state words the hooks record, the window of the session it came from and when that state was recorded.
+-- Return each ring key's most urgent session state, from the state words the hooks record, the window of the session it came from, when that state was recorded and the Space the key's window sits on.
 local function readSessionStates()
     local states = {}
     local windows = {}
     local changedAt = {}
+    local spaceOf = {}
     if hs.fs.attributes(SESSION_STATE_DIR) == nil then
-        return states, windows, changedAt
+        return states, windows, changedAt, spaceOf
     end
     for fileName in hs.fs.dir(SESSION_STATE_DIR) do
         local sessionId = fileName:match('^(.+)%.state$')
@@ -1998,8 +2078,9 @@ local function readSessionStates()
             state = (readFile(SESSION_STATE_DIR .. fileName) or ''):match('%a+')
         end
         if SESSION_DOT.STATE_URGENCY[state] ~= nil then
-            local spaces, windowId = sessionSpaces(sessionId)
-            for _, space in ipairs(spaces) do
+            local keys, windowId = WINDOW_DOT.sessionKeys(sessionId)
+            for space, windowSpace in pairs(keys) do
+                spaceOf[space] = windowSpace
                 if states[space] == nil then
                     states[space] = state
                     windows[space] = windowId
@@ -2012,7 +2093,7 @@ local function readSessionStates()
             end
         end
     end
-    return states, windows, changedAt
+    return states, windows, changedAt, spaceOf
 end
 
 -- Return where your idle stretch stands: 'waiting' until it's long enough to follow, 'armed' once it is, 'spent' after a follow in it.
@@ -2033,7 +2114,7 @@ end
 local function shouldFollow(space, now)
     if not isEnabled('follow_ready') then
         return false
-    elseif space == hs.spaces.focusedSpace() then
+    elseif WINDOW_DOT.spaceOf(space) == hs.spaces.focusedSpace() then
         return false
     elseif followPhase(now) ~= 'armed' then
         return false
@@ -2041,7 +2122,7 @@ local function shouldFollow(space, now)
     return true
 end
 
--- Switch to `space` by focusing its session's window, falling back to the Space itself when it has no session or that window isn't reachable from here.
+-- Switch to `space`, a Space or a window ring's key, by focusing its session's window, falling back to the Space it stands for when it has no session or that window isn't reachable from here.
 local function focusSpace(
     space,
     windowId
@@ -2050,10 +2131,11 @@ local function focusSpace(
     if windowId ~= nil then
         window = rememberedWindows.find(windowId)
     end
+    local fallback = WINDOW_DOT.spaceOf(space)
     if window then
         window:focus()
-    else
-        hs.spaces.gotoSpace(space)
+    elseif fallback ~= nil then
+        hs.spaces.gotoSpace(fallback)
     end
 end
 
@@ -2177,12 +2259,12 @@ end
 
 -- Re-read every session's state, starting a ping on each Space that just turned ready and following it there when you're away, or once you are.
 local function refreshSessionStates()
-    local states, windows, changedAt = readSessionStates()
+    local states, windows, changedAt, spaceOf = readSessionStates()
     local rawStates = {}
     for space, state in pairs(states) do
         rawStates[space] = state
     end
-    sessionReading = { states = rawStates, windows = windows, changedAt = changedAt }
+    sessionReading = { states = rawStates, windows = windows, changedAt = changedAt, spaceOf = spaceOf }
     local now = hs.timer.secondsSinceEpoch()
     settleReadyStates(states, changedAt, now)
     if sessionStates ~= nil then
@@ -2191,7 +2273,7 @@ local function refreshSessionStates()
                 pingStartedAt[space] = now
                 if shouldFollow(space, now) then
                     followTo(space, windows[space], now)
-                elseif space ~= hs.spaces.focusedSpace() then
+                elseif WINDOW_DOT.spaceOf(space) ~= hs.spaces.focusedSpace() then
                     missedReadyAt[space] = now
                 end
             end
@@ -2402,10 +2484,28 @@ local function pruneEdgeBars()
     pinCanvasesToSpaces.pruneClosedSpaces(edgeBarsBySpace, deleteEdgeBarPair)
 end
 
--- Return the Spaces among a screen's `screenSpaces` that get a session ring, in row order.
+-- Return the ring keys a screen's `screenSpaces` row shows, in row order: each session in an ordinary window on one of them, oldest window first, then each Space.
 local function sessionRingKeys(screenSpaces)
-    -- Leave the home Space out; it's where the swipe starts, not a page worth a ring, so it gets the home triangle instead.
     local spaces = {}
+    if sessionReading ~= nil then
+        local onScreen = {}
+        for _, space in ipairs(screenSpaces) do
+            onScreen[space] = true
+        end
+        for key, space in pairs(sessionReading.spaceOf) do
+            if not WINDOW_DOT.isKey(key) then
+                -- Skip a full-screen Space, which gets its ring below.
+            elseif onScreen[space] then
+                spaces[#spaces + 1] = key
+            end
+        end
+        -- Order by window id, which grows with each new window, so a ring keeps its place as others come and go.
+        table.sort(spaces, function(a, b)
+            return sessionReading.windows[a] < sessionReading.windows[b]
+        end)
+    end
+
+    -- Leave the home Space out; it's where the swipe starts, not a page worth a ring, so it gets the home triangle instead.
     for position, space in ipairs(screenSpaces) do
         if position > 1 then
             spaces[#spaces + 1] = space
@@ -2426,14 +2526,20 @@ local function followOrderOf(spaces, closing)
     -- Rank the refresh's read rather than a fresh one per Space; fall back to reading when no refresh has run yet.
     local reading = sessionReading
     if reading == nil then
-        local states, windows, changedAt = readSessionStates()
-        reading = { states = states, windows = windows, changedAt = changedAt }
+        local states, windows, changedAt, spaceOf = readSessionStates()
+        reading = { states = states, windows = windows, changedAt = changedAt, spaceOf = spaceOf }
     end
     for rank, next in ipairs(hopOrderFrom(reading, spaces, closing)) do
         if rank > FOLLOW_ORDER.LIMIT then
             break
+        elseif next.fullScreen then
+            order[next.space] = rank
+        elseif next.windowId ~= nil then
+            -- Badge the ring of the window a hop to the desktop focuses, since the desktop itself has no ring.
+            order[WINDOW_DOT.keyOf(next.windowId)] = rank
+        else
+            order[next.space] = rank
         end
-        order[next.space] = rank
     end
     return order
 end
@@ -2609,16 +2715,29 @@ local function placeEdgeBars(
     local dotsDropped = {}
     -- Map each dot slot to its Space for a click; both rows run in swipe order, the session row's home triangle standing in for the first Space.
     pair.dotSpaces = screenSpaces
+    -- Track the focused Space's slot apart from its swipe position, since the session row's window rings push its Space rings along.
+    local slotIndex = index
+    if isEnabled('session_state') then
+        pair.sessionSpaces = sessionRingKeys(screenSpaces)
+        pair.dotSpaces = { screenSpaces[1] }
+        slotIndex = 1
+        for _, space in ipairs(pair.sessionSpaces) do
+            pair.dotSpaces[#pair.dotSpaces + 1] = space
+            if space == screenSpaces[index] then
+                slotIndex = #pair.dotSpaces
+            end
+        end
+    end
     pair.agesAbove = BAND.agesAboveDots(pair)
-    -- Label each slot with the Ctrl+N key that reaches its Space.
+    -- Label each slot with the Ctrl+N key that reaches its Space; a window ring has none.
     local keys = numberedSpaceKeys.keysFor(screenSpaces)
     pair.slotHotkeys = {}
-    for slot, space in ipairs(screenSpaces) do
+    for slot, space in ipairs(pair.dotSpaces) do
         pair.slotHotkeys[slot] = keys[space]
     end
     if isEnabled('session_state') then
-        local spaces = sessionRingKeys(screenSpaces)
-        local rowIndex = index - 1
+        local spaces = pair.sessionSpaces
+        local rowIndex = slotIndex - 1
         local followOrder = followOrderOf(screenSpaces, screenSpaces[index])
         pair.sessionIndex = rowIndex
         pair.sessionSpaces = spaces
@@ -2702,10 +2821,10 @@ local function placeEdgeBars(
     pair.dots:frame(dotsFrame)
     pair.dotsMotion:frame(dotsFrame)
     pair.dotsHover:frame(dotsFrame)
-    -- Frame the focused dot only in the frame focus_marker style; both rows put it at slot `index`, the session row's home triangle being slot 1.
+    -- Frame the focused dot only in the frame focus_marker style, at slot `slotIndex`, the session row's home triangle being slot 1.
     local focusSlot = nil
     if styleOf('focus_marker') == 'frame' then
-        focusSlot = index
+        focusSlot = slotIndex
     end
     -- Redraw the frames when the column toggles, the row resizes or grows for a fork, a different ring drops, or the focus moves, which move a frame's slot center, depth or the end slots' trim.
     local droppedKey = table.concat(dotsDropped, ',')
@@ -2742,7 +2861,7 @@ local function placeEdgeBars(
     else
         pair.countdown[2].strokeColor = COUNTDOWN.OUTLINE_HIDDEN_COLOR
     end
-    BAND.placeFocusArrow(pair, index, scale, dotsX, dotsY, dotsSize)
+    BAND.placeFocusArrow(pair, slotIndex, scale, dotsX, dotsY, dotsSize)
 end
 
 -- Frame the dot at `slot`, or none when nil, redrawing only on a change.
@@ -3054,8 +3173,12 @@ local function render()
     end
     local index, count, screen, focused, screenSpaces = focusedPosition()
     onScreenSpaces = hs.spaces.activeSpaces()
-    -- Forget a missed ready once you've seen its Space.
-    missedReadyAt[focused] = nil
+    -- Forget a missed ready once you've seen its Space, a window ring's included.
+    for space in pairs(missedReadyAt) do
+        if WINDOW_DOT.spaceOf(space) == focused then
+            missedReadyAt[space] = nil
+        end
+    end
     renderEdgeBars(index, count, screen, focused, screenSpaces)
     updateAnimation()
     scheduleStateAgeRedraw()
@@ -3233,6 +3356,30 @@ function showSpacePosition.spaceNumber(space)
     return 'unknown Space ' .. tostring(space)
 end
 
+-- Fold each window ring of `reading` into the desktop its window sits on, keeping the most urgent state, so a hop ranks Spaces as it did before windows had rings.
+-- Return the folded states, windows and change times, keyed by Space.
+function WINDOW_DOT.rollUp(reading)
+    local states = {}
+    local windows = {}
+    local changedAt = {}
+    for key, state in pairs(reading.states) do
+        local space = key
+        if WINDOW_DOT.isKey(key) then
+            space = reading.spaceOf[key]
+        end
+        if states[space] == nil then
+            states[space] = state
+            windows[space] = reading.windows[key]
+            changedAt[space] = reading.changedAt[key]
+        elseif SESSION_DOT.STATE_URGENCY[state] > SESSION_DOT.STATE_URGENCY[states[space]] then
+            states[space] = state
+            windows[space] = reading.windows[key]
+            changedAt[space] = reading.changedAt[key]
+        end
+    end
+    return states, windows, changedAt
+end
+
 local function indexOf(spaces, space)
     for index, candidate in ipairs(spaces) do
         if candidate == space then
@@ -3283,9 +3430,7 @@ end
 -- Rank by HOP_STATE_PRIORITY, then by last seen, so a switch lands where your context for its objective is freshest.
 -- Rank by last seen rather than by state change: a session started long ago that just finished is already stale in your head.
 hopOrderFrom = function(reading, spaces, closing)
-    local states = reading.states
-    local windows = reading.windows
-    local changedAt = reading.changedAt
+    local states, windows, changedAt = WINDOW_DOT.rollUp(reading)
     local closingIndex = indexOf(spaces, closing) or 0
     local order = {}
     for position, space in ipairs(spaces) do
@@ -3318,8 +3463,8 @@ end
 
 -- Return where a hop off `closing` goes, as hopOrderFrom ranks it, from a fresh read so a state the watcher hasn't drawn yet still counts.
 function showSpacePosition.hopOrder(spaces, closing)
-    local states, windows, changedAt = readSessionStates()
-    return hopOrderFrom({ states = states, windows = windows, changedAt = changedAt }, spaces, closing)
+    local states, windows, changedAt, spaceOf = readSessionStates()
+    return hopOrderFrom({ states = states, windows = windows, changedAt = changedAt, spaceOf = spaceOf }, spaces, closing)
 end
 
 -- Stamp the Space you're leaving and the one you land on, so last seen means the last moment you were on it.
