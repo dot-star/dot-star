@@ -2062,7 +2062,8 @@ function sessionLineage.read()
             parentId = (readFile(SESSION_STATE_DIR .. fileName) or ''):match('^[%w-]+')
         end
         if parentId ~= nil then
-            local parentKey = next(WINDOW_DOT.sessionKeys(parentId))
+            -- Parenthesize to pass only the keys: sessionKeys also returns the window id, which next would take as the key to resume after.
+            local parentKey = next((WINDOW_DOT.sessionKeys(parentId)))
             if parentKey ~= nil then
                 for key in pairs(WINDOW_DOT.sessionKeys(sessionId)) do
                     parents[key] = parentKey
