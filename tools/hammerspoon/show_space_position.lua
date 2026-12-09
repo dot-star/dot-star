@@ -281,6 +281,9 @@ local HOTKEY = {
     -- Size the Ctrl+N digits to read at a glance inside a dot without touching its ring.
     TEXT_SIZE = 14,
     COLOR = { white = 1, alpha = 1 },
+    -- Ring each digit in black, so it stays legible where a ring, arc or rule crosses it.
+    OUTLINE_WIDTH = 1.5,
+    OUTLINE_COLOR = { white = 0, alpha = 1 },
 }
 HOTKEY.TEXT_HEIGHT = HOTKEY.TEXT_SIZE + 2
 -- Write how long each dot has held its state a line under the focus underline's strip, or above the dot where `agesAbove`, smaller and dimmer so it reads as a footnote to the dot.
@@ -954,6 +957,16 @@ local function appendHotkey(
         text = '⌃' .. text
     end
     local frame = { x = center.x - DOT_SIZE / 2, y = center.y - HOTKEY.TEXT_HEIGHT / 2, w = DOT_SIZE, h = HOTKEY.TEXT_HEIGHT }
+    -- Stroke a copy under the digit rather than stroking the digit itself, since a stroke straddles the glyph's edge and would eat half its width into the fill.
+    -- Styled text sizes its stroke as a percentage of the font size, doubled here so the half outside the glyph spans the outline width.
+    local outline = hs.styledtext.new(text, {
+        font = { name = 'Menlo', size = HOTKEY.TEXT_SIZE },
+        color = HOTKEY.OUTLINE_COLOR,
+        strokeColor = HOTKEY.OUTLINE_COLOR,
+        strokeWidth = 100 * 2 * HOTKEY.OUTLINE_WIDTH / HOTKEY.TEXT_SIZE,
+        paragraphStyle = { alignment = 'center' },
+    })
+    elements[#elements + 1] = { type = 'text', text = outline, frame = frame }
     elements[#elements + 1] = {
         type = 'text',
         text = text,
