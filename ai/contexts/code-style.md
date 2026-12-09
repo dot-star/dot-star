@@ -69,6 +69,16 @@ Loaded on demand: the Writing style section of `~/.claude/CLAUDE.md` points here
       "ANN",
   ]
   ```
+- Separate config-list entries that run several lines each (a YAML mapping block, a TOML `[[table]]`) with one blank line, including when the second entry joins a lone first one. Keep the first entry flush under its key; one-line entries stay packed. Rendered example:
+
+  ```yaml
+  updates:
+    - package-ecosystem: "npm"
+      directory: "/web/"
+
+    - package-ecosystem: "pip"
+      directory: "/"
+  ```
 - Write a function's parameters one per line with a trailing comma once it takes two or more (`self` counts): the opening paren ends the signature's first line, each parameter takes its own line and the closing paren sits alone before the return type. Adding or removing a parameter then diffs as one line instead of rewriting the signature. A function with one parameter or none stays on one line (`def close(self) -> None:`). Rendered example:
 
   ```python
