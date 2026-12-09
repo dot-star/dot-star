@@ -100,6 +100,44 @@ def prompt_text(entry: dict[str, Any]) -> str | None:
         return None
 
 
+def tool_calls_in(
+    entry: dict[str, Any],
+    in_flight_id: object,
+    fallback_cwd: str,
+) -> list[ToolCall]:
+    """
+    Returns the tool calls an assistant entry made, leaving out the in-flight one.
+
+    :param entry: Transcript entry.
+    :param in_flight_id: The pending call's `tool_use_id`, which never vouches for itself.
+    :param fallback_cwd: Directory to credit a call to when the entry names none.
+    :return: The calls in order, empty for any entry other than an assistant turn.
+    """
+    # Keep sidechain entries: a subagent's own transcript marks every entry as one, so skipping them
+    # would hide each edit the subagent made from its own `git add`.
+    if entry.get("type") != "assistant":
+        return []
+
+    calls: list[ToolCall] = []
+    for block in content_blocks(entry=entry):
+        if block.get("type") != "tool_use" or not isinstance(block.get("input"), dict):
+            continue
+
+        if block.get("id") is not None and block.get("id") == in_flight_id:
+            continue
+
+        entry_cwd = entry.get("cwd")
+        calls.append(
+            ToolCall(
+                name=str(block.get("name")),
+                tool_input=block["input"],
+                cwd=entry_cwd if isinstance(entry_cwd, str) else fallback_cwd,
+            )
+        )
+
+    return calls
+
+
 def string_field(
     payload: dict[str, Any],
     key: str,
@@ -166,12 +204,8 @@ def build_context(
     """
     cwd = string_field(payload=payload, key="cwd")
     session_id = string_field(payload=payload, key="session_id")
-    transcript_path = payload.get("transcript_path")
-    entries = (
-        read_transcript(transcript_path=transcript_path)
-        if needs_transcript and isinstance(transcript_path, str)
-        else None
-    )
+    transcript_path = string_field(payload=payload, key="transcript_path")
+    entries = read_transcript(transcript_path=transcript_path) if needs_transcript and transcript_path else None
 
     if entries is None:
         return SessionContext(
@@ -197,28 +231,10 @@ def build_context(
             skills = set()
             continue
 
-        # Keep sidechain entries: a subagent's own transcript marks every entry as one, so skipping them
-        # would hide each edit the subagent made from its own `git add`.
-        if entry.get("type") != "assistant":
-            continue
-
-        for block in content_blocks(entry=entry):
-            if block.get("type") != "tool_use" or not isinstance(block.get("input"), dict):
-                continue
-
-            if block.get("id") is not None and block.get("id") == in_flight_id:
-                continue
-
-            entry_cwd = entry.get("cwd")
-            calls.append(
-                ToolCall(
-                    name=str(block.get("name")),
-                    tool_input=block["input"],
-                    cwd=entry_cwd if isinstance(entry_cwd, str) else cwd,
-                )
-            )
-            if block.get("name") == "Skill":
-                skills.add(str(block["input"].get("skill", "")))
+        for call in tool_calls_in(entry=entry, in_flight_id=in_flight_id, fallback_cwd=cwd):
+            calls.append(call)
+            if call.name == "Skill":
+                skills.add(str(call.tool_input.get("skill", "")))
 
     return SessionContext(
         cwd=cwd,
