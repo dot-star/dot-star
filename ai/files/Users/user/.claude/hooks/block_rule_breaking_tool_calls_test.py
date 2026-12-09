@@ -9,6 +9,7 @@ transcript reading included.
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -660,6 +661,38 @@ class HookContractTest(unittest.TestCase):
             os.unlink(transcript.name)
 
         self.assertEqual(output, "")
+
+    def test_counts_fork_edits_when_payload_names_parent_transcript(self) -> None:
+        """Ensure the hook reads a subagent's own transcript when its call carries the parent's path and an agent id."""
+        parent_entries = [{"message": {"content": "tidy the module", "role": "user"}, "type": "user"}]
+        agent_entries = [
+            {
+                "isSidechain": True,
+                "message": {
+                    "content": [{"input": {"file_path": "/repo/a.py"}, "name": "Edit", "type": "tool_use"}],
+                    "role": "assistant",
+                },
+                "type": "assistant",
+            },
+        ]
+        directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, directory)
+        parent_path = os.path.join(directory, f"{SESSION_ID}.jsonl")
+        agent_path = os.path.join(directory, SESSION_ID, "subagents", "agent-a1234567890abcdef.jsonl")
+        os.makedirs(os.path.dirname(agent_path))
+        for path, entries in ((parent_path, parent_entries), (agent_path, agent_entries)):
+            with open(path, "w") as transcript:
+                transcript.write("\n".join(json.dumps(entry) for entry in entries))
+
+        payload = {
+            "agent_id": "a1234567890abcdef",
+            "cwd": REPO,
+            "session_id": SESSION_ID,
+            "tool_input": {"command": "git add -- a.py"},
+            "tool_name": "Bash",
+            "transcript_path": parent_path,
+        }
+        self.assertEqual(self.run_hook(payload=payload), "")
 
     def test_reads_past_injected_turns_for_the_last_prompt(self) -> None:
         """Ensure a task notification after a bare `c` never stands in as the last prompt."""

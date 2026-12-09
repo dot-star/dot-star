@@ -22,6 +22,7 @@ import json
 import subprocess
 import sys
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 from block_rule_breaking_tool_calls_rules import Decision
@@ -138,6 +139,25 @@ def tool_calls_in(
     return calls
 
 
+def agent_transcript_path(
+    transcript_path: str,
+    agent_id: object,
+) -> str | None:
+    """
+    Returns where a subagent's own transcript sits beside the session transcript, or None outside a subagent.
+
+    :param transcript_path: Session transcript (e.g. `<dir>/<session_id>.jsonl`).
+    :param agent_id: The payload's `agent_id`, present only on a subagent's calls.
+    :return: `<dir>/<session_id>/subagents/agent-<agent_id>.jsonl`, or None without an agent id.
+    """
+    if not isinstance(agent_id, str):
+        return None
+    elif not agent_id:
+        return None
+
+    return str(Path(transcript_path).with_suffix("") / "subagents" / f"agent-{agent_id}.jsonl")
+
+
 def string_field(
     payload: dict[str, Any],
     key: str,
@@ -235,6 +255,12 @@ def build_context(
             calls.append(call)
             if call.name == "Skill":
                 skills.add(str(call.tool_input.get("skill", "")))
+
+    # Count a subagent's own edits too: its calls arrive carrying the parent's transcript, which never holds them.
+    agent_transcript = agent_transcript_path(transcript_path=transcript_path, agent_id=payload.get("agent_id"))
+    agent_entries = read_transcript(transcript_path=agent_transcript) if agent_transcript is not None else None
+    for entry in agent_entries or []:
+        calls.extend(tool_calls_in(entry=entry, in_flight_id=in_flight_id, fallback_cwd=cwd))
 
     return SessionContext(
         cwd=cwd,
