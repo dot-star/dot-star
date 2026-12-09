@@ -94,7 +94,7 @@ Generated from this file, so the index can't drift from it; one parse per sessio
   -
   -
   -
-  -
+  - Bracket letters count because the options being compared are often a menu's `[im1]`/`[im2]` rows rather than a numbered list; the letters prefix-match, so `im` narrows to every `[im<N>]` row.
 
 - A channel rule (texting, hosting, recruiting) lives in a personal context doc that loads on mention rather than through a `CLAUDE_*.md` sibling, so naming only the always-loaded files sent its hardening to the wrong place; targeting whichever doc holds the rule also makes a separate personal-doc token unnecessary.
 - A correction I had to make myself is the signal; the token points back at it so the miss gets diagnosed and its rule tightened instead of answered with a clarifying question. A comment after the token points the review straight at the miss, so it needn't dig the correction out of recent turns, and the fork hook hands both over together.
