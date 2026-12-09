@@ -223,11 +223,7 @@ Three ways to give Claude standing instructions, by how often they're needed:
 ### View git status
 
     $ s
-    git status
-    On branch master
-    Your branch is up to date with 'origin/master'.
-
-    nothing to commit, working tree clean
+    🟢 Clean
 
 ### View last git diff
 
