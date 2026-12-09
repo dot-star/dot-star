@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for shell_quote, save_fork_task, fork_task_argument and fork_terminal_app in fork_session_window.inc.sh.
+# Tests for shell_quote, save_fork_task, fork_task_argument, fork_terminal_app and session_window_id in fork_session_window.inc.sh.
 # Quotes each sample, then asserts the result is valid UTF-8 (osascript rejects
 # anything else with error -1700) and that bash and zsh both read it back as the
 # original. Run under macOS's /bin/bash to cover the bash 3.2 the hooks run on.
@@ -117,6 +117,38 @@ run_terminal_app_test "Ghostty shell" "ghostty" "/Applications/Ghostty.app/Conte
 run_terminal_app_test "Terminal.app shell" "Apple_Terminal" "" "Apple_Terminal"
 run_terminal_app_test "background session started from Ghostty" "" "/Applications/Ghostty.app/Contents/Resources/ghostty" "ghostty"
 run_terminal_app_test "no known terminal" "" "" ""
+
+run_session_window_id_test() {
+    local label="$1"
+    local record="$2"
+    local expected="$3"
+    local records_dir
+    local actual
+
+    # Write no record file when the sample is empty, the way a session that never recorded a window leaves none.
+    records_dir=$(mktemp -d "${task_dir}/records.XXXXXX")
+    if [[ -n "${record}" ]]; then
+        printf '%s' "${record}" >"${records_dir}/12345678-90ab-cdef-1234-567890abcdef.window"
+    fi
+
+    if ! actual=$(session_window_id "${records_dir}" "12345678-90ab-cdef-1234-567890abcdef"); then
+        actual="(none)"
+    fi
+    if [[ "${actual}" == "${expected}" ]]; then
+        passes=$((passes + 1))
+        printf "  PASS  %s\n" "${label}"
+    else
+        fails=$((fails + 1))
+        printf "  FAIL  got \"%s\", expected \"%s\"  %s\n" "${actual}" "${expected}" "${label}"
+    fi
+}
+
+echo ""
+echo "== session_window_id reads the window the session recorded =="
+run_session_window_id_test "Ghostty record" "12345 com.mitchellh.ghostty" "12345"
+run_session_window_id_test "Terminal.app record" "12345" "12345"
+run_session_window_id_test "no record" "" "(none)"
+run_session_window_id_test "record without a window id" "com.mitchellh.ghostty" "(none)"
 
 echo ""
 echo "== Summary: ${passes} passed, ${fails} failed =="

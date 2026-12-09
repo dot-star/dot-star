@@ -9,6 +9,10 @@
 
 source "$(dirname -- "${BASH_SOURCE[0]}")/claude_session_dir.inc.sh"
 
+# Read the window announce_window_state.py records per session at SessionStart
+# (`<window id> <bundle id>`), from its STATE_DIR in terminal_tty.py.
+session_window_records_dir="/tmp/claude-state-hook"
+
 # Echo the SendMessage address of the `claude` process running this hook; return 1 when none is found.
 # Each session listens on /tmp/cc-socks/<its claude pid>.sock, and SendMessage takes that path as `uds:<path>`.
 claude_session_address() {
@@ -74,15 +78,42 @@ fork_terminal_app() {
     fi
 }
 
-# Ask Hammerspoon to put the next Ghostty window in full screen, as the Option(⌥) + D hotkey does.
+# Echo the id of the window the session recorded at SessionStart; return 1 when none is on file.
+session_window_id() {
+    local records_dir="${1}"
+    local session_id="${2}"
+    local record_file="${records_dir}/${session_id}.window"
+    local window_id
+
+    if [ ! -f "${record_file}" ]; then
+        return 1
+    fi
+
+    read -r window_id _ <"${record_file}" || true
+    if [[ ! "${window_id:-}" =~ ^[0-9]+$ ]]; then
+        return 1
+    fi
+    printf '%s' "${window_id}"
+}
+
+# Ask Hammerspoon to put the next Ghostty window in full screen only when the parent session's window is.
 # Skip quietly when Hammerspoon can't be reached, so the fork still opens.
 arm_fork_window_full_screen() {
+    local session_id="${1}"
     local hammerspoon_cli="/Applications/Hammerspoon.app/Contents/Frameworks/hs/hs"
+    local parent_window_id
+    local recorded_window_id
 
     if [ ! -x "${hammerspoon_cli}" ]; then
         return 0
     fi
-    if ! "${hammerspoon_cli}" -c "fullScreenNextGhosttyWindow()" >/dev/null 2>&1; then
+
+    # Pass Lua `nil` when no window is on file, so Hammerspoon falls back to full screen.
+    parent_window_id="nil"
+    if recorded_window_id=$(session_window_id "${session_window_records_dir}" "${session_id}"); then
+        parent_window_id="${recorded_window_id}"
+    fi
+    if ! "${hammerspoon_cli}" -c "matchNextGhosttyWindowFullScreen(${parent_window_id})" >/dev/null 2>&1; then
         return 0
     fi
 }
@@ -136,7 +167,7 @@ open_fork_window() {
     # Pass every string as an argument, so nothing in the task needs AppleScript escaping.
     if [ "${terminal_app}" = "ghostty" ]; then
         # Arm the full-screen move before the window opens, since Hammerspoon spots the new window against the ones open now.
-        arm_fork_window_full_screen
+        arm_fork_window_full_screen "${session_id}"
         if ! error=$(
             osascript - "${start_dir}" "${command_line}"$'\n' 2>&1 <<'APPLESCRIPT'
 on run argv

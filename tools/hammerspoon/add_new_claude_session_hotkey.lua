@@ -58,10 +58,25 @@ local function makeNewGhosttyWindowFullScreen(existingIds)
     )
 end
 
--- Put the next Ghostty window to open in full screen, for a caller that opens the window itself (fork_session_window.inc.sh, through `hs -c`).
+-- Put the next Ghostty window to open in full screen when the parent window is, for a caller that opens the window itself (fork_session_window.inc.sh, through `hs -c`).
+-- Fall back to full screen when the parent window is nil or out of reach, since its state is unknown then.
 -- Call it before opening the window: the window ids it notes now are what tell the new window apart.
-function fullScreenNextGhosttyWindow()
-    makeNewGhosttyWindowFullScreen(ghosttyWindowIds())
+function matchNextGhosttyWindowFullScreen(parentWindowId)
+    local existingIds = ghosttyWindowIds()
+    local parentWindow = nil
+
+    if parentWindowId ~= nil then
+        parentWindow = rememberedWindows.find(parentWindowId)
+    end
+
+    if parentWindow == nil then
+        print('matchNextGhosttyWindowFullScreen: no reachable parent window ' .. tostring(parentWindowId) .. '; going full screen')
+        makeNewGhosttyWindowFullScreen(existingIds)
+    elseif parentWindow:isFullScreen() then
+        makeNewGhosttyWindowFullScreen(existingIds)
+    else
+        print('matchNextGhosttyWindowFullScreen: parent window ' .. parentWindowId .. ' is windowed; leaving the new window windowed')
+    end
 end
 
 -- Open a Ghostty window typing options.input into its shell, so each caller picks the command that starts its session.
