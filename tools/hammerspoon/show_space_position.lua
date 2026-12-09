@@ -134,7 +134,7 @@ local TITLE_BAR_HEIGHT = require('ghostty_title_bar').HEIGHT
 local DOT_SIZE = (TITLE_BAR_HEIGHT + require('ghostty_title_bar').TAB_STRIP_HEIGHT) / 2
 -- Pad a column's ends as much as its sides, so the first and last dots sit evenly in it.
 local DOTS_PADDING = (TITLE_BAR_HEIGHT - DOT_SIZE) / 2
--- Group the countdown's sizes and colors in one table, keeping the chunk under Lua's limit of 200 locals.
+-- Group the countdown's sizes, colors and helpers in one table, keeping the chunk under Lua's limit of 200 locals.
 local COUNTDOWN = {
     -- Leave room for the countdown's longest text, so it never clips against the dots.
     WIDTH = 60,
@@ -514,7 +514,7 @@ function BAND.newFocusArrow()
 end
 
 -- Right-align the text, so it hugs the dots however long it runs.
-local function newCountdown()
+function COUNTDOWN.new()
     local countdown = newOverlay({ x = 0, y = 0, w = COUNTDOWN.WIDTH, h = DOT_SIZE }, EDGE_BAR.BEHAVIOR)
     local textHeight = COUNTDOWN.TEXT_SIZE + 4
     countdown[1] = {
@@ -2799,7 +2799,7 @@ local function renderEdgeBars(
             dots = newPageDots(),
             dotsMotion = newPageDotsMotion(),
             dotsHover = newPageDotsHover(),
-            countdown = newCountdown(),
+            countdown = COUNTDOWN.new(),
             focusArrow = BAND.newFocusArrow(),
             color = color,
             cycleColor = cycleColor,
@@ -2928,7 +2928,7 @@ local function updateAnimation()
 end
 
 -- Return what follow_ready would do if a session turned ready now.
-local function countdownText(now)
+function COUNTDOWN.textOf(now)
     local phase = followPhase(now)
     if phase == 'waiting' then
         return string.format('%d', math.ceil(numberOf('follow_idle_seconds') - hs.host.idleTime()))
@@ -2941,7 +2941,7 @@ local function countdownText(now)
 end
 
 -- Return the countdown's color, hotter each second follow_ready nears arming.
-local function countdownColor(now)
+function COUNTDOWN.colorOf(now)
     local phase = followPhase(now)
     local heat
     if phase == 'waiting' then
@@ -2968,10 +2968,10 @@ local function countdownColor(now)
     error('heat past the last color stop: ' .. heat)
 end
 
-local function updateCountdowns()
+function COUNTDOWN.updateAll()
     local now = hs.timer.secondsSinceEpoch()
-    local text = countdownText(now)
-    local color = countdownColor(now)
+    local text = COUNTDOWN.textOf(now)
+    local color = COUNTDOWN.colorOf(now)
     for _, pair in pairs(edgeBarsBySpace) do
         -- Write only what changed, since each write repaints the countdown and an armed one holds still for minutes.
         if pair.countdown:isShowing() then
@@ -2987,7 +2987,7 @@ local function updateCountdowns()
     end
 end
 
-local function stopCountdowns()
+function COUNTDOWN.stopTimer()
     if countdownTimer then
         countdownTimer:stop()
         countdownTimer = nil
@@ -2995,13 +2995,13 @@ local function stopCountdowns()
 end
 
 -- Tick the countdowns once a second while follow_countdown is on, and only then.
-local function updateCountdownTimer()
+function COUNTDOWN.updateTimer()
     if not isEnabled('follow_countdown') then
-        stopCountdowns()
+        COUNTDOWN.stopTimer()
     elseif not isEnabled('follow_ready') then
-        stopCountdowns()
+        COUNTDOWN.stopTimer()
     elseif countdownTimer == nil then
-        countdownTimer = hs.timer.doEvery(1, updateCountdowns)
+        countdownTimer = hs.timer.doEvery(1, COUNTDOWN.updateAll)
     end
 end
 
@@ -3016,8 +3016,8 @@ local function render()
     renderEdgeBars(index, count, screen, focused, screenSpaces)
     updateAnimation()
     scheduleStateAgeRedraw()
-    updateCountdownTimer()
-    updateCountdowns()
+    COUNTDOWN.updateTimer()
+    COUNTDOWN.updateAll()
 end
 
 -- Return a key that changes whenever the last session read would change a row: each Space's drawn state, and what the follow-order letters rank on.
