@@ -22,3 +22,62 @@ pretty_cat() {
     fi
 }
 alias cat="pretty_cat"
+
+# Wrap `head' with `bat' for syntax-highlighted interactive output.
+pretty_head() {
+    local bat_cmd
+    local line_count="10"
+    local expects_line_count="false"
+    local files=()
+    local arg
+
+    bat_cmd="$(find_bat_command)"
+
+    for arg in "${@}"; do
+        if [[ "${expects_line_count}" == "true" ]]; then
+            line_count="${arg}"
+            expects_line_count="false"
+        elif [[ "${arg}" == "-n" ]]; then
+            expects_line_count="true"
+        elif [[ "${arg}" == "--lines" ]]; then
+            expects_line_count="true"
+        elif [[ "${arg}" == "-n"* ]]; then
+            line_count="${arg#-n}"
+        elif [[ "${arg}" == "--lines="* ]]; then
+            line_count="${arg#--lines=}"
+        elif [[ "${arg}" =~ ^-[0-9]+$ ]]; then
+            line_count="${arg#-}"
+        elif [[ "${arg}" == "-"* ]]; then
+            # Leave every other flag (bytes, quiet, stdin) to plain head.
+            command head "${@}"
+            return
+        else
+            files+=("${arg}")
+        fi
+    done
+
+    # Pass through plain head for pipes, stdin and counts bat can't take (all but the last N).
+    if [[ ! -t 1 ]]; then
+        command head "${@}"
+    elif [[ -z "${bat_cmd}" ]]; then
+        command head "${@}"
+    elif [[ "${#files[@]}" -eq 0 ]]; then
+        command head "${@}"
+    elif [[ ! "${line_count}" =~ ^[1-9][0-9]*$ ]]; then
+        command head "${@}"
+    elif [[ "${#files[@]}" -eq 1 ]]; then
+        "${bat_cmd}" \
+            --line-range=":${line_count}" \
+            --paging="never" \
+            --style="plain" \
+            "${files[@]}"
+    else
+        # Label each file, as head's "==> name <==" banner does.
+        "${bat_cmd}" \
+            --line-range=":${line_count}" \
+            --paging="never" \
+            --style="header" \
+            "${files[@]}"
+    fi
+}
+alias head="pretty_head"
