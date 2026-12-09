@@ -50,6 +50,9 @@ render() {
             :
         }
 
+        # Load the default-branch lookup the worktree list calls, which lives in the bash aliases.
+        eval "$(sed -n '/^git_default_branch() {$/,/^}$/p' "${checkout}/tools/bash/.aliases.sh")"
+
         # Stub the session list, which lives in another aliases file; pass its
         # worktree rows through so a linked worktree still lists.
         claude_session_list_render() {
