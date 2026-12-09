@@ -124,12 +124,18 @@ git worktree add \
     "${worktree}"
 
 output="$(render)"
+last_line="$(tail -n 1 <<<"${output}")"
+check "clean mark closes the output beneath the worktree list" "🟢 Clean" "${last_line}"
 first_line="$(head -n 1 <<<"${output}")"
-check "clean mark leads beside the worktree list" "🟢 Clean" "${first_line}"
-if grep --quiet --fixed-strings -- "$(basename "${worktree}")" <<<"${output}"; then
-    check "worktree list prints under the clean mark" "listed" "listed"
+if [[ -z "${first_line}" ]]; then
+    check "output opens on the worktree list, not a blank line" "list row" "blank line"
 else
-    check "worktree list prints under the clean mark" "listed" "missing"
+    check "output opens on the worktree list, not a blank line" "list row" "list row"
+fi
+if grep --quiet --fixed-strings -- "$(basename "${worktree}")" <<<"${output}"; then
+    check "worktree list prints above the clean mark" "listed" "listed"
+else
+    check "worktree list prints above the clean mark" "listed" "missing"
 fi
 
 if [[ "${failures}" -gt 0 ]]; then

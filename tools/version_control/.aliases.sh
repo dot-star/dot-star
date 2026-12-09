@@ -3409,7 +3409,9 @@ rc_status() {
         fi
 
         # Judge clean from this checkout's status and warnings alone; the
-        # session and worktree lists report elsewhere, so they print after.
+        # session and worktree lists report elsewhere, so the mark closes the
+        # output beneath them.
+        local clean_output=""
         if [[ -n "${warnings_output}" ]]; then
             if [[ -n "${trimmed_status}" ]]; then
                 printf '%s\n' "${warnings_output}"
@@ -3425,14 +3427,28 @@ rc_status() {
             # Swap git's clean-tree sentence for a glanceable mark; pass any
             # other "nothing to commit" wording through as git wrote it.
             if [[ "${bare_status}" == "nothing to commit, working tree clean" ]]; then
-                echo "🟢 Clean"
+                clean_output="🟢 Clean"
             else
-                printf '%s\n' "${status_text}"
+                clean_output="${status_text}"
             fi
         fi
 
         if [[ -n "${lists_output}" ]]; then
-            printf '%s\n' "${lists_output}"
+            if [[ -n "${trimmed_status}" || -n "${warnings_output}" ]]; then
+                printf '%s\n' "${lists_output}"
+            else
+                # Drop the blank lines that would separate it from a status
+                # that printed nothing.
+                printf '%s\n' "${lists_output}" | awk 'NF || printed { printed = 1; print }'
+            fi
+        fi
+
+        if [[ -n "${clean_output}" ]]; then
+            # Set the mark apart from the lists above it.
+            if [[ -n "${lists_output}" ]]; then
+                echo
+            fi
+            printf '%s\n' "${clean_output}"
         fi
     elif is_g; then
         pending
