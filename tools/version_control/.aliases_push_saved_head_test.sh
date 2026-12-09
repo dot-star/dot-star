@@ -7,6 +7,10 @@
 
 set -euo pipefail
 
+# Ignore global and system git config, so personal settings and global commit hooks can't sway or slow the test.
+export GIT_CONFIG_GLOBAL="/dev/null"
+export GIT_CONFIG_NOSYSTEM=1
+
 # Default to the checkout this script lives in.
 checkout="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 
