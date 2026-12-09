@@ -44,21 +44,64 @@ def append_log(
 
 def controlling_tty() -> str | None:
     """Return the /dev path of the terminal tab that owns the claude process, or None."""
-    # The hook's parent ($PPID) shares claude's controlling terminal, inherited
-    # across fork and unaffected by the hook's piped stdio. ps reports it
-    # abbreviated (e.g. "s003"), so re-expand to a /dev path.
-    name = subprocess.check_output(
-        ["ps", "-o", "tty=", "-p", str(os.getppid())],
-        text=True,
-    ).strip()
+    process_id = claude_process_id()
 
-    if not name or name.startswith("?"):
+    if process_id is None:
+        return None
+
+    # Read the tty off claude itself, unaffected by the hook's piped stdio. ps
+    # reports it abbreviated (e.g. "s003"), so re-expand to a /dev path.
+    result = subprocess.run(
+        ["ps", "-o", "tty=", "-p", str(process_id)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    name = result.stdout.strip()
+
+    if result.returncode != 0:
+        return None
+    elif not name:
+        return None
+    elif name.startswith("?"):
         return None
 
     if not name.startswith("tty"):
         name = "tty" + name
 
     return "/dev/" + name
+
+
+def claude_process_id() -> int | None:
+    """
+    Returns the id of the claude process the hook runs under.
+
+    Walks up from the hook's parent rather than trusting it, since claude runs
+    some hook events under a launcher that has no terminal of its own.
+
+    :return: The claude process id, or None when no ancestor is claude.
+    """
+    process_id = os.getppid()
+
+    while process_id > 1:
+        result = subprocess.run(
+            ["ps", "-o", "ppid=,comm=", "-p", str(process_id)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        if result.returncode != 0:
+            return None
+
+        parent_id, command = result.stdout.strip().split(maxsplit=1)
+
+        if Path(command).name == "claude":
+            return process_id
+
+        process_id = int(parent_id)
+
+    return None
 
 
 def write_to_terminal(

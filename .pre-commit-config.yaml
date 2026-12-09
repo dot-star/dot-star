@@ -98,6 +98,13 @@ repos:
         files: ^ai/files/Users/user/\.claude/hooks/warn_when_personal_context_untracked
         pass_filenames: false
 
+      - id: terminal-tty-tests
+        name: terminal tty tests
+        language: system
+        entry: bash script/run_test_without_outer_git_env.sh python3 ai/files/Users/user/.claude/hooks/terminal_tty_test.py
+        files: ^ai/files/Users/user/\.claude/hooks/terminal_tty
+        pass_filenames: false
+
       - id: check-test-hooks-clear-git-env
         name: test hooks clear git env
         language: python
