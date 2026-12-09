@@ -40,7 +40,7 @@ local BASE_VARIANT = {
     decision = 'heartbeat',
     focus = 'underline',
     focusOn = 1,
-    -- Match FRAMES_PER_SECOND in show_space_position.lua, so a treatment row moves like the live dots.
+    -- Match SESSION_DOT.FRAMES_PER_SECOND in show_space_position.lua, so a treatment row moves like the live dots.
     framesPerSecond = 24,
     none = 'thin',
     ready = 'check_ping',

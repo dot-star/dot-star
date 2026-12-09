@@ -152,24 +152,26 @@ local COUNTDOWN = {
 }
 -- Read each Claude session's state word and window record from where `announce_window_state.py` writes them.
 local SESSION_STATE_DIR = '/tmp/claude-state-hook/'
+-- Group the session dots' sizes, colors and timings in one table, keeping the chunk under Lua's limit of 200 locals.
+local SESSION_DOT = {}
 -- Thicken a session dot's ring past the plain dots' hairline stroke, so its color reads at a glance.
-local RING_WIDTH = 3.5
-local RING_RADIUS = DOT_SIZE / 2 - RING_WIDTH / 2
+SESSION_DOT.RING_WIDTH = 3.5
+SESSION_DOT.RING_RADIUS = DOT_SIZE / 2 - SESSION_DOT.RING_WIDTH / 2
 -- Thicken the home triangle past the plain dots' hairline, tuned by eye apart from the rings since its corners read differently from a ring's even line.
-local HOME_TRIANGLE_WIDTH = 3
+SESSION_DOT.HOME_TRIANGLE_WIDTH = 3
 -- Keep the orbit slow, so a long run of tool calls doesn't tug at the eye.
-local ORBIT_SECONDS = 2
+SESSION_DOT.ORBIT_SECONDS = 2
 -- Ripple the ready ping out once, long enough to catch the eye without lingering.
-local PING_SECONDS = 1
+SESSION_DOT.PING_SECONDS = 1
 -- Hold a session's ready back until it lasts this long, outlasting a Stop hook that blocks the stop and sends Claude back to work.
-local READY_SETTLE_SECONDS = 3
+SESSION_DOT.READY_SETTLE_SECONDS = 3
 -- Tick at the slowest rate that still reads as smooth, picked by eye with the demo's toggleFrameRates() panel.
-local FRAMES_PER_SECOND = 24
+SESSION_DOT.FRAMES_PER_SECOND = 24
 -- Hand each moving ring and line a numeric frame it never draws with, since the canvas otherwise parses the frame's percentage default with a new number formatter on every repaint.
-local UNDRAWN_FRAME = { x = 0, y = 0, w = 0, h = 0 }
+SESSION_DOT.UNDRAWN_FRAME = { x = 0, y = 0, w = 0, h = 0 }
 -- Color each state like a traffic light: amber busy, red decision, green ready.
 -- Keep pending colorless, so a session not yet known never reads as one at work.
-local SESSION_STATE_COLORS = {
+SESSION_DOT.STATE_COLORS = {
     busy = { red = 1, green = 0.69, blue = 0, alpha = 1 },
     decision = { red = 1, green = 0.23, blue = 0.19, alpha = 1 },
     ready = { red = 0.2, green = 0.78, blue = 0.35, alpha = 1 },
@@ -177,11 +179,11 @@ local SESSION_STATE_COLORS = {
     none = { white = 0.55, alpha = 1 },
 }
 -- Dim the oldest green ring to where it still reads as green against the black band, spreading the rest evenly up to the newest.
-local READY_FADE_FLOOR = 0.35
+SESSION_DOT.READY_FADE_FLOOR = 0.35
 -- Hold a green ring at full brightness while its session finished recently enough to still be fresh in your head, fading by rank only after that.
-local READY_FRESH_SECONDS = 5 * 60
+SESSION_DOT.READY_FRESH_SECONDS = 5 * 60
 -- Rank the states, so a Space shared by several sessions shows the one most in need of you.
-local SESSION_STATE_URGENCY = {
+SESSION_DOT.STATE_URGENCY = {
     busy = 1,
     ready = 2,
     decision = 3,
@@ -1061,14 +1063,14 @@ local function arc(center, radius, color, startAngle, endAngle)
         endAngle = endAngle,
         arcRadii = false,
         strokeColor = color,
-        strokeWidth = RING_WIDTH,
+        strokeWidth = SESSION_DOT.RING_WIDTH,
         strokeCapStyle = 'round',
     }
 end
 
 -- Return the faint ring a busy dot's arc circles.
 local function busyTrackElement(center)
-    return ring(center, RING_RADIUS, withAlpha(SESSION_STATE_COLORS.busy, 0.3), RING_WIDTH)
+    return ring(center, SESSION_DOT.RING_RADIUS, withAlpha(SESSION_DOT.STATE_COLORS.busy, 0.3), SESSION_DOT.RING_WIDTH)
 end
 
 -- Return the bright arc that circles a busy dot's track.
@@ -1076,8 +1078,8 @@ local function busyArcElement(
     center,
     seconds
 )
-    local start = phaseOf(seconds, ORBIT_SECONDS) * 360
-    return arc(center, RING_RADIUS, SESSION_STATE_COLORS.busy, start, start + 100)
+    local start = phaseOf(seconds, SESSION_DOT.ORBIT_SECONDS) * 360
+    return arc(center, SESSION_DOT.RING_RADIUS, SESSION_DOT.STATE_COLORS.busy, start, start + 100)
 end
 
 -- Circle a bright arc around a faint ring.
@@ -1089,24 +1091,24 @@ local function busyElements(center, seconds)
 end
 
 local function decisionElements(style, center, seconds)
-    local color = SESSION_STATE_COLORS.decision
+    local color = SESSION_DOT.STATE_COLORS.decision
     if style == 'blink' then
         local alpha = 1
         if phaseOf(seconds, 1.2) > 0.6 then
             alpha = 0.15
         end
-        return { ring(center, RING_RADIUS, withAlpha(color, alpha), RING_WIDTH) }
+        return { ring(center, SESSION_DOT.RING_RADIUS, withAlpha(color, alpha), SESSION_DOT.RING_WIDTH) }
     elseif style == 'flash' then
         return {
-            disc(center, RING_RADIUS, withAlpha(color, 0.7 * wave(phaseOf(seconds, 1.5)))),
-            ring(center, RING_RADIUS, color, RING_WIDTH),
+            disc(center, SESSION_DOT.RING_RADIUS, withAlpha(color, 0.7 * wave(phaseOf(seconds, 1.5)))),
+            ring(center, SESSION_DOT.RING_RADIUS, color, SESSION_DOT.RING_WIDTH),
         }
     elseif style == 'heartbeat' then
         local beat = heartbeat(phaseOf(seconds, 1.4))
-        return { ring(center, RING_RADIUS + beat, withAlpha(color, 0.45 + 0.55 * beat), RING_WIDTH + beat) }
+        return { ring(center, SESSION_DOT.RING_RADIUS + beat, withAlpha(color, 0.45 + 0.55 * beat), SESSION_DOT.RING_WIDTH + beat) }
     elseif style == 'nudge' then
         local lift = 3 * nudge(phaseOf(seconds, 2.4))
-        return { ring({ x = center.x, y = center.y - lift }, RING_RADIUS, color, RING_WIDTH) }
+        return { ring({ x = center.x, y = center.y - lift }, SESSION_DOT.RING_RADIUS, color, SESSION_DOT.RING_WIDTH) }
     end
     error('unknown decision style: ' .. style)
 end
@@ -1119,8 +1121,8 @@ local function readyElements(
     labeled,
     readyAlpha
 )
-    local color = withAlpha(SESSION_STATE_COLORS.ready, readyAlpha)
-    local elements = { ring(center, RING_RADIUS, color, RING_WIDTH) }
+    local color = withAlpha(SESSION_DOT.STATE_COLORS.ready, readyAlpha)
+    local elements = { ring(center, SESSION_DOT.RING_RADIUS, color, SESSION_DOT.RING_WIDTH) }
     if not labeled then
         -- Grow the check with the dot; its points were drawn for a 20-point dot.
         local scale = DOT_SIZE / 20
@@ -1131,32 +1133,32 @@ local function readyElements(
         }, color, 2 * scale)
     end
     if pingProgress ~= nil then
-        elements[#elements + 1] = ring(center, RING_RADIUS + pingProgress * 8, withAlpha(color, 0.8 * (1 - pingProgress)), 2)
+        elements[#elements + 1] = ring(center, SESSION_DOT.RING_RADIUS + pingProgress * 8, withAlpha(color, 0.8 * (1 - pingProgress)), 2)
     end
     return elements
 end
 
 -- Draw a session ring in gray, so a session whose state isn't known yet shows up without claiming to be busy.
 local function pendingElements(style, center, seconds)
-    local color = SESSION_STATE_COLORS.pending
+    local color = SESSION_DOT.STATE_COLORS.pending
     if style == 'dashed' then
-        local dashed = ring(center, RING_RADIUS, color, RING_WIDTH)
+        local dashed = ring(center, SESSION_DOT.RING_RADIUS, color, SESSION_DOT.RING_WIDTH)
         dashed.strokeDashPattern = { 3, 3 }
         return { dashed }
     elseif style == 'dot' then
         return {
-            ring(center, RING_RADIUS, withAlpha(color, 0.3), RING_WIDTH),
+            ring(center, SESSION_DOT.RING_RADIUS, withAlpha(color, 0.3), SESSION_DOT.RING_WIDTH),
             disc(center, 2.5, color),
         }
     elseif style == 'pulse' then
-        return { ring(center, RING_RADIUS, withAlpha(color, 0.25 + 0.75 * wave(phaseOf(seconds, 1.5))), RING_WIDTH) }
+        return { ring(center, SESSION_DOT.RING_RADIUS, withAlpha(color, 0.25 + 0.75 * wave(phaseOf(seconds, 1.5))), SESSION_DOT.RING_WIDTH) }
     end
     error('unknown pending style: ' .. style)
 end
 
 -- Draw a Space with no session as a gray ring as thick as the session states' rings, so every ring in the row reads at one weight.
 local function noneElements(center)
-    return { ring(center, RING_RADIUS, SESSION_STATE_COLORS.none, RING_WIDTH) }
+    return { ring(center, SESSION_DOT.RING_RADIUS, SESSION_DOT.STATE_COLORS.none, SESSION_DOT.RING_WIDTH) }
 end
 
 local function stateElements(
@@ -1280,10 +1282,10 @@ local function pingProgressOf(space, seconds)
     local startedAt = pingStartedAt[space]
     if startedAt == nil then
         return nil
-    elseif seconds - startedAt >= PING_SECONDS then
+    elseif seconds - startedAt >= SESSION_DOT.PING_SECONDS then
         return nil
     end
-    return (seconds - startedAt) / PING_SECONDS
+    return (seconds - startedAt) / SESSION_DOT.PING_SECONDS
 end
 
 -- Return the alpha for the Space's green ring: full while it's fresh, else by its rank among the green rings, from full for the session that turned ready last to the floor for the oldest.
@@ -1291,7 +1293,7 @@ local function readyAlphaOf(space)
     local since = readySince[space]
     if since == nil then
         return 1
-    elseif hs.timer.secondsSinceEpoch() - since < READY_FRESH_SECONDS then
+    elseif hs.timer.secondsSinceEpoch() - since < SESSION_DOT.READY_FRESH_SECONDS then
         return 1
     end
     local greens = 0
@@ -1309,7 +1311,7 @@ local function readyAlphaOf(space)
     if greens <= 1 then
         return 1
     end
-    return 1 - (1 - READY_FADE_FLOOR) * newer / (greens - 1)
+    return 1 - (1 - SESSION_DOT.READY_FADE_FLOOR) * newer / (greens - 1)
 end
 
 -- Return whether the Space's dot moves: an orbit, a decision's beat, a pending pulse or a ping still rippling.
@@ -1362,7 +1364,7 @@ end
 -- Draw the home Space's triangle, so the row starts where the swipe does without the home Space reading as a session.
 local function homeElements(center)
     -- Inset the corners by half the stroke, so the thick line stays inside the dot's slot.
-    local half = DOT_SIZE / 2 - HOME_TRIANGLE_WIDTH / 2
+    local half = DOT_SIZE / 2 - SESSION_DOT.HOME_TRIANGLE_WIDTH / 2
     local triangle = line({
         { x = center.x, y = center.y - half },
         { x = center.x + half, y = center.y + half * 0.8 },
@@ -1370,14 +1372,14 @@ local function homeElements(center)
         -- Retrace the first side, so the closing corner gets the same round join as the others.
         { x = center.x, y = center.y - half },
         { x = center.x + half, y = center.y + half * 0.8 },
-    }, SESSION_STATE_COLORS.none, HOME_TRIANGLE_WIDTH)
+    }, SESSION_DOT.STATE_COLORS.none, SESSION_DOT.HOME_TRIANGLE_WIDTH)
     return { triangle }
 end
 
 -- Pin a dot's place in the follow order to its ring's upper right, on a backing that notches the ring so the letter reads clear of it.
 -- Hold the badge inside the canvas's top edge, which the ring touches.
 local function followOrderElements(center, rank)
-    local reach = RING_RADIUS * math.sqrt(0.5)
+    local reach = SESSION_DOT.RING_RADIUS * math.sqrt(0.5)
     local badge = {
         x = center.x + reach + FOLLOW_ORDER.BADGE_SHIFT,
         y = math.max(FOLLOW_ORDER.BADGE_HEIGHT / 2, center.y - reach),
@@ -1533,7 +1535,7 @@ function sessionLineage.lines(
     local elements = {}
     local spanned = {}
     -- Tuck both ends under their rings' strokes, so the line reads as joining the two rings.
-    local trim = RING_RADIUS
+    local trim = SESSION_DOT.RING_RADIUS
     for position, parentPosition in pairs(parentOf) do
         for between = math.min(position, parentPosition), math.max(position, parentPosition) do
             spanned[between] = true
@@ -1550,7 +1552,7 @@ function sessionLineage.lines(
 
     -- Back each spanned ring's stroke in the band's black after every line, leaving its middle open so the line still crosses it.
     for _, position in ipairs(sortedKeys(spanned)) do
-        elements[#elements + 1] = ring(sessionLineage.center(position, parentOf, agesAbove), RING_RADIUS, BAND.COLOR, RING_WIDTH)
+        elements[#elements + 1] = ring(sessionLineage.center(position, parentOf, agesAbove), SESSION_DOT.RING_RADIUS, BAND.COLOR, SESSION_DOT.RING_WIDTH)
     end
     return elements
 end
@@ -1727,7 +1729,7 @@ local function layoutSessionDotsMotion(
     end
     for _, element in ipairs(elements) do
         if element.frame == nil then
-            element.frame = UNDRAWN_FRAME
+            element.frame = SESSION_DOT.UNDRAWN_FRAME
         end
     end
     updateElements(motion, previous, elements)
@@ -1954,14 +1956,14 @@ local function readSessionStates()
         if sessionId ~= nil then
             state = (readFile(SESSION_STATE_DIR .. fileName) or ''):match('%a+')
         end
-        if SESSION_STATE_URGENCY[state] ~= nil then
+        if SESSION_DOT.STATE_URGENCY[state] ~= nil then
             local spaces, windowId = sessionSpaces(sessionId)
             for _, space in ipairs(spaces) do
                 if states[space] == nil then
                     states[space] = state
                     windows[space] = windowId
                     changedAt[space] = hs.fs.attributes(SESSION_STATE_DIR .. fileName, 'modification')
-                elseif SESSION_STATE_URGENCY[state] > SESSION_STATE_URGENCY[states[space]] then
+                elseif SESSION_DOT.STATE_URGENCY[state] > SESSION_DOT.STATE_URGENCY[states[space]] then
                     states[space] = state
                     windows[space] = windowId
                     changedAt[space] = hs.fs.attributes(SESSION_STATE_DIR .. fileName, 'modification')
@@ -2087,13 +2089,13 @@ local function settleReadyStates(
             else
                 readySince[space] = changedAt[space] + 1
             end
-            if now - readySince[space] < READY_SETTLE_SECONDS then
+            if now - readySince[space] < SESSION_DOT.READY_SETTLE_SECONDS then
                 states[space] = heldReadyState(space)
             end
         elseif readySince[space] == nil then
             readySince[space] = now
             states[space] = heldReadyState(space)
-        elseif now - readySince[space] < READY_SETTLE_SECONDS then
+        elseif now - readySince[space] < SESSION_DOT.READY_SETTLE_SECONDS then
             states[space] = heldReadyState(space)
         end
     end
@@ -2113,7 +2115,7 @@ local function scheduleReadyRedraw(now)
     end
     local soonest = nil
     for _, since in pairs(readySince) do
-        for _, delay in ipairs({ READY_SETTLE_SECONDS, READY_FRESH_SECONDS }) do
+        for _, delay in ipairs({ SESSION_DOT.READY_SETTLE_SECONDS, SESSION_DOT.READY_FRESH_SECONDS }) do
             local remaining = since + delay - now
             if remaining <= 0 then
                 -- Skip a moment already passed.
@@ -2921,7 +2923,7 @@ local function updateAnimation()
     if not anySessionDotsAnimate(shownSessionPairs(), hs.timer.secondsSinceEpoch()) then
         stopAnimating()
     elseif frameTimer == nil then
-        frameTimer = hs.timer.doEvery(1 / FRAMES_PER_SECOND, animateFrame)
+        frameTimer = hs.timer.doEvery(1 / SESSION_DOT.FRAMES_PER_SECOND, animateFrame)
     end
 end
 
