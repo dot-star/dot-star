@@ -254,6 +254,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - Never write "leak" (leaked, leaks, leaking); name what actually happens instead: a process "still holds" or "passes on" a value, a real id "ends up in" an example.
 - Name a commit by its subject in inline code, with the plain short hash trailing in parentheses (`` `Fix login redirect` (1234567) ``), wherever a person reads it: chat prose, menu parentheticals, checklists, commit bodies, PR text. A bare hash means nothing to a reader who hasn't memorized the log, so it sends them off to look it up; the trailing hash still hands them the handle for a `git` command.
   - Leave the hash unstyled: a second code span beside the subject pulls the eye as hard as the subject does, undoing the order the rule sets. Inside a command the hash is already code (`git show 1234567`).
+  - Link the hash to its commit page in text posted to GitHub or Jira (PR bodies, PR and issue comments, tickets): `` `Fix login redirect` ([1234567](https://github.com/<org>/<repo>/commit/<full-hash>)) ``. Chat and terminal text keep the plain hash.
   - Wrap a subject that holds backticks of its own in double backticks, with a space inside each end: ``` `` Add `foo` flag to `bar` `` (1234567) ```; a single backtick closes the span at the subject's first inner one.
   - Keep the subject when trimming terse text: a menu row may drop the words around a commit, never the commit's subject.
   - Fail: `I'll move 1234567 onto local master`
