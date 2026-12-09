@@ -2338,7 +2338,7 @@ rc_push() {
             # <branch> origin/<default>` sets on its own. Pushing there would
             # land the work without its pull request.
             if [[ "${upstream}" == "origin/${default_branch}" ]]; then
-                echo -e "🛑 \033[1;31mError:\033[0m upstream '${upstream}' is the default branch; refusing to push '${current_branch}' onto it"
+                echo -e "🛑 \033[1;31mError:\033[0m upstream \"${upstream}\" is the default branch; refusing to push \"${current_branch}\" onto it"
                 echo "push once with: git push --set-upstream origin HEAD:refs/heads/<branch>"
                 return 1
             elif [[ -n "${upstream}" ]]; then
@@ -2399,7 +2399,7 @@ rc_push() {
         push_remote="$1"
     elif [[ "$#" -eq 2 ]]; then
         if [[ "$2" != "${current_branch}" ]]; then
-            echo -e "🛑 \033[1;31mError:\033[0m refusing to push '$2'; \`s\` reviewed '${current_branch}'; use plain \`git push\`"
+            echo -e "🛑 \033[1;31mError:\033[0m refusing to push \"$2\"; \`s\` reviewed \"${current_branch}\"; use plain \`git push\`"
             return 1
         fi
         push_remote="$1"
