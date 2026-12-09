@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Exercise the clean-tree line end to end: render `s` in a throwaway clone with
+# nothing else to report and assert git's "working tree clean" line is all it
+# prints, then add an unpushed commit and assert the warning replaces it.
+# Usage:
+#   $ bash tools/version_control/.aliases_clean_tree_line_test.sh [<checkout to test>]
+
+set -euo pipefail
+
+# Default to the checkout this script lives in.
+checkout="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+version_control_aliases="${checkout}/tools/version_control/.aliases.sh"
+
+repo="$(command mktemp -d)"
+remote="${repo}.remote"
+trap 'rm -rf "${repo}" "${remote}"' EXIT
+
+git init \
+    --quiet \
+    --bare \
+    --initial-branch="master" \
+    "${remote}"
+
+cd "${repo}"
+git init \
+    --quiet \
+    --initial-branch="master" \
+    .
+git remote add "origin" "${remote}"
+
+commit_sample() {
+    local subject="${1}"
+
+    git \
+        -c user.name="test" \
+        -c user.email="test@example.com" \
+        commit \
+        --quiet \
+        --allow-empty \
+        --message="${subject}"
+}
+
+# Render through the real function, stripping color so lines compare as text.
+render() {
+    (
+        source "${version_control_aliases}" 2>/dev/null
+        clear() {
+            :
+        }
+
+        # Stub the session list, which lives in another aliases file and has no sessions to list here.
+        claude_session_list_render() {
+            :
+        }
+        rc_status
+    ) |
+        sed $'s/\033\\[[0-9;]*m//g'
+}
+
+failures=0
+
+check() {
+    local label="${1}"
+    local want="${2}"
+    local got="${3}"
+
+    if [[ "${got}" == "${want}" ]]; then
+        echo "ok: ${label}"
+    else
+        echo "FAIL: ${label}"
+        echo "  want: ${want}"
+        echo "  got:  ${got}"
+        failures=$((failures + 1))
+    fi
+}
+
+# Push the only commit, so the clean line has nothing to share the screen with.
+commit_sample "sample:pushed"
+git push \
+    --quiet \
+    "origin" \
+    "master"
+
+output="$(render)"
+check "clean line prints when alone" "nothing to commit, working tree clean" "${output}"
+
+commit_sample "sample:unpushed"
+
+output="$(render)"
+if grep --quiet --fixed-strings -- "nothing to commit" <<<"${output}"; then
+    check "clean line drops beside the unpushed warning" "no clean line" "clean line present"
+else
+    check "clean line drops beside the unpushed warning" "no clean line" "no clean line"
+fi
+
+first_line="$(head -n 1 <<<"${output}")"
+check "output opens on the warning, not a blank line" " Warning : There are unpushed commits: 1" "${first_line}"
+
+if [[ "${failures}" -gt 0 ]]; then
+    exit 1
+fi

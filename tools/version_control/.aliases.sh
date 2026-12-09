@@ -3142,6 +3142,33 @@ drop_status_framing_lines() {
     '
 }
 
+drop_clean_tree_line() {
+    # Drop `git status`'s "nothing to commit" line and the blank lines it
+    # leaves trailing.
+    awk '
+        {
+            bare = $0
+            gsub(/\033\[[0-9;]*m/, "", bare)
+        }
+
+        bare ~ /^nothing to commit/ {
+            next
+        }
+
+        # Hold blank lines until a later line shows they are not trailing.
+        bare == "" {
+            blank_count++
+            next
+        }
+        {
+            for (; blank_count > 0; blank_count--) {
+                print ""
+            }
+            print
+        }
+    '
+}
+
 indent_status_paths() {
     # Swap the tab git leads each path with for spaces, which the terminal
     # would otherwise widen to a full 8-column tab stop.
@@ -3333,22 +3360,52 @@ rc_status() {
     clear
 
     if is_git; then
+        local status_text
+
         # Show untracked files individually rather than under a collapsed parent dir.
         # Pass before "$@" so a caller's `--untracked-files=...` still wins.
         # Force color so the rename stacker's pipe keeps git's status colors.
-        git \
-            -c color.status="always" \
-            status \
-            --untracked-files="all" \
-            "$@" |
-            label_untracked_paths |
-            stack_renamed_paths |
-            indent_status_paths |
-            drop_status_framing_lines
+        status_text="$(
+            git \
+                -c color.status="always" \
+                status \
+                --untracked-files="all" \
+                "$@" |
+                label_untracked_paths |
+                stack_renamed_paths |
+                indent_status_paths |
+                drop_status_framing_lines
+        )"
+
+        # Hold back the clean-tree line: it prints only when nothing else does,
+        # since beside other output it says nothing the reader needs.
+        local trimmed_status
+        trimmed_status="$(printf '%s\n' "${status_text}" | drop_clean_tree_line)"
+        if [[ -n "${trimmed_status}" ]]; then
+            printf '%s\n' "${trimmed_status}"
+        fi
 
         # Run extra checks only when called with no args, to avoid noise on `s -s` etc.
+        # Buffer them in a file, not a `$(...)` subshell, so the aliases they bind survive.
+        local extra_output=""
         if [[ "${#}" -eq 0 ]]; then
-            rc_status_extra_checks
+            local extras_file
+            extras_file="$(mktemp "${TMPDIR:-/tmp}/rc_status_extras.XXXXXX")"
+            rc_status_extra_checks >"${extras_file}"
+            extra_output="$(<"${extras_file}")"
+            rm -- "${extras_file}"
+        fi
+
+        if [[ -n "${extra_output}" ]]; then
+            if [[ -n "${trimmed_status}" ]]; then
+                printf '%s\n' "${extra_output}"
+            else
+                # Drop the blank lines that would separate it from a status
+                # that printed nothing.
+                printf '%s\n' "${extra_output}" | awk 'NF || printed { printed = 1; print }'
+            fi
+        elif [[ -z "${trimmed_status}" && -n "${status_text}" ]]; then
+            printf '%s\n' "${status_text}"
         fi
     elif is_g; then
         pending
