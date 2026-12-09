@@ -95,6 +95,7 @@ run_case Edit /repo/TODO.md todo-banking.md
 run_case Edit /repo/notes/todo.md todo-banking.md
 run_case Edit /repo/script.sh shell-style.md
 run_case Edit /repo/script.sh code-style.md
+run_case Edit /repo/tool.py python-style.md
 run_case Edit /repo/tool_test.py python-test-style.md
 run_case Edit todo.md todo-banking.md
 run_case Write /repo/new.md file-naming-style.md

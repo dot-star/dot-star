@@ -204,6 +204,7 @@
 
 -
 -
+- Covers layout mechanics that apply to source and tests alike, so it is injected on every `.py` edit; the docstring, typing and test guides each cover a narrower topic.
 -
 -
 -
