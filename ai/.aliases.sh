@@ -791,7 +791,10 @@ alias clo="claude_run --obj"
 alias cs="claude_run 'cs nwt'"
 
 # Start a session that commits all pending edits, waiving the worktree that couldn't see them.
-alias ca='claude_run --obj "commit pending edits" "ca nw"'
+conditional_ca() {
+    claude_run --obj "commit pending edits" "ca nw"
+}
+alias ca="conditional_ca"
 
 agy_run() {
     # Run agy (Google Antigravity), or open its install page when it's missing.
