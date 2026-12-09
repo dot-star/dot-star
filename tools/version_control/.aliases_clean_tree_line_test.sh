@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Exercise the clean-tree mark end to end: render `s` in a throwaway clone with
-# nothing else to report and assert "🟢 Clean." is all it prints, then add an
+# nothing else to report and assert the clean mark is all it prints, then add an
 # unpushed commit and assert the warning replaces it, then track the upstream
 # and assert git's in-sync line drops.
 # Usage:
@@ -46,6 +46,9 @@ commit_sample() {
 render() {
     (
         source "${version_control_aliases}" 2>/dev/null
+
+        # Pin the width, so the clean mark's rule has a known length.
+        COLUMNS=30
         clear() {
             :
         }
@@ -66,6 +69,9 @@ render() {
     ) |
         sed $'s/\033\\[[0-9;]*m//g'
 }
+
+# Match the clean mark at the pinned width: its rule runs out to column 30.
+clean_mark="━━━ 🟢 Clean. ━━━━━━━━━━━━━━━━"
 
 failures=0
 
@@ -92,7 +98,7 @@ git push \
     "master"
 
 output="$(render)"
-check "clean mark prints when alone" "🟢 Clean." "${output}"
+check "clean mark prints when alone" "${clean_mark}" "${output}"
 
 commit_sample "sample:unpushed"
 
@@ -116,7 +122,7 @@ git push \
     "master" >/dev/null
 
 output="$(render)"
-check "clean mark prints alone when in sync with upstream" "🟢 Clean." "${output}"
+check "clean mark prints alone when in sync with upstream" "${clean_mark}" "${output}"
 
 # Link a worktree, whose listing reports somewhere else and leaves this checkout clean.
 git worktree add \
@@ -125,7 +131,7 @@ git worktree add \
 
 output="$(render)"
 last_line="$(tail -n 1 <<<"${output}")"
-check "clean mark closes the output beneath the worktree list" "🟢 Clean." "${last_line}"
+check "clean mark closes the output beneath the worktree list" "${clean_mark}" "${last_line}"
 first_line="$(head -n 1 <<<"${output}")"
 if [[ -z "${first_line}" ]]; then
     check "output opens on the worktree list, not a blank line" "list row" "blank line"

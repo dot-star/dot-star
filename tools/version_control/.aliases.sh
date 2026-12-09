@@ -3147,6 +3147,41 @@ drop_status_framing_lines() {
     '
 }
 
+render_clean_rule() {
+    # Draw the clean-tree mark as a green rule spanning the terminal, label near the left.
+    local width="${COLUMNS:-}"
+    if [[ -z "${width}" ]]; then
+        width="$(tput cols 2>/dev/null)"
+    fi
+
+    if [[ -z "${width}" ]]; then
+        width=80
+    fi
+
+    local bright_green=$'\033[92m'
+    local bold_white=$'\033[1;97m'
+    local reset=$'\033[0m'
+    local text="Clean."
+    local lead_cells=3
+
+    # Count cells by hand, since a byte-counting locale miscounts the emoji: a
+    # space each side of the label and between emoji and text, two for the emoji.
+    local label_cells=$((1 + 2 + 1 + ${#text} + 1))
+    local tail_cells=$((width - lead_cells - label_cells))
+
+    local lead=""
+    local tail=""
+    local i
+    for ((i = 0; i < lead_cells; i++)); do
+        lead+="━"
+    done
+    for ((i = 0; i < tail_cells; i++)); do
+        tail+="━"
+    done
+
+    printf '%s\n' "${bright_green}${lead} ${bold_white}🟢 ${text}${reset}${bright_green} ${tail}${reset}"
+}
+
 drop_clean_tree_line() {
     # Drop `git status`'s "nothing to commit" line and the blank lines it
     # leaves trailing.
@@ -3427,7 +3462,7 @@ rc_status() {
             # Swap git's clean-tree sentence for a glanceable mark; pass any
             # other "nothing to commit" wording through as git wrote it.
             if [[ "${bare_status}" == "nothing to commit, working tree clean" ]]; then
-                clean_output="🟢 Clean."
+                clean_output="$(render_clean_rule)"
             else
                 clean_output="${status_text}"
             fi
