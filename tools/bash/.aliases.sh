@@ -1470,6 +1470,7 @@ run_watchman() {
     if ! ${quiet}; then
         echo "run_watchman"
         echo "  loop: ${loop}"
+        echo "  dir_to_watch: ${dir_to_watch}"
         echo "  pattern_to_watch: ${pattern_to_watch}"
         echo "  cmd_to_run: ${cmd_to_run}"
         echo "  run_once_first: ${run_once_first}"
@@ -1732,7 +1733,7 @@ alias_watch_file() {
     #   Works:
     #   $ cd ~/Projects
     #   $ watchman-wait --max-events=1 --pattern project/src/parse.php -- .
-    if [[ "${pattern_to_watch}" == "/"* ]]; then
+    if [[ "${pattern_to_watch}" == "${PWD}/"* ]]; then
         # echo "pattern is root"
         # echo "current directory is ${PWD}"
         # echo "          pattern is ${pattern_to_watch}"
@@ -1743,6 +1744,12 @@ alias_watch_file() {
 
         pattern_to_watch="${pattern_to_watch_after}"
         dir_to_watch="."
+
+    # Watch an absolute path outside the current directory from its own directory, matched by file name, since
+    # watchman matches patterns against paths relative to the watched directory.
+    elif [[ "${pattern_to_watch}" == "/"* ]]; then
+        dir_to_watch="$(dirname "${pattern_to_watch}")"
+        pattern_to_watch="$(basename "${pattern_to_watch}")"
     else
         echo "pattern is not root"
         dir_to_watch="."
