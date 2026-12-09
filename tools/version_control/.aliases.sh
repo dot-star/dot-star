@@ -3201,6 +3201,134 @@ label_untracked_paths() {
     '
 }
 
+rc_status_extra_checks() {
+    # Print the notices `s` adds below the status: unpushed commits, then the
+    # main checkout's Claude sessions and linked worktrees. Runs in the calling
+    # shell so the `dN`, digit and `rN` aliases it binds stay defined.
+    local i
+
+    # Reset the `dN` aliases to their static defaults so a prior unpushed-commits override doesn't linger after pushing. The unpushed block below may then re-override the first N.
+    define_default_diff_aliases
+
+    # Warn when no remote is configured.
+    if [[ -z "$(git remote)" ]]; then
+        echo -e "\033[30;48;5;214m Warning \033[0m\033[38;5;214m:\033[0m no remote configured; commits cannot be pushed"
+    else
+        # Warn about commits in HEAD that aren't on any remote-tracking ref.
+        # Also exclude local master unless HEAD is master, so unpushed master
+        # commits don't inflate the count in a worktree or feature branch.
+        local exclude_refs=(--remotes)
+        local head_branch
+        head_branch="$(git symbolic-ref --short HEAD 2>/dev/null)"
+        if [[ "${head_branch}" != "master" ]] && git show-ref --verify --quiet refs/heads/master; then
+            exclude_refs+=(master)
+        fi
+        unpushed=$(git rev-list --count HEAD --not "${exclude_refs[@]}" 2>/dev/null)
+        if [[ "${unpushed}" -gt 0 ]]; then
+            echo -e "\n\033[30;48;5;214m Warning \033[0m\033[38;5;214m:\033[0m There are unpushed commits: \033[1;36m${unpushed}\033[0m"
+
+            # Cap at the highest `dN` diff alias so every listed commit gets one.
+            local listing_cap
+            listing_cap="$(diff_alias_count)"
+
+            # Prefix each line with its `[dN]` diff alias (d1=HEAD, d2=HEAD~1, ...).
+            # Keep `%C(auto)` codes through the awk pipe with `--color=always`.
+            # Give the relative date its own column so awk can tint it by recency.
+            git log \
+                --color=always \
+                --max-count="${listing_cap}" \
+                --pretty=tformat:"%C(auto)%h%C(reset) %s%x09%cr" \
+                HEAD \
+                --not "${exclude_refs[@]}" |
+                awk -F'\t' "$(relative_age_color_awk)"'
+                    {
+                        rel = $NF
+                        commit = $0
+                        sub(/\t[^\t]*$/, "", commit)
+
+                        # Rest at the dim the whole parenthetical used to carry, for an age too old for a recency tint.
+                        color = age_color(rel)
+                        if (color == "") {
+                            color = "\033[2m"
+                        }
+
+                        printf "    \033[2m[d%d]\033[0m %s %s(%s)\033[0m\n", NR, commit, color, rel
+                    }
+                '
+            if [[ "${unpushed}" -gt "${listing_cap}" ]]; then
+                echo -e "    \033[2m... and \033[0m\033[1;36m$((unpushed - listing_cap))\033[0m\033[2m more\033[0m"
+            fi
+
+            # Override `d1`..`d_min` so each shows its listed commit, matching the `[dN]` prefix, rendered the way `dfl` renders the last commit. The static defaults (restored above) stay for the rest.
+            local hash
+            i=1
+            while IFS= read -r hash; do
+                alias "d${i}=git_diff_last ${hash}"
+                i=$((i + 1))
+            done < <(git log -n "${listing_cap}" --format="%h" HEAD --not "${exclude_refs[@]}")
+        fi
+    fi
+
+    # Notice uncleaned linked worktrees, only from the main checkout.
+    local main_toplevel
+    local current_toplevel
+    main_toplevel="$(git worktree list | awk 'NR==1 {print $1}')"
+    current_toplevel="$(git rev-parse --show-toplevel)"
+    if [[ "${main_toplevel}" == "${current_toplevel}" ]]; then
+        local worktree_count
+        local worktree_rows=""
+        local hidden_worktrees=0
+        local max_worktree_rows=10
+        worktree_count="$(git worktree list | awk 'NR>1' | wc -l | tr -d ' ')"
+        if [[ "${worktree_count}" -gt 0 ]]; then
+            local sorted_worktrees
+            sorted_worktrees="$(git_worktree_list_sorted)"
+
+            # Bind digit aliases `1`..`N` (capped at the visible rows)
+            # to `cd <worktree-path>` so the user can jump to the Nth
+            # worktree by typing its index after running `s`.
+            local idx=1
+            local entry
+            while read -r entry; do
+                if [[ "${idx}" -gt "${max_worktree_rows}" ]]; then
+                    break
+                fi
+                alias -- "${idx}"="cd ${entry}"
+                idx=$((idx + 1))
+            done < <(echo "${sorted_worktrees}" | awk -F'\t' '{print $2}')
+
+            # Cap the table at the rows the digit aliases cover.
+            worktree_rows="$(echo "${sorted_worktrees}" | git_worktree_list_rows "${max_worktree_rows}")"
+            if [[ "${worktree_count}" -gt "${max_worktree_rows}" ]]; then
+                hidden_worktrees=$((worktree_count - max_worktree_rows))
+            fi
+        fi
+
+        # List the Claude sessions filed here and under each visible
+        # worktree, main checkout only, each worktree under its newest.
+        # Retune with CLAUDE_SESSION_LIST_MAX_AGE_DAYS (0 keeps every age),
+        # CLAUDE_SESSION_LIST_MIN_ROWS and CLAUDE_SESSION_LIST_MAX_ROWS (0 caps none).
+        local claude_sessions
+        local resume_file
+        resume_file="$(mktemp "${TMPDIR:-/tmp}/claude_session_resume.XXXXXX")"
+        claude_sessions="$(claude_session_list_render "${current_toplevel}" "${CLAUDE_SESSION_LIST_MAX_AGE_DAYS:-7}" "${CLAUDE_SESSION_LIST_MIN_ROWS:-3}" "${CLAUDE_SESSION_LIST_MAX_ROWS:-5}" "${worktree_rows}" "${hidden_worktrees}" "${resume_file}")"
+        if [[ -n "${claude_sessions}" ]]; then
+            echo
+            echo "${claude_sessions}"
+        fi
+
+        # Bind `r1`..`rN` to resume each listed session from the folder
+        # claude filed it under, as the digit aliases jump to worktrees.
+        local resume_label
+        local resume_dir
+        local resume_id
+        while IFS=$'\t' read -r resume_label resume_dir resume_id; do
+            alias -- "${resume_label}"="cd $(printf '%q' "${resume_dir}") && claude_run ${resume_id}"
+        done <"${resume_file}"
+        rm -- "${resume_file}"
+    fi
+}
+
 rc_status() {
     clear
 
@@ -3216,128 +3344,7 @@ rc_status() {
 
         # Run extra checks only when called with no args, to avoid noise on `s -s` etc.
         if [[ "${#}" -eq 0 ]]; then
-            local i
-
-            # Reset the `dN` aliases to their static defaults so a prior unpushed-commits override doesn't linger after pushing. The unpushed block below may then re-override the first N.
-            define_default_diff_aliases
-
-            # Warn when no remote is configured.
-            if [[ -z "$(git remote)" ]]; then
-                echo -e "\033[30;48;5;214m Warning \033[0m\033[38;5;214m:\033[0m no remote configured; commits cannot be pushed"
-            else
-                # Warn about commits in HEAD that aren't on any remote-tracking ref.
-                # Also exclude local master unless HEAD is master, so unpushed master
-                # commits don't inflate the count in a worktree or feature branch.
-                local exclude_refs=(--remotes)
-                local head_branch
-                head_branch="$(git symbolic-ref --short HEAD 2>/dev/null)"
-                if [[ "${head_branch}" != "master" ]] && git show-ref --verify --quiet refs/heads/master; then
-                    exclude_refs+=(master)
-                fi
-                unpushed=$(git rev-list --count HEAD --not "${exclude_refs[@]}" 2>/dev/null)
-                if [[ "${unpushed}" -gt 0 ]]; then
-                    echo -e "\n\033[30;48;5;214m Warning \033[0m\033[38;5;214m:\033[0m There are unpushed commits: \033[1;36m${unpushed}\033[0m"
-
-                    # Cap at the highest `dN` diff alias so every listed commit gets one.
-                    local listing_cap
-                    listing_cap="$(diff_alias_count)"
-
-                    # Prefix each line with its `[dN]` diff alias (d1=HEAD, d2=HEAD~1, ...).
-                    # Keep `%C(auto)` codes through the awk pipe with `--color=always`.
-                    # Give the relative date its own column so awk can tint it by recency.
-                    git log \
-                        --color=always \
-                        --max-count="${listing_cap}" \
-                        --pretty=tformat:"%C(auto)%h%C(reset) %s%x09%cr" \
-                        HEAD \
-                        --not "${exclude_refs[@]}" |
-                        awk -F'\t' "$(relative_age_color_awk)"'
-                            {
-                                rel = $NF
-                                commit = $0
-                                sub(/\t[^\t]*$/, "", commit)
-
-                                # Rest at the dim the whole parenthetical used to carry, for an age too old for a recency tint.
-                                color = age_color(rel)
-                                if (color == "") {
-                                    color = "\033[2m"
-                                }
-
-                                printf "    \033[2m[d%d]\033[0m %s %s(%s)\033[0m\n", NR, commit, color, rel
-                            }
-                        '
-                    if [[ "${unpushed}" -gt "${listing_cap}" ]]; then
-                        echo -e "    \033[2m... and \033[0m\033[1;36m$((unpushed - listing_cap))\033[0m\033[2m more\033[0m"
-                    fi
-
-                    # Override `d1`..`d_min` so each shows its listed commit, matching the `[dN]` prefix, rendered the way `dfl` renders the last commit. The static defaults (restored above) stay for the rest.
-                    local hash
-                    i=1
-                    while IFS= read -r hash; do
-                        alias "d${i}=git_diff_last ${hash}"
-                        i=$((i + 1))
-                    done < <(git log -n "${listing_cap}" --format="%h" HEAD --not "${exclude_refs[@]}")
-                fi
-            fi
-
-            # Notice uncleaned linked worktrees, only from the main checkout.
-            local main_toplevel
-            local current_toplevel
-            main_toplevel="$(git worktree list | awk 'NR==1 {print $1}')"
-            current_toplevel="$(git rev-parse --show-toplevel)"
-            if [[ "${main_toplevel}" == "${current_toplevel}" ]]; then
-                local worktree_count
-                local worktree_rows=""
-                local hidden_worktrees=0
-                local max_worktree_rows=10
-                worktree_count="$(git worktree list | awk 'NR>1' | wc -l | tr -d ' ')"
-                if [[ "${worktree_count}" -gt 0 ]]; then
-                    local sorted_worktrees
-                    sorted_worktrees="$(git_worktree_list_sorted)"
-
-                    # Bind digit aliases `1`..`N` (capped at the visible rows)
-                    # to `cd <worktree-path>` so the user can jump to the Nth
-                    # worktree by typing its index after running `s`.
-                    local idx=1
-                    local entry
-                    while read -r entry; do
-                        if [[ "${idx}" -gt "${max_worktree_rows}" ]]; then
-                            break
-                        fi
-                        alias -- "${idx}"="cd ${entry}"
-                        idx=$((idx + 1))
-                    done < <(echo "${sorted_worktrees}" | awk -F'\t' '{print $2}')
-
-                    # Cap the table at the rows the digit aliases cover.
-                    worktree_rows="$(echo "${sorted_worktrees}" | git_worktree_list_rows "${max_worktree_rows}")"
-                    if [[ "${worktree_count}" -gt "${max_worktree_rows}" ]]; then
-                        hidden_worktrees=$((worktree_count - max_worktree_rows))
-                    fi
-                fi
-
-                # List the Claude sessions filed here and under each visible
-                # worktree, main checkout only, each worktree under its newest.
-                # Retune with CLAUDE_SESSION_LIST_MAX_AGE_DAYS (0 keeps every age),
-                # CLAUDE_SESSION_LIST_MIN_ROWS and CLAUDE_SESSION_LIST_MAX_ROWS (0 caps none).
-                local claude_sessions
-                local resume_file
-                resume_file="$(mktemp "${TMPDIR:-/tmp}/claude_session_resume.XXXXXX")"
-                claude_sessions="$(claude_session_list_render "${current_toplevel}" "${CLAUDE_SESSION_LIST_MAX_AGE_DAYS:-7}" "${CLAUDE_SESSION_LIST_MIN_ROWS:-3}" "${CLAUDE_SESSION_LIST_MAX_ROWS:-5}" "${worktree_rows}" "${hidden_worktrees}" "${resume_file}")"
-                if [[ -n "${claude_sessions}" ]]; then
-                    echo
-                    echo "${claude_sessions}"
-                fi
-
-                # Bind `r1`..`rN` to resume each listed session from the folder
-                # claude filed it under, as the digit aliases jump to worktrees.
-                local resume_label
-                local resume_dir
-                local resume_id
-                while IFS=$'\t' read -r resume_label resume_dir resume_id; do
-                    alias -- "${resume_label}"="cd $(printf '%q' "${resume_dir}") && claude_run ${resume_id}"
-                done <"${resume_file}"
-                rm -- "${resume_file}"
-            fi
+            rc_status_extra_checks
         fi
     elif is_g; then
         pending
