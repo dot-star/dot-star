@@ -325,7 +325,8 @@
 -
   -
   - Chat renders terminal colors close to the real thing but not all of it (some escape codes, the user's font, the real terminal width), while the script draws exactly what ships; `wf` turns each round of tweaks into a save instead of a new paste. `AskUserQuestion` renders none of it and its dialog is slow to answer.
-    -
+    - Seeing every option at once shows the spread and the outliers, but neighbors color the judgment.
+    - Judging one option alone, where it will actually sit, is how the final call gets made; the rounds keep a yes from being a commitment until the field narrows.
     -
     -
     -

@@ -324,14 +324,15 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - Pass: `- Blocked by task: split the cache into one store per tenant.`
 - When a choice is *visual* (colors, ANSI styling, layout, formatting, rendering variants, anything the user judges by appearance), each option always includes a concretely rendered sample, never just a prose description like "orange background, black text".
   - This applies to numbered chat choices AND to `AskUserQuestion` options.
-  - Render terminal-styled options (escape-code colors, a line a shell prints, anything whose width matters) in a bake-off script.
-    - Write one script to the session tmp dir that draws every option under its number.
-    - Hand it over as `wf <script>` so each edit redraws it and let the user reply with the number.
+  - Render terminal-styled options (escape-code colors, a line a shell prints, anything whose width matters) in a bake-off: two scripts in the session tmp dir, since comparing the range and making the final call are different jobs.
+    - Write a lineup script that draws every option under its number, stacked, for comparing the range side by side.
+    - Write an elimination-round script that shows one option at a time in its real context (the real output around it), asks yes or no and repeats rounds over the kept options until one is left.
+    - Hand each over as `wf <script>` so each edit redraws it and let the user reply with the winner's number.
     - Let chat samples ride along as a quick look, never in place of the script.
     - Keep these options out of `AskUserQuestion` entirely.
   - Describing the difference in words and expecting the user to mentally render it forces a wasted round-trip.
 - Render a mockup in the medium it ships in: a layout, UI, chart or page a browser, app or print surface displays gets built as real HTML/CSS and screenshotted to PNG, never drawn in box-drawing glyphs.
-  - Keep chat-native output in chat (markdown, a text diagram), since the chat is its real renderer; terminal-styled output goes to a bake-off script, per the visual-choice rule above.
+  - Keep chat-native output in chat (markdown, a text diagram), since the chat is its real renderer; terminal-styled output goes to a bake-off, per the visual-choice rule above.
   - Capture and name the PNGs per the Workflow screenshot and review-round rules.
   - Render one PNG per option for a visual choice, with the option number in the filename, so a bare-number reply still picks it.
 - When a numbered choice option ends in `: <rendered example>` (sample line, code snippet, prompt phrasing, anything the user compares visually), break after the `:` so the rendered artifact starts on its own line at the same indent across options. The artifacts then stack vertically and the user can diff them top-to-bottom instead of hunting them out of wrapped prose. Skip when the artifact is a single short token that already fits inline without wrapping, or when the choice is purely semantic with no rendered artifact.
@@ -556,7 +557,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
 - Use a bread emoji (🥖) for any "bake" action or option.
 - Use a rock emoji (🪨) for any "harden" action or option (set the rule in stone).
 - Use a dice emoji (🎲) for any option that takes a gamble.
-- Use a pie emoji (🥧) for any bake-off: the line handing over a bake-off script, or an option offering one.
+- Use a pie emoji (🥧) for any bake-off: the line handing over a bake-off's scripts, or an option offering one.
 - Lead key sentences with a category emoji so the user can scan responses at a glance. Exactly one space after the emoji, then the sentence. The ⏺ message marker is rendered by Claude Code; the emoji goes immediately after it inside the message text. Categories:
   - 🔍 active exploration / reading / searching (before the answer is in hand): `🔍 Grepping for callers of `do_thing` across the repo.`
   - 🕵 finding / result / "turns out" (after the search lands): `🕵 Found it. The cause is in script.py:42.`

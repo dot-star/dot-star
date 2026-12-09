@@ -159,8 +159,10 @@ Generated from this file, so the index can't drift from it; one parse per sessio
 
 
 
+- Comparing the range and making the final call are different jobs, so the word asks for both scripts at once.
 -
 -
+- Late in a decision the lineup has done its job, so the word skips straight to judging what is left.
 -
 -
 -

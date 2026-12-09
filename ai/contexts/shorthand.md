@@ -159,8 +159,10 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
 
 Interpret these tokens as shorthand for the named referent when they appear inside a user message (not as a whole reply). These are **input-only**: expand them when reading user input and always write the full word ("clipboard", "options", "root", "spreadsheet", "worktree") in own output. Never echo the shorthand back in status updates, prose, or commit messages.
 
+- `bake-off`, `bakeoff` mean "build a bake-off for the options under discussion": a lineup script and an elimination-round script, per the visual-choice rule in Output, each handed over as `wf <script>`.
 - `bg` means "run the action beside it in a forked background agent" (`p bg`, `bg s`): read the paired token as it would read alone; `;` separates several (`p bg; bg s` forks two). Read `bg` as prose when no action sits beside it.
 - `c`, `cb` mean "clipboard" (e.g. "... to c", "... to cb"; a whole-reply `c` means commit)
+- `elimination round` means "build only the elimination-round script for the options under discussion": one option at a time in its real context, yes or no, rounds over the kept options until one is left, handed over as `wf <script>`.
 - `nw`, `nwt` mean "no worktree": waives the isolated-worktree default (see Workflow).
 - `opts` means "options": a request for numbered choices, answered per the numbered-choice rules in Output (e.g. "give me opts for the exit flow", "opts on naming"). Bare `opt` stays unmapped mid-message, since "opt in" and "opt out" are real phrases.
 - `pmd` means "the personal context docs" (the gitignored `~/.dot-star/ai/contexts/private-*.md` files)
