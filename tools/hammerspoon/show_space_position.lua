@@ -521,7 +521,7 @@ function COUNTDOWN.new()
         type = 'text',
         text = '',
         textAlignment = 'right',
-        textColor = COUNTDOWN_CALM_COLOR,
+        textColor = COUNTDOWN.COLOR_STOPS[1].color,
         -- Use fixed-width digits, so the text doesn't shift as each second ticks.
         textFont = 'Menlo',
         textSize = COUNTDOWN.TEXT_SIZE,
