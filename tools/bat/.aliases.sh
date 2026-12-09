@@ -11,8 +11,25 @@ find_bat_command() {
 # Wrap `cat' with `bat' for syntax-highlighted interactive output.
 pretty_cat() {
     local bat_cmd
+    local arg
 
     bat_cmd="$(find_bat_command)"
+
+    for arg in "${@}"; do
+        if [[ "${arg}" == "-n" ]]; then
+            continue
+        elif [[ "${arg}" == "-s" ]]; then
+            continue
+        elif [[ "${arg}" == "-u" ]]; then
+            continue
+        elif [[ "${arg}" == "-A" ]]; then
+            continue
+        elif [[ "${arg}" == "-"* ]]; then
+            # Hand every flag bat lacks or reads differently (-v, -e, -t) to plain cat.
+            command cat "${@}"
+            return
+        fi
+    done
 
     # Pretty-print interactively; pass through plain cat for pipes and scripts.
     if [[ -t 1 ]] && [[ -n "${bat_cmd}" ]]; then
