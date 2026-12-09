@@ -1845,19 +1845,19 @@ rc_push_guard() {
     # lines (bash, non-interactive shells); the HEAD check below still runs.
     if [[ -n "${DOTSTAR_COMMAND_LINE_COUNT:-}" ]]; then
         if [[ "${DOTSTAR_STATUS_COMMAND_LINE:-}" != "$((DOTSTAR_COMMAND_LINE_COUNT - 1))" ]]; then
-            echo -e "\033[1;31mError:\033[0m refusing to push; run \`s\` right before \`pus\` to review what it ships"
+            echo -e "🛑 \033[1;31mError:\033[0m refusing to push; run \`s\` right before \`pus\` to review what it ships"
             return 1
         fi
     fi
 
     if [[ "$(git rev-parse --absolute-git-dir)" != "${DOTSTAR_STATUS_GIT_DIR:-}" ]]; then
-        echo -e "\033[1;31mError:\033[0m refusing to push; no \`s\` review of this checkout in this shell; run \`s\` first"
+        echo -e "🛑 \033[1;31mError:\033[0m refusing to push; no \`s\` review of this checkout in this shell; run \`s\` first"
         return 1
     fi
 
     current_head="$(git rev-parse HEAD)"
     if [[ "${current_head}" != "${DOTSTAR_STATUS_HEAD}" ]]; then
-        echo -e "\033[1;31mERROR:\033[0m Refusing to push as HEAD has moved since the last \`s\`"
+        echo -e "🛑 \033[1;31mERROR:\033[0m Refusing to push as HEAD has moved since the last \`s\`"
         echo "    New commits added since:"
         git --no-pager log --format='        %C(auto)%h%d %s' "${DOTSTAR_STATUS_HEAD}..${current_head}"
         echo "    Run \`s\` again to review them"
@@ -1876,7 +1876,7 @@ rc_push_guard() {
     elif default_branch_base="$(rc_default_branch_base_under_head "${default_branch}")"; then
         riders="$(git rev-list --count "${default_branch_base}" --not --remotes)"
         if [[ "${riders}" -gt 0 ]]; then
-            echo -e "\033[1;31mERROR:\033[0m Refusing to push as HEAD carries unpushed ${default_branch} commits"
+            echo -e "🛑 \033[1;31mERROR:\033[0m Refusing to push as HEAD carries unpushed ${default_branch} commits"
             git --no-pager log --format='        %C(auto)%h%d %s' "${default_branch_base}" --not --remotes
 
             # Name the default branch's own upstream, since the remote isn't always `origin`.
@@ -2338,7 +2338,7 @@ rc_push() {
             # <branch> origin/<default>` sets on its own. Pushing there would
             # land the work without its pull request.
             if [[ "${upstream}" == "origin/${default_branch}" ]]; then
-                echo "upstream '${upstream}' is the default branch; refusing to push '${current_branch}' onto it"
+                echo -e "🛑 \033[1;31mError:\033[0m upstream '${upstream}' is the default branch; refusing to push '${current_branch}' onto it"
                 echo "push once with: git push --set-upstream origin HEAD:refs/heads/<branch>"
                 return 1
             elif [[ -n "${upstream}" ]]; then
@@ -2384,7 +2384,7 @@ rc_push() {
     # guard can't ship. Accept only shapes pushing the current branch under its
     # own name: none, <remote>, or <remote> <current branch>.
     if [[ "${current_branch}" == "HEAD" ]]; then
-        echo "refusing to push a detached HEAD; use plain \`git push\`"
+        echo -e "🛑 \033[1;31mError:\033[0m refusing to push a detached HEAD; use plain \`git push\`"
         return 1
     elif [[ "$#" -eq 0 ]]; then
         push_remote="$(git for-each-ref --format='%(push:remotename)' "refs/heads/${current_branch}")"
@@ -2392,14 +2392,14 @@ rc_push() {
         # Require naming a remote called public, so publishing is always typed
         # out rather than inherited from the branch's tracking config.
         if [[ "${push_remote}" == "public" ]]; then
-            echo "refusing to push to \"public\" by default; name it: pus public"
+            echo -e "🛑 \033[1;31mError:\033[0m refusing to push to \"public\" by default; name it: pus public"
             return 1
         fi
     elif [[ "$#" -eq 1 ]]; then
         push_remote="$1"
     elif [[ "$#" -eq 2 ]]; then
         if [[ "$2" != "${current_branch}" ]]; then
-            echo "refusing to push '$2'; \`s\` reviewed '${current_branch}'; use plain \`git push\`"
+            echo -e "🛑 \033[1;31mError:\033[0m refusing to push '$2'; \`s\` reviewed '${current_branch}'; use plain \`git push\`"
             return 1
         fi
         push_remote="$1"
