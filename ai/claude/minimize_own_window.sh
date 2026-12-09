@@ -18,7 +18,8 @@
 #
 # Skips silently where minimizing can't apply (no Hammerspoon installed, no
 # terminal app to match). Fails loudly when Hammerspoon is installed but its
-# client can't reach it, since that is a missing `hs.ipc` or a stopped app.
+# client can't reach it, since that is a missing `hs.ipc`, a stopped app or a
+# line of init.lua ahead of `hs.ipc` that errored on load.
 
 set -euo pipefail
 
@@ -70,5 +71,6 @@ if window ~= nil then
 end
 " >/dev/null; then
     echo "Couldn't minimize through Hammerspoon. Check it's running with require('hs.ipc') in ~/.hammerspoon/init.lua (./install.sh adds it), then reload its config." >&2
+    echo "If it is, a line of init.lua ahead of require('hs.ipc') may have errored on load; the Hammerspoon console (its menu bar icon > Console) shows the error." >&2
     exit 1
 fi
