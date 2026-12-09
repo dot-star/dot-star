@@ -60,6 +60,9 @@ RULE_MODES = dict.fromkeys(RULE_DESCRIPTIONS, BLOCK)
 # Log ungrouped numbers only: in replies they're mostly ids (window, process, session) the rule exempts.
 RULE_MODES["ungrouped_thousands"] = REPORT
 
+# Log a comma before a lone `and` only: it's standard grammar the model keeps writing, so a block costs a turn and saves the reader nothing.
+RULE_MODES["and_joins_two"] = REPORT
+
 SNIPPET_CONTEXT_CHARS = 30
 
 # Match a fence opener of three or more backticks or tildes; a fence closes only on the same character, at least as long.

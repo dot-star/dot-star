@@ -235,6 +235,10 @@ class AndJoinsTwoTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertNotIn("and_joins_two", rules_hit(text=text))
 
+    def test_is_report_only(self) -> None:
+        """Ensure RULE_MODES logs a comma before a lone and rather than blocking on it."""
+        self.assertEqual(RULE_MODES["and_joins_two"], REPORT)
+
 
 class ThousandsRuleTest(unittest.TestCase):
     """Test the ungrouped-thousands rule."""
@@ -376,10 +380,10 @@ class PrintModeTest(unittest.TestCase):
 class ModesTest(unittest.TestCase):
     """Test the rule modes and the split by mode."""
 
-    def test_only_thousands_are_report_only(self) -> None:
-        """Ensure RULE_MODES logs only ungrouped numbers and blocks on every other rule."""
+    def test_only_listed_rules_are_report_only(self) -> None:
+        """Ensure RULE_MODES logs only ungrouped numbers and comma-and, blocking on every other rule."""
         reported = {rule for rule, mode in RULE_MODES.items() if mode == REPORT}
-        self.assertEqual(reported, {"ungrouped_thousands"})
+        self.assertEqual(reported, {"and_joins_two", "ungrouped_thousands"})
 
     def test_every_rule_has_a_mode(self) -> None:
         """Ensure RULE_MODES names a block or report mode for every described rule."""
