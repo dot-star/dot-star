@@ -11,6 +11,12 @@ set -euo pipefail
 export GIT_CONFIG_GLOBAL="/dev/null"
 export GIT_CONFIG_NOSYSTEM=1
 
+# Set an identity for every commit, rebase and merge, since a CI runner has no account name for git to guess one from.
+export GIT_AUTHOR_NAME="test"
+export GIT_AUTHOR_EMAIL="test@example.com"
+export GIT_COMMITTER_NAME="test"
+export GIT_COMMITTER_EMAIL="test@example.com"
+
 # Default to the checkout this script lives in.
 checkout="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 
