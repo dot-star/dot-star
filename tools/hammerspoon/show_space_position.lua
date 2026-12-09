@@ -224,6 +224,8 @@ local DOT_FRAME = {
     WIDTH = 2.5,
     -- Keep the frame off the title bar's edges, tall enough to take in the focus underline.
     MARGIN = 2,
+    -- Leave a sliver of black between a frame and the window-ring divider beside it, so the frame never swallows the divider.
+    DIVIDER_CLEARANCE = 2,
 }
 -- Reach the stroke's outer edge to the dot's click zone, half the gap on each side, so the frame shows exactly what a click hits.
 DOT_FRAME.SIDE_PADDING = DOT_GAP / 2 - DOT_FRAME.WIDTH / 2
@@ -2437,13 +2439,15 @@ local function deleteEdgeBarPair(pair)
 end
 
 -- Return a `color` frame around the dot at `slot` on `canvas` drawn at `scale`, running down the band's tab when `slot` is among the `dropped` slots, or down the whole lowered band.
+-- Pull in the edge it shares with the divider after `dividerSlot`, or none when nil.
 local function canvasDotFrameElement(
     canvas,
     slot,
     color,
     scale,
     dropped,
-    agesAbove
+    agesAbove,
+    dividerSlot
 )
     local size = canvas:frame()
     local band = BAND.shadeFrame(1, agesAbove)
@@ -2460,26 +2464,40 @@ local function canvasDotFrameElement(
     local top = math.max(element.frame.y, inset)
     local right = math.min(element.frame.x + element.frame.w, size.w / scale - inset)
     local bottom = math.min(element.frame.y + element.frame.h, size.h / scale - inset)
+
+    -- Step back from the divider, which sits on the click zone's edge where a frame's stroke lands; a column's divider runs clear of its frames already.
+    local dividerPull = WINDOW_DOT.DIVIDER_WIDTH / 2 + DOT_FRAME.DIVIDER_CLEARANCE
+    if isEnabled('vertical_dots') then
+        -- Leave a column's frames whole.
+    elseif dividerSlot == nil then
+        -- Leave the frames whole on a row without a divider.
+    elseif slot == dividerSlot then
+        right = right - dividerPull
+    elseif slot == dividerSlot + 1 then
+        left = left + dividerPull
+    end
     element.frame = { x = left, y = top, w = right - left, h = bottom - top }
     return element
 end
 
 -- Frame the dots at `focusSlot` and `hoverSlot` on the hover canvas drawn at `scale`, its `dropped` slots hung lower, skipping each one that's nil.
+-- Keep each frame clear of the divider after `dividerSlot`, if any.
 local function layoutHoverFrame(
     hover,
     hoverSlot,
     focusSlot,
     scale,
     dropped,
-    agesAbove
+    agesAbove,
+    dividerSlot
 )
     local elements = {}
     if focusSlot ~= nil then
-        elements[#elements + 1] = canvasDotFrameElement(hover, focusSlot, DOT_FRAME.FOCUS_COLOR, scale, dropped, agesAbove)
+        elements[#elements + 1] = canvasDotFrameElement(hover, focusSlot, DOT_FRAME.FOCUS_COLOR, scale, dropped, agesAbove, dividerSlot)
     end
     -- Draw the hover frame last, so it lands on top while the pointer sits on the focused dot.
     if hoverSlot ~= nil then
-        elements[#elements + 1] = canvasDotFrameElement(hover, hoverSlot, DOT_FRAME.HOVER_COLOR, scale, dropped, agesAbove)
+        elements[#elements + 1] = canvasDotFrameElement(hover, hoverSlot, DOT_FRAME.HOVER_COLOR, scale, dropped, agesAbove, dividerSlot)
     end
     if #elements == 0 then
         clearCanvas(hover)
@@ -2726,8 +2744,11 @@ local function placeEdgeBars(
     pair.dotSpaces = screenSpaces
     -- Track the focused Space's slot apart from its swipe position, since the session row's window rings push its Space rings along.
     local slotIndex = index
+    -- Track the divider's slot so the frames can step back from it; the plain dots have none.
+    local dividerSlot = nil
     if isEnabled('session_state') then
         pair.sessionSpaces = sessionRingKeys(screenSpaces)
+        dividerSlot = WINDOW_DOT.dividerSlot(pair.sessionSpaces)
         pair.dotSpaces = { screenSpaces[1] }
         slotIndex = 1
         for _, space in ipairs(pair.sessionSpaces) do
@@ -2835,11 +2856,12 @@ local function placeEdgeBars(
     if styleOf('focus_marker') == 'frame' then
         focusSlot = slotIndex
     end
-    -- Redraw the frames when the column toggles, the row resizes or grows for a fork, a different ring drops, or the focus moves, which move a frame's slot center, depth or the end slots' trim.
+    -- Redraw the frames when the column toggles, the row resizes or grows for a fork, a different ring drops, the divider moves, or the focus moves, which move a frame's slot center, depth or the end slots' trim.
     local droppedKey = table.concat(dotsDropped, ',')
-    if pair.hoverVertical ~= vertical or pair.hoverCount ~= dotsCount or pair.hoverScale ~= scale or pair.focusSlot ~= focusSlot or pair.hoverGrowth ~= dotsGrowth or pair.hoverDroppedKey ~= droppedKey or pair.hoverAgesAbove ~= pair.agesAbove then
+    if pair.hoverVertical ~= vertical or pair.hoverCount ~= dotsCount or pair.hoverScale ~= scale or pair.focusSlot ~= focusSlot or pair.hoverGrowth ~= dotsGrowth or pair.hoverDroppedKey ~= droppedKey or pair.hoverAgesAbove ~= pair.agesAbove or pair.dividerSlot ~= dividerSlot then
         pair.focusSlot = focusSlot
-        layoutHoverFrame(pair.dotsHover, pair.hoverSlot, pair.focusSlot, scale, dotsDropped, pair.agesAbove)
+        pair.dividerSlot = dividerSlot
+        layoutHoverFrame(pair.dotsHover, pair.hoverSlot, pair.focusSlot, scale, dotsDropped, pair.agesAbove, pair.dividerSlot)
         pair.hoverVertical = vertical
         pair.hoverCount = dotsCount
         pair.hoverScale = scale
@@ -2882,7 +2904,7 @@ local function hoverPageDot(
         return
     end
     pair.hoverSlot = slot
-    layoutHoverFrame(pair.dotsHover, slot, pair.focusSlot, pair.dotsScale, pair.hoverDropped, pair.agesAbove)
+    layoutHoverFrame(pair.dotsHover, slot, pair.focusSlot, pair.dotsScale, pair.hoverDropped, pair.agesAbove, pair.dividerSlot)
 end
 
 -- Return the dot slot under the pointer, or nil when the pointer is off the row.
