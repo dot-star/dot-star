@@ -386,11 +386,15 @@ local function styleOf(name)
 end
 
 -- Return the height of the strip under the dots, where the focus underline sits.
+-- Shrink it in every other focus_marker style to just clear the rings of the dot frames and the band's bottom rule, since nothing else draws there.
 function BAND.focusStripHeight()
-    return BADGE_TEXT_HEIGHT
+    if styleOf('focus_marker') == 'underline' then
+        return BADGE_TEXT_HEIGHT
+    end
+    return DOT_FRAME.MARGIN + DOT_FRAME.WIDTH
 end
 
--- Grow a row of dots below the title bar to fit the focus underline and state ages, overlapping the window's top edge there.
+-- Grow a row of dots below the title bar to fit the focus strip and state ages, overlapping the window's top edge there.
 local function horizontalDotsHeight()
     return DOT_SIZE + BAND.focusStripHeight() + STATE_AGE.TEXT_HEIGHT
 end
@@ -682,6 +686,19 @@ function BAND.dropFrame(
     return { x = left, y = band.y + band.h, w = right - left, h = LINEAGE.DROP }
 end
 
+-- Return whether a row with `dropped` slots runs its band down under every dot rather than a tab under each run, which a row where `agesAbove` does so the band sits flush on the screen's bottom edge.
+function BAND.lowersWholeBand(
+    dropped,
+    agesAbove
+)
+    if not agesAbove then
+        return false
+    elseif #dropped == 0 then
+        return false
+    end
+    return true
+end
+
 -- Back the band the `count` dots run along, the focus marker's strip under it and a tab under each run of `dropped` slots, in black whether or not `pillVisible`, so they read the same against whatever sits behind them.
 local function appendDotsBand(
     elements,
@@ -689,11 +706,22 @@ local function appendDotsBand(
     dropped,
     agesAbove
 )
+    local frame = BAND.shadeFrame(count, agesAbove)
+    if BAND.lowersWholeBand(dropped, agesAbove) then
+        frame.h = frame.h + LINEAGE.DROP
+        elements[#elements + 1] = {
+            type = 'rectangle',
+            action = 'fill',
+            fillColor = BAND.COLOR,
+            frame = frame,
+        }
+        return
+    end
     elements[#elements + 1] = {
         type = 'rectangle',
         action = 'fill',
         fillColor = BAND.COLOR,
-        frame = BAND.shadeFrame(count, agesAbove),
+        frame = frame,
     }
     for _, run in ipairs(BAND.dropRuns(dropped)) do
         elements[#elements + 1] = {
@@ -721,8 +749,13 @@ local function appendDotsBottomEdge(
     -- Inset by half the stroke, so the whole line lands inside the canvas and each tab.
     local inset = 0.5
     local y = frame.y + frame.h - inset
+    local runs = BAND.dropRuns(dropped)
+    if BAND.lowersWholeBand(dropped, agesAbove) then
+        y = y + LINEAGE.DROP
+        runs = {}
+    end
     local coordinates = { { x = frame.x, y = y } }
-    for _, run in ipairs(BAND.dropRuns(dropped)) do
+    for _, run in ipairs(runs) do
         local tab = BAND.dropFrame(run.first, run.last, agesAbove)
         local tabY = tab.y + tab.h - inset
         local tabLeft = tab.x + inset
