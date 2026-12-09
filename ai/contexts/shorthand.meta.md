@@ -144,7 +144,7 @@ Generated from this file, so the index can't drift from it; one parse per sessio
   - Re-drafting at filing time would discard the edits the preview existed to collect.
 -
 -
-- The armed tab is the only thing the bridge can reach, so its own `location.href` answers which site faster and more reliably than asking. The server runs only while debugging so nothing listens on the port between sessions; a leftover background task also keeps the Claude daemon running. The marker catches the spelled-out phrasing (started site debugging) that the token alone misses.
+- The armed tab is the only thing the bridge can reach, so its own `location.href` answers which site faster and more reliably than asking. The server runs only while debugging so nothing listens on the port between sessions; a leftover background task also keeps the Claude daemon running. The marker catches the spelled-out phrasing (started site debugging) that the token alone misses. A bridge round trip runs in under 100ms, but each tool call costs a model turn of 1.7s or more, so the number of calls, not the bridge, sets how long a debugging question takes. Catching per probe keeps one bad selector from throwing away the values the other probes found.
 
 -
 -
