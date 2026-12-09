@@ -145,7 +145,10 @@ else
 fi
 
 # Load the module on demand, so a Hammerspoon still running a config from before the module shipped can run it anyway.
-if ! "${hammerspoon_cli}" -c "require('follow_closed_full_screen_space'); return followClosedFullScreenSpace.${lua_function}('${terminal_bundle_id}', ${closing_window_id}, '${caller}')" >/dev/null; then
+# Run quiet: Hammerspoon clones its console to non-quiet clients, flooding "already recursing" warnings.
+if ! "${hammerspoon_cli}" \
+    -q \
+    -c "require('follow_closed_full_screen_space'); return followClosedFullScreenSpace.${lua_function}('${terminal_bundle_id}', ${closing_window_id}, '${caller}')" >/dev/null; then
     log "${mode} ${terminal_bundle_id} [${caller}]: failed: Hammerspoon couldn't run the hop"
     echo "Couldn't run the full-screen follow through Hammerspoon. Check it's running with the dot-star bootstrap block and require('hs.ipc') in ~/.hammerspoon/init.lua (./install.sh adds both), then reload its config." >&2
     exit 1

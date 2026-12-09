@@ -98,7 +98,13 @@ def run_hammerspoon(
 
     try:
         result = subprocess.run(
-            [HAMMERSPOON_CLI, "-c", lua],
+            [
+                HAMMERSPOON_CLI,
+                # Run quiet: Hammerspoon clones its console to non-quiet clients, flooding "already recursing" warnings.
+                "-q",
+                "-c",
+                lua,
+            ],
             capture_output=True,
             text=True,
             check=False,

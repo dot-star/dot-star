@@ -50,7 +50,10 @@ if [[ -n "${session_id}" && -f "${window_record}" ]]; then
     fi
 fi
 
-if ! "${hammerspoon_cli}" -c "
+# Run quiet: Hammerspoon clones its console to non-quiet clients, flooding "already recursing" warnings.
+if ! "${hammerspoon_cli}" \
+    -q \
+    -c "
 local window = hs.window.focusedWindow()
 local closing_window_id = ${closing_window_id}
 if window == nil or window:application():bundleID() ~= '${terminal_bundle_id}' then

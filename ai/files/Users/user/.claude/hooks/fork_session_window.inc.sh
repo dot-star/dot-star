@@ -113,7 +113,11 @@ arm_fork_window_full_screen() {
     if recorded_window_id=$(session_window_id "${session_window_records_dir}" "${session_id}"); then
         parent_window_id="${recorded_window_id}"
     fi
-    if ! "${hammerspoon_cli}" -c "matchNextGhosttyWindowFullScreen(${parent_window_id})" >/dev/null 2>&1; then
+
+    # Run quiet: Hammerspoon clones its console to non-quiet clients, flooding "already recursing" warnings.
+    if ! "${hammerspoon_cli}" \
+        -q \
+        -c "matchNextGhosttyWindowFullScreen(${parent_window_id})" >/dev/null 2>&1; then
         return 0
     fi
 }

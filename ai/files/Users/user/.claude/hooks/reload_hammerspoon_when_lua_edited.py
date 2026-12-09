@@ -51,6 +51,8 @@ def run_cli(lua: str) -> str | None:
         result = subprocess.run(
             [
                 HAMMERSPOON_CLI,
+                # Run quiet: Hammerspoon clones its console to non-quiet clients, flooding "already recursing" warnings.
+                "-q",
                 "-c",
                 lua,
             ],

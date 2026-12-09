@@ -413,7 +413,10 @@ elif [ ! -e "${hammerspoon_cli}" ]; then
     echo "Hammerspoon CLI missing; skipping reload"
 else
     # Silence the reload's port errors: tearing down the config also closes the port the CLI is talking through, so it always exits nonzero.
-    "${hammerspoon_cli}" -c "hs.reload()" 2>/dev/null
+    # Run quiet: Hammerspoon clones its console to non-quiet clients, flooding "already recursing" warnings.
+    "${hammerspoon_cli}" \
+        -q \
+        -c "hs.reload()" 2>/dev/null
     echo "Hammerspoon reload sent"
 fi
 
