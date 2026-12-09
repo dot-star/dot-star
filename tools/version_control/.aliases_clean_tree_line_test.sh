@@ -14,7 +14,8 @@ version_control_aliases="${checkout}/tools/version_control/.aliases.sh"
 
 repo="$(command mktemp -d)"
 remote="${repo}.remote"
-trap 'rm -rf "${repo}" "${remote}"' EXIT
+worktree="${repo}.linked"
+trap 'rm -rf "${repo}" "${remote}" "${worktree}"' EXIT
 
 git init \
     --quiet \
@@ -49,9 +50,14 @@ render() {
             :
         }
 
-        # Stub the session list, which lives in another aliases file and has no sessions to list here.
+        # Stub the session list, which lives in another aliases file; pass its
+        # worktree rows through so a linked worktree still lists.
         claude_session_list_render() {
-            :
+            local worktree_rows="${5}"
+
+            if [[ -n "${worktree_rows}" ]]; then
+                printf '%s\n' "${worktree_rows}"
+            fi
         }
         rc_status
     ) |
@@ -108,6 +114,20 @@ git push \
 
 output="$(render)"
 check "clean mark prints alone when in sync with upstream" "🟢 Clean" "${output}"
+
+# Link a worktree, whose listing reports somewhere else and leaves this checkout clean.
+git worktree add \
+    --quiet \
+    "${worktree}"
+
+output="$(render)"
+first_line="$(head -n 1 <<<"${output}")"
+check "clean mark leads beside the worktree list" "🟢 Clean" "${first_line}"
+if grep --quiet --fixed-strings -- "$(basename "${worktree}")" <<<"${output}"; then
+    check "worktree list prints under the clean mark" "listed" "listed"
+else
+    check "worktree list prints under the clean mark" "listed" "missing"
+fi
 
 if [[ "${failures}" -gt 0 ]]; then
     exit 1

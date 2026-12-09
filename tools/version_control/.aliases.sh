@@ -3365,12 +3365,6 @@ rc_status_lists() {
     fi
 }
 
-rc_status_extra_checks() {
-    # Print every notice `s` adds below the status.
-    rc_status_warnings
-    rc_status_lists
-}
-
 rc_status() {
     clear
 
@@ -3392,8 +3386,8 @@ rc_status() {
                 drop_status_framing_lines
         )"
 
-        # Hold back the clean-tree line: it prints only when nothing else does,
-        # since beside other output it says nothing the reader needs.
+        # Hold back the clean-tree line: it prints only when nothing else about
+        # this checkout does, since beside that it says nothing the reader needs.
         local trimmed_status
         trimmed_status="$(printf '%s\n' "${status_text}" | drop_clean_tree_line)"
         if [[ -n "${trimmed_status}" ]]; then
@@ -3402,22 +3396,27 @@ rc_status() {
 
         # Run extra checks only when called with no args, to avoid noise on `s -s` etc.
         # Buffer them in a file, not a `$(...)` subshell, so the aliases they bind survive.
-        local extra_output=""
+        local warnings_output=""
+        local lists_output=""
         if [[ "${#}" -eq 0 ]]; then
             local extras_file
             extras_file="$(mktemp "${TMPDIR:-/tmp}/rc_status_extras.XXXXXX")"
-            rc_status_extra_checks >"${extras_file}"
-            extra_output="$(<"${extras_file}")"
+            rc_status_warnings >"${extras_file}"
+            warnings_output="$(<"${extras_file}")"
+            rc_status_lists >"${extras_file}"
+            lists_output="$(<"${extras_file}")"
             rm -- "${extras_file}"
         fi
 
-        if [[ -n "${extra_output}" ]]; then
+        # Judge clean from this checkout's status and warnings alone; the
+        # session and worktree lists report elsewhere, so they print after.
+        if [[ -n "${warnings_output}" ]]; then
             if [[ -n "${trimmed_status}" ]]; then
-                printf '%s\n' "${extra_output}"
+                printf '%s\n' "${warnings_output}"
             else
                 # Drop the blank lines that would separate it from a status
                 # that printed nothing.
-                printf '%s\n' "${extra_output}" | awk 'NF || printed { printed = 1; print }'
+                printf '%s\n' "${warnings_output}" | awk 'NF || printed { printed = 1; print }'
             fi
         elif [[ -z "${trimmed_status}" && -n "${status_text}" ]]; then
             local bare_status
@@ -3430,6 +3429,10 @@ rc_status() {
             else
                 printf '%s\n' "${status_text}"
             fi
+        fi
+
+        if [[ -n "${lists_output}" ]]; then
+            printf '%s\n' "${lists_output}"
         fi
     elif is_g; then
         pending
