@@ -6,6 +6,7 @@ import unittest
 from style_rules_shell import CURL_RULE
 from style_rules_shell import LOCAL_RULE
 from style_rules_shell import ONE_LINER_RULE
+from style_rules_shell import SUBSTITUTION_COMMENT_QUOTE_RULE
 from style_rules_shell import blank_strings_comments_and_heredocs
 from style_rules_shell import find_shell_violations
 
@@ -128,6 +129,46 @@ class AndOrRuleTest(unittest.TestCase):
     def test_ignores_awk_program_in_a_string(self) -> None:
         """Ensure find_shell_violations ignores `&&` inside a multi-line quoted awk program."""
         source = "f() {\n    awk '\n        !inside && ($0 in required) { print }\n    ' file\n}\n"
+
+        self.assertEqual(rules_by_line(source), [])
+
+
+class SubstitutionCommentQuoteRuleTest(unittest.TestCase):
+    """Test the unmatched-quote-in-substitution-comment rule."""
+
+    def test_flags_apostrophe_in_process_substitution_comment(self) -> None:
+        """Ensure find_shell_violations flags an apostrophe in a comment inside `<( ... )`."""
+        source = "cat <(\n    # Read the runtime's file.\n    echo hi\n)\n"
+
+        self.assertEqual(rules_by_line(source), [(SUBSTITUTION_COMMENT_QUOTE_RULE, 2)])
+
+    def test_flags_lone_double_quote_in_command_substitution_comment(self) -> None:
+        """Ensure find_shell_violations flags a lone `"` in a comment inside a quoted `$( ... )`."""
+        source = 'x="$(\n    # Read the "runtime file.\n    echo hi\n)"\n'
+
+        self.assertEqual(rules_by_line(source), [(SUBSTITUTION_COMMENT_QUOTE_RULE, 2)])
+
+    def test_passes_matched_quotes_in_substitution_comment(self) -> None:
+        """Ensure find_shell_violations passes a comment whose quotes pair up inside `$( ... )`."""
+        source = "x=$(\n    # Skip the 'runtime' and \"cache\" files.\n    echo hi\n)\n"
+
+        self.assertEqual(rules_by_line(source), [])
+
+    def test_passes_apostrophe_in_comment_outside_substitutions(self) -> None:
+        """Ensure find_shell_violations passes an apostrophe in a comment after the substitution closes."""
+        source = "x=$(\n    echo hi\n)\n# Read the runtime's file.\n"
+
+        self.assertEqual(rules_by_line(source), [])
+
+    def test_passes_apostrophe_in_heredoc_inside_substitution(self) -> None:
+        """Ensure find_shell_violations passes a `#` line in a heredoc body, which bash never reads as a comment."""
+        source = "x=$(\n    cat <<'EOF'\n# Read the runtime's file.\nEOF\n)\n"
+
+        self.assertEqual(rules_by_line(source), [])
+
+    def test_passes_after_arithmetic_closes(self) -> None:
+        """Ensure find_shell_violations counts the parens of `$(( ))` so the substitution still closes."""
+        source = "x=$(\n    echo $((1 + 2))\n)\n# Read the runtime's file.\n"
 
         self.assertEqual(rules_by_line(source), [])
 

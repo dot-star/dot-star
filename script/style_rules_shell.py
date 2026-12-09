@@ -10,6 +10,8 @@ Import-only (no shebang, not executable): `check_style_rules.py` runs it.
   a real command (`git fetch || echo "offline"`). Plain `&&` sequences and
   fail-fast tails (`|| return 1`, `|| exit`, `|| true`) stay, since neither
   branches on anything the reader has to expand.
+- No unmatched `'` or `"` in a comment inside a `$( ... )` or `<( ... )`: bash
+  3.2, the one macOS ships, reads it as an open string and fails to parse.
 """
 
 import re
@@ -19,6 +21,7 @@ from style_rules_findings import Finding
 LOCAL_RULE = "shell-one-local-per-line"
 CURL_RULE = "shell-curl-user-agent"
 ONE_LINER_RULE = "shell-and-or-one-liner"
+SUBSTITUTION_COMMENT_QUOTE_RULE = "shell-substitution-comment-quote"
 
 # Match `name() {`, `function name {` or `function name() {`, the brace optional for the brace-on-next-line form.
 FUNCTION_OPENER = re.compile(
@@ -94,7 +97,56 @@ def find_shell_violations(
             awaiting_brace = False
         else:
             function_depth = _next_function_depth(code=code, depth=function_depth)
+    for line_number in _unmatched_quote_comment_lines(lines=lines):
+        findings.append(
+            Finding(
+                rule=SUBSTITUTION_COMMENT_QUOTE_RULE,
+                first_line=line_number,
+                last_line=line_number,
+                message="reword this comment without its unmatched quote; bash 3.2 reads it as an open string inside `$( )` or `<( )`",
+            )
+        )
+    findings.sort(key=lambda finding: finding.first_line)
     return findings
+
+
+def _unmatched_quote_comment_lines(
+    lines: list[str],
+) -> list[int]:
+    """
+    Returns the line numbers of comments inside a `$( ... )` or `<( ... )` holding an odd count of `'` or `"`.
+
+    :param lines: The file's lines, without trailing newlines.
+    :return: Line numbers in order.
+    """
+    blanked_lines = blank_strings_comments_and_heredocs(
+        text="\n".join(lines),
+        keep_comments=True,
+    ).split("\n")
+    flagged: list[int] = []
+    depth = 0
+    for line_number, line in enumerate(blanked_lines, start=1):
+        index = 0
+        while index < len(line):
+            character = line[index]
+            if character == "\\":
+                index += 2
+                continue
+            elif line.startswith(("$(", "<("), index):
+                depth += 1
+                index += 2
+                continue
+            elif character == "#" and (index == 0 or line[index - 1] in " \t;"):
+                comment = line[index:]
+                if depth > 0 and (comment.count("'") % 2 == 1 or comment.count('"') % 2 == 1):
+                    flagged.append(line_number)
+                break
+            elif depth > 0 and character == "(":
+                depth += 1
+            elif depth > 0 and character == ")":
+                depth -= 1
+            index += 1
+    return flagged
 
 
 def blank_strings_comments_and_heredocs(
