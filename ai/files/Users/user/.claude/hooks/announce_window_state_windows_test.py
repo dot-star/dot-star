@@ -2,8 +2,8 @@
 """
 Tests for announce_window_state_windows: which window a session records at launch under Ghostty.
 
-Stands in for the tty lookup, Ghostty's AppleScript and Hammerspoon, so the
-suite never relabels a live tab or asks Hammerspoon for windows.
+Stands in for the tty lookup, Ghostty's AppleScript and the window server, so
+the suite never relabels a live tab or reads the live window list.
 """
 
 import tempfile
@@ -33,7 +33,7 @@ class CaptureWindowIdGhosttyTest(unittest.TestCase):
         self.session = Session(id=SESSION_ID)
 
     @patch.object(announce_window_state_windows, "log")
-    @patch.object(announce_window_state_windows, "run_hammerspoon")
+    @patch.object(announce_window_state_windows, "window_numbers_titled")
     @patch.object(announce_window_state_windows, "label_ghostty_tab_for_tty")
     @patch.object(announce_window_state_windows, "controlling_tty")
     @patch.object(announce_window_state_windows, "IN_GHOSTTY", True)
@@ -42,13 +42,13 @@ class CaptureWindowIdGhosttyTest(unittest.TestCase):
         self,
         mock_controlling_tty: MagicMock,
         mock_label_ghostty_tab_for_tty: MagicMock,
-        mock_run_hammerspoon: MagicMock,
+        mock_window_numbers_titled: MagicMock,
         mock_log: MagicMock,
     ) -> None:
-        """Ensure capture_window_id records the window Hammerspoon finds by the tab label, then clears it."""
+        """Ensure capture_window_id records the window the window server finds by the tab label, then clears it."""
         mock_controlling_tty.return_value = "/dev/ttys003"
         mock_label_ghostty_tab_for_tty.return_value = True
-        mock_run_hammerspoon.return_value = "1234 com.mitchellh.ghostty"
+        mock_window_numbers_titled.return_value = [1234]
         capture_window_id(session=self.session)
         self.assertEqual(self.session.window_file.read_text(), "1234 com.mitchellh.ghostty")
         self.assertEqual(
@@ -60,69 +60,97 @@ class CaptureWindowIdGhosttyTest(unittest.TestCase):
         )
 
     @patch.object(announce_window_state_windows, "log")
-    @patch.object(announce_window_state_windows, "run_hammerspoon")
+    @patch.object(announce_window_state_windows, "window_numbers_titled")
     @patch.object(announce_window_state_windows, "label_ghostty_tab_for_tty")
     @patch.object(announce_window_state_windows, "controlling_tty")
     @patch.object(announce_window_state_windows, "IN_GHOSTTY", True)
     @patch.object(announce_window_state_windows, "IN_TERMINAL_APP", False)
+    @patch.object(announce_window_state_windows, "LABEL_WAIT_SECONDS", 0)
     def test_records_nothing_when_no_window_shows_the_label(
         self,
         mock_controlling_tty: MagicMock,
         mock_label_ghostty_tab_for_tty: MagicMock,
-        mock_run_hammerspoon: MagicMock,
+        mock_window_numbers_titled: MagicMock,
         mock_log: MagicMock,
     ) -> None:
-        """Ensure capture_window_id writes no record but still clears the label when Hammerspoon finds no window."""
+        """Ensure capture_window_id writes no record but still clears the label when no window shows it."""
         mock_controlling_tty.return_value = "/dev/ttys003"
         mock_label_ghostty_tab_for_tty.return_value = True
-        mock_run_hammerspoon.return_value = ""
+        mock_window_numbers_titled.return_value = []
         capture_window_id(session=self.session)
         self.assertFalse(self.session.window_file.exists())
         mock_label_ghostty_tab_for_tty.assert_called_with(tty="/dev/ttys003", label="", log=mock_log)
 
     @patch.object(announce_window_state_windows, "log")
-    @patch.object(announce_window_state_windows, "run_hammerspoon")
+    @patch.object(announce_window_state_windows, "window_numbers_titled")
     @patch.object(announce_window_state_windows, "label_ghostty_tab_for_tty")
     @patch.object(announce_window_state_windows, "controlling_tty")
     @patch.object(announce_window_state_windows, "IN_GHOSTTY", True)
     @patch.object(announce_window_state_windows, "IN_TERMINAL_APP", False)
-    def test_clears_the_label_when_hammerspoon_raises(
+    def test_clears_the_label_when_the_lookup_raises(
         self,
         mock_controlling_tty: MagicMock,
         mock_label_ghostty_tab_for_tty: MagicMock,
-        mock_run_hammerspoon: MagicMock,
+        mock_window_numbers_titled: MagicMock,
         mock_log: MagicMock,
     ) -> None:
-        """Ensure capture_window_id clears the tab label even when the Hammerspoon call raises."""
+        """Ensure capture_window_id clears the tab label even when the window lookup raises."""
         mock_controlling_tty.return_value = "/dev/ttys003"
         mock_label_ghostty_tab_for_tty.return_value = True
-        mock_run_hammerspoon.side_effect = KeyboardInterrupt
+        mock_window_numbers_titled.side_effect = KeyboardInterrupt
         with self.assertRaises(KeyboardInterrupt):
             capture_window_id(session=self.session)
         mock_label_ghostty_tab_for_tty.assert_called_with(tty="/dev/ttys003", label="", log=mock_log)
 
     @patch.object(announce_window_state_windows, "log")
-    @patch.object(announce_window_state_windows, "run_hammerspoon")
+    @patch.object(announce_window_state_windows, "window_numbers_titled")
     @patch.object(announce_window_state_windows, "label_ghostty_tab_for_tty")
     @patch.object(announce_window_state_windows, "controlling_tty")
     @patch.object(announce_window_state_windows, "IN_GHOSTTY", True)
     @patch.object(announce_window_state_windows, "IN_TERMINAL_APP", False)
-    def test_skips_hammerspoon_when_no_tab_holds_the_tty(
+    def test_skips_the_lookup_when_no_tab_holds_the_tty(
         self,
         mock_controlling_tty: MagicMock,
         mock_label_ghostty_tab_for_tty: MagicMock,
-        mock_run_hammerspoon: MagicMock,
+        mock_window_numbers_titled: MagicMock,
         mock_log: MagicMock,
     ) -> None:
-        """Ensure capture_window_id records nothing and never asks Hammerspoon when no tab holds the tty."""
+        """Ensure capture_window_id records nothing and never reads the window list when no tab holds the tty."""
         mock_controlling_tty.return_value = "/dev/ttys003"
         mock_label_ghostty_tab_for_tty.return_value = False
         capture_window_id(session=self.session)
         self.assertFalse(self.session.window_file.exists())
-        mock_run_hammerspoon.assert_not_called()
+        mock_window_numbers_titled.assert_not_called()
         mock_log.assert_called_once_with(
             f"no Ghostty window found by tty at launch; cannot record one for session {SESSION_ID}",
         )
+
+    @patch.object(announce_window_state_windows.time, "sleep")
+    @patch.object(announce_window_state_windows, "log")
+    @patch.object(announce_window_state_windows, "window_numbers_titled")
+    @patch.object(announce_window_state_windows, "label_ghostty_tab_for_tty")
+    @patch.object(announce_window_state_windows, "controlling_tty")
+    @patch.object(announce_window_state_windows, "IN_GHOSTTY", True)
+    @patch.object(announce_window_state_windows, "IN_TERMINAL_APP", False)
+    def test_records_the_window_once_ghostty_retitles_it(
+        self,
+        mock_controlling_tty: MagicMock,
+        mock_label_ghostty_tab_for_tty: MagicMock,
+        mock_window_numbers_titled: MagicMock,
+        mock_log: MagicMock,
+        mock_sleep: MagicMock,
+    ) -> None:
+        """Ensure capture_window_id keeps polling until the label shows in a window title."""
+        mock_controlling_tty.return_value = "/dev/ttys003"
+        mock_label_ghostty_tab_for_tty.return_value = True
+        mock_window_numbers_titled.side_effect = [
+            [],
+            [5678],
+        ]
+        capture_window_id(session=self.session)
+        self.assertEqual(self.session.window_file.read_text(), "5678 com.mitchellh.ghostty")
+        mock_sleep.assert_called_once_with(announce_window_state_windows.LABEL_POLL_SECONDS)
+        mock_log.assert_called_once_with(f"captured window 5678 com.mitchellh.ghostty for session {SESSION_ID}")
 
 
 if __name__ == "__main__":
