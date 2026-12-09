@@ -30,6 +30,7 @@
   -
 -
   -
+  -
   - Checking every line keeps a hit from sitting unseen in a file nobody edits, and needs no staged diff or commit range, so CI and a manual `--all-files` run check the same thing a commit does. Clearing a new rule's backlog first keeps turning it on from blocking unrelated commits.
   -
   - A test that writes to the real repo's config instead of its scratch repo leaves every later session committing as the test.

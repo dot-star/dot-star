@@ -29,6 +29,7 @@ Compatibility targets: macOS and Ubuntu (`script/post_install.sh` branches on `$
   - `./update.sh` is a symlink to the same script and detects the invocation name to run `script/update.sh` (`git pull`, plus `brew upgrade` on macOS) instead of the install.
   - Inside an installed shell, the alias `dotstar` changes into `~/.dot-star`, where `./update.sh` runs the update.
 - Lint (matches CI in `.github/workflows/lint.yml`): `pre-commit run --all-files`. The hooks (see `.pre-commit-config.yaml`):
+  - `bat` aliases test suite (`tools/bat/.aliases_pretty_print_test.sh`)
   - `black` over Python
   - style rule checks (`script/check_style_rules.py`): style rules no formatter covers, plus their test suite; every rule checks every line, so clear a new rule's backlog before adding it
   - `check_bracket_prefix` hook test suite

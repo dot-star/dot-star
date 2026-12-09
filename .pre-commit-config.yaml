@@ -22,6 +22,13 @@ repos:
         files: ^(tools/version_control/check_new_file_names|ai/files/Users/user/\.claude/hooks/block_misnamed_new_file)
         pass_filenames: false
 
+      - id: bat-aliases-tests
+        name: bat aliases tests
+        language: system
+        entry: bash script/run_test_without_outer_git_env.sh bash tools/bat/.aliases_pretty_print_test.sh
+        files: ^tools/bat/
+        pass_filenames: false
+
       - id: doc-pointers-resolve
         name: doc pointers resolve
         language: system
