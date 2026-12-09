@@ -296,9 +296,10 @@ zsh_startup_compdump_rebuilt() {
     ((mtime[1] >= ${zsh_startup_start%.*}))
 }
 
-# Print the gap between shell start and first prompt, once per interactive shell.
+# Print the gap between shell start and first prompt once it's long enough to notice, once per interactive shell.
 zsh_startup_report() {
-    # Warn once the wait is noticeable before typing, alert once it feels sluggish.
+    # Stay silent while the start feels instant, warn once the wait is noticeable before typing, alert once it feels sluggish.
+    local quiet_ms=200
     local warn_ms=500
     local alert_ms=1000
     local end=$EPOCHREALTIME
@@ -333,13 +334,16 @@ zsh_startup_report() {
                 note=" · opening investigation window"
             fi
         fi
-        printf '%s%s%d%s ms%s%s\n' \
-            "${color}" \
-            "${marker}" \
-            "${elapsed_ms}" \
-            "${limit}" \
-            "${reset}" \
-            "${note}"
+
+        if ((elapsed_ms >= quiet_ms)); then
+            printf '%s%s%d%s ms%s%s\n' \
+                "${color}" \
+                "${marker}" \
+                "${elapsed_ms}" \
+                "${limit}" \
+                "${reset}" \
+                "${note}"
+        fi
     fi
     add-zsh-hook -d precmd zsh_startup_report
     unfunction zsh_startup_report
