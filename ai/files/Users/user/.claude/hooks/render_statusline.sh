@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # statusLine hook: prints adjacent bracketed segments of the form
-#   [<context-size>][<supplemental-size>][<worktree-name>][<title> • <objective>][<short-session-id>]
+#   [<context-size>][<supplemental-size>][<worktree-name> or NWT][<title> • <objective>][<short-session-id>]
 # Each bracket is optional. The title/objective bracket renders whichever of
 # title / objective is present; both together are joined with " • ". The bullet
 # never appears in a title or summary, so it can't be misread as their content
@@ -16,7 +16,8 @@
 #   - supplemental: byte size of the always-on ~/.claude/CLAUDE_*.md payload,
 #                shown only past the loader's warn threshold (⚠️md<kb>k/<cap>k,
 #                🚨 once the harness cap silently truncates it)
-#   - worktree:  session-scoped marker (record_worktree_for_statusline.sh), else cwd inspection
+#   - worktree:  session-scoped marker (record_worktree_for_statusline.sh), else cwd inspection;
+#                NWT (no worktree) when the cwd is a main checkout
 #   - title:     most recent {"type":"custom-title", ...} in the transcript
 #                (written by /rename)
 #   - objective: session-scoped marker /tmp/claude/<sid>/objective when present
@@ -159,6 +160,7 @@ transcript=""
 ) || true
 
 worktree_name=""
+gitdir=""
 
 sid_dir=$(claude_session_dir "${session_id}")
 marker="${sid_dir}/worktree"
@@ -327,6 +329,10 @@ fi
 out="${context_segment}${supplemental_segment}"
 if [ -n "${worktree_name}" ]; then
     out+="[${cyan}${worktree_name}${reset}]"
+elif [ -n "${gitdir}" ]; then
+    # Mark a session working in a main checkout, so the slot always says where
+    # the work happens. Skip it outside a repo, where no worktree could exist.
+    out+="[${cyan}NWT${reset}]"
 fi
 
 if [ -n "${title}" ] && [ -n "${objective}" ]; then
