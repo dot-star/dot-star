@@ -2403,7 +2403,7 @@ local function pruneEdgeBars()
 end
 
 -- Return the Spaces among a screen's `screenSpaces` that get a session ring, in row order.
-local function sessionDotSpaces(screenSpaces)
+local function sessionRingKeys(screenSpaces)
     -- Leave the home Space out; it's where the swipe starts, not a page worth a ring, so it gets the home triangle instead.
     local spaces = {}
     for position, space in ipairs(screenSpaces) do
@@ -2617,7 +2617,7 @@ local function placeEdgeBars(
         pair.slotHotkeys[slot] = keys[space]
     end
     if isEnabled('session_state') then
-        local spaces = sessionDotSpaces(screenSpaces)
+        local spaces = sessionRingKeys(screenSpaces)
         local rowIndex = index - 1
         local followOrder = followOrderOf(screenSpaces, screenSpaces[index])
         pair.sessionIndex = rowIndex
@@ -3213,7 +3213,7 @@ local function ringLabel(
     space,
     screenSpaces
 )
-    for ring, candidate in ipairs(sessionDotSpaces(screenSpaces)) do
+    for ring, candidate in ipairs(sessionRingKeys(screenSpaces)) do
         if candidate == space then
             return 'ring ' .. ring
         end
