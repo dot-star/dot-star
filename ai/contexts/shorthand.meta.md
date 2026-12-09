@@ -104,6 +104,9 @@ Generated from this file, so the index can't drift from it; one parse per sessio
   -
   -
 - A committed entry ships to every machine and to the public repo, so a name that only makes sense on one machine belongs in a file that never leaves that machine.
+  -
+  - The hook reads the file beside its own resolved path. A gitignored file never rides a commit, so a copy written in a worktree never reaches the live checkout and dies with the teardown.
+  -
 -
 -
 -
