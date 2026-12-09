@@ -1362,14 +1362,8 @@ local function pingProgressOf(space, seconds)
     return (seconds - startedAt) / SESSION_DOT.PING_SECONDS
 end
 
--- Return the alpha for the Space's green ring: full while it's fresh, else by its rank among the green rings, from full for the session that turned ready last to the floor for the oldest.
-local function readyAlphaOf(space)
-    local since = readySince[space]
-    if since == nil then
-        return 1
-    elseif hs.timer.secondsSinceEpoch() - since < SESSION_DOT.READY_FRESH_SECONDS then
-        return 1
-    end
+-- Return how many green rings there are and how many of them turned ready after `since`.
+function SESSION_DOT.readyRankOf(since)
     local greens = 0
     local newer = 0
     for other, otherSince in pairs(readySince) do
@@ -1382,10 +1376,31 @@ local function readyAlphaOf(space)
             greens = greens + 1
         end
     end
+    return newer, greens
+end
+
+-- Return the alpha for a green ring with `newer` of the `greens` rings newer than it, spread evenly from full for the newest to `floor` for the oldest.
+function SESSION_DOT.rankAlpha(
+    newer,
+    greens,
+    floor
+)
     if greens <= 1 then
         return 1
     end
-    return 1 - (1 - SESSION_DOT.READY_FADE_FLOOR) * newer / (greens - 1)
+    return 1 - (1 - floor) * newer / (greens - 1)
+end
+
+-- Return the alpha for the Space's green ring: full while it's fresh, else by its rank among the green rings, from full for the session that turned ready last to the floor for the oldest.
+local function readyAlphaOf(space)
+    local since = readySince[space]
+    if since == nil then
+        return 1
+    elseif hs.timer.secondsSinceEpoch() - since < SESSION_DOT.READY_FRESH_SECONDS then
+        return 1
+    end
+    local newer, greens = SESSION_DOT.readyRankOf(since)
+    return SESSION_DOT.rankAlpha(newer, greens, SESSION_DOT.READY_FADE_FLOOR)
 end
 
 -- Return whether the Space's dot moves: an orbit, a decision's beat, a pending pulse or a ping still rippling.
