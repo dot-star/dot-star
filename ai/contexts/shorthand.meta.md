@@ -90,7 +90,7 @@ Generated from this file, so the index can't drift from it; one parse per sessio
   -
   -
 
-- `w` ends on a verdict, which anchors the reader before they've formed their own; `tcomp` hands over the same grid for comparing without that nudge.
+- `w` ends on a verdict, which anchors the reader before they've formed their own; `tcomp` hands over the same grid for comparing without that nudge. `tc` is the short form: without it, a `tc` prompt matched no entry, so the reply guessed `tcomp` from memory and ended on a pick anyway.
   -
   -
   -

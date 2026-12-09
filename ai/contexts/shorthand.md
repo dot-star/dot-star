@@ -90,12 +90,12 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
   - It's a judgment, so don't edit anything.
   - Trailing numbers narrow the field (`w 2 4` weighs only options 2 and 4).
   <!-- shorthand-match: ^w( \d+)+$ -->
-- `tcomp` means "do a table compare of the options the previous message numbered":
+- `tcomp`, `tc` mean "do a table compare of the options the previous message numbered":
   - Render the option-comparison grid from the `~/.claude/CLAUDE.md` Output section (one row per criterion, one column per option, each cell led by a signal light) with no pick and no `❯`.
   - The verdict stays mine.
   - It's a read, so don't edit anything.
   - Trailing numbers narrow the field (`tcomp 2 4` compares only options 2 and 4).
-  <!-- shorthand-match: ^tcomp( \d+)+$ -->
+  <!-- shorthand-match: ^(tcomp|tc)( \d+)+$ -->
 - `harden`, `bake`, `firm` mean "strengthen the rule i just hit" by tightening it in the doc that holds it: `CLAUDE.md`, a `CLAUDE_*.md` sibling or a personal context doc. Promote it into the matching one if it lives in memory. Memory isn't durable enough to harden into.
 - `miss`, `miss <x>` mean "you missed something I then had to fix or correct": look back over the last turn or two for the correction I made (or, in a forked session, over the parent session's recent turns), name what was missed and why, then offer to `harden` the rule that should have caught it. A trailing `<x>` is my comment on the miss (`miss you dropped the weekday`); take it as the lead on what was missed. Never ask what `miss` means.
 - `cod`, `codify` mean "codify the rule" (invoke the `codify` skill): promote a saved memory into a mechanism that fires on its own (a hook, `settings.json` entry, `CLAUDE_*.md` line, shell alias, or skill).
