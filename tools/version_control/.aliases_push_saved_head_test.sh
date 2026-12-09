@@ -769,10 +769,29 @@ rewritten_branch_cases() {
     echo
 }
 
-main_checkout_cases
-main_branch_cases
-remote_ahead_cases
-rewritten_branch_cases
+scenarios=(
+    "main_checkout_cases"
+    "main_branch_cases"
+    "remote_ahead_cases"
+    "rewritten_branch_cases"
+)
+scenario_pids=()
+
+# Run the scenarios at once, since each builds its own repo layout, each exiting with its failure count.
+for scenario in "${scenarios[@]}"; do
+    (
+        "${scenario}"
+        exit "${failures}"
+    ) >"${root}/${scenario}.log" 2>&1 &
+    scenario_pids+=("${!}")
+done
+
+# Print each scenario's output in order once it finishes, so the report reads as a sequential run would.
+for i in "${!scenarios[@]}"; do
+    wait "${scenario_pids[i]}"
+    failures=$((failures + ${?}))
+    cat "${root}/${scenarios[i]}.log"
+done
 
 if [[ "${failures}" -gt 0 ]]; then
     echo "${failures} check(s) failed"
