@@ -368,6 +368,8 @@ bt_push "hammerspoon setup"
 # Splice the shipped Hammerspoon modules into the machine's own init.lua, as the rc files get their bootstrap block, rather than linking over it, so local modules survive.
 mkdir -p "${HOME}/.hammerspoon"
 setup_bootstrap "${HOME}/.hammerspoon/init.lua" "package.path = os.getenv('HOME') .. '/.dot-star/tools/hammerspoon/?.lua;' .. package.path
+-- Open the port the hs command-line client talks to ahead of the modules, so one that errors on load can't keep the Claude window hooks from running Lua through it.
+require('hs.ipc')
 require('add_application_open_hotkeys')
 require('add_fn_arrow_space_hotkeys')
 require('add_new_claude_session_hotkey')
@@ -383,9 +385,7 @@ require('follow_closed_full_screen_space')
 require('log_session_window_record_removals')
 require('log_window_focus_changes')
 require('notify_claude_session_windows')
-require('show_space_position')
--- Open the port the hs command-line client talks to; the Claude window hooks run Lua through it.
-require('hs.ipc')" '--'
+require('show_space_position')" '--'
 drop_requires_shadowing_block "${HOME}/.hammerspoon/init.lua" "bootstrap"
 
 # Put the hs client on PATH, the link `hs.ipc.cliInstall()` would make, without needing Hammerspoon running.
