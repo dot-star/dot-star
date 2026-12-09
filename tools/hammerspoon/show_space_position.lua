@@ -270,8 +270,6 @@ local STATE_AGE = {
     HOURS_ONLY_SECONDS = 10 * 3600,
 }
 STATE_AGE.TEXT_HEIGHT = STATE_AGE.TEXT_SIZE + 2
--- Grow a row of dots below the title bar to fit the focus underline and state ages, overlapping the window's top edge there.
-local HORIZONTAL_DOTS_HEIGHT = DOT_SIZE + BADGE_TEXT_HEIGHT + STATE_AGE.TEXT_HEIGHT
 -- Group the fork bracket's sizes and color in one table, keeping the chunk under Lua's limit of 200 locals.
 local LINEAGE = {
     -- Drop a fork's dot, letter and age far enough to read as a step down at a glance, yet short of a whole new line.
@@ -385,6 +383,16 @@ local function styleOf(name)
         return SETTINGS.DEFAULT_STYLES[name]
     end
     return value
+end
+
+-- Return the height of the strip under the dots, where the focus underline sits.
+function BAND.focusStripHeight()
+    return BADGE_TEXT_HEIGHT
+end
+
+-- Grow a row of dots below the title bar to fit the focus underline and state ages, overlapping the window's top edge there.
+local function horizontalDotsHeight()
+    return DOT_SIZE + BAND.focusStripHeight() + STATE_AGE.TEXT_HEIGHT
 end
 
 local function numberOf(name)
@@ -555,7 +563,7 @@ local function pageDotsSize(
     if isEnabled('vertical_dots') then
         return { w = TITLE_BAR_HEIGHT, h = count * (DOT_SIZE + DOT_GAP) + 2 * DOTS_PADDING }
     end
-    return { w = count * DOT_SIZE + (count - 1) * DOT_GAP + 2 * dotsEndPadding(), h = HORIZONTAL_DOTS_HEIGHT + growth }
+    return { w = count * DOT_SIZE + (count - 1) * DOT_GAP + 2 * dotsEndPadding(), h = horizontalDotsHeight() + growth }
 end
 
 -- Keep the pill clear unless `pillVisible`, which shows where the canvas sits.
@@ -613,7 +621,7 @@ local function pageDotsBadgeFrame(
     agesAbove
 )
     local frame = pageDotsBandFrame(count, agesAbove)
-    frame.h = frame.h + BADGE_TEXT_HEIGHT
+    frame.h = frame.h + BAND.focusStripHeight()
     if isEnabled('vertical_dots') then
         return frame
     end
@@ -630,7 +638,7 @@ function BAND.shadeFrame(
     agesAbove
 )
     local frame = pageDotsBandFrame(count, agesAbove)
-    frame.h = frame.h + BADGE_TEXT_HEIGHT
+    frame.h = frame.h + BAND.focusStripHeight()
     return frame
 end
 
@@ -1514,7 +1522,7 @@ function sessionLineage.elements(
     end
     local elements = {}
     for _, family in ipairs(sessionLineage.families(parentOf)) do
-        local busY = HORIZONTAL_DOTS_HEIGHT + LINEAGE.DROP + LINEAGE.BUS_GAP + (family.lane - 1) * LINEAGE.LANE_SPACING
+        local busY = horizontalDotsHeight() + LINEAGE.DROP + LINEAGE.BUS_GAP + (family.lane - 1) * LINEAGE.LANE_SPACING
         elements[#elements + 1] = sessionLineage.riser(family.parent, parentOf, busY, agesAbove)
         for _, fork in ipairs(family.forks) do
             elements[#elements + 1] = sessionLineage.riser(fork, parentOf, busY, agesAbove)
@@ -1565,7 +1573,7 @@ function sessionLineage.riser(
     agesAbove
 )
     local center = sessionLineage.center(position, parentOf, agesAbove)
-    local stackBottom = center.y + DOT_SIZE / 2 + BADGE_TEXT_HEIGHT
+    local stackBottom = center.y + DOT_SIZE / 2 + BAND.focusStripHeight()
     if not agesAbove then
         stackBottom = stackBottom + STATE_AGE.TEXT_HEIGHT
     end
@@ -1799,7 +1807,7 @@ local function layoutSessionDots(
             end
         end
         local ageText = stateAgeLabelOf(space, seconds)
-        local ageY = center.y + DOT_SIZE / 2 + BADGE_TEXT_HEIGHT
+        local ageY = center.y + DOT_SIZE / 2 + BAND.focusStripHeight()
         if agesAbove then
             ageY = center.y - DOT_SIZE / 2 - STATE_AGE.TEXT_HEIGHT
         end
