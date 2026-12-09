@@ -30,6 +30,8 @@ pretty_head() {
     local expects_line_count="false"
     local files=()
     local arg
+    local file
+    local separator=""
 
     bat_cmd="$(find_bat_command)"
 
@@ -72,12 +74,16 @@ pretty_head() {
             --style="plain" \
             "${files[@]}"
     else
-        # Label each file, as head's "==> name <==" banner does.
-        "${bat_cmd}" \
-            --line-range=":${line_count}" \
-            --paging="never" \
-            --style="header" \
-            "${files[@]}"
+        # Label each file with head's own banner, a blank line between files.
+        for file in "${files[@]}"; do
+            printf '%s==> %s <==\n' "${separator}" "${file}"
+            "${bat_cmd}" \
+                --line-range=":${line_count}" \
+                --paging="never" \
+                --style="plain" \
+                "${file}"
+            separator=$'\n'
+        done
     fi
 }
 alias head="pretty_head"
