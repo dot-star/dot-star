@@ -25,12 +25,13 @@ Generated from this file, so the index can't drift from it; one parse per sessio
   -
   -
 
-
+  A status reader acts on ⏳ items, so an apply step dressed as pending reads as work owed; nothing is owed, only a restart.
 
   ```
 
 
 
+  ⏳ matches the loose-end emoji in the category list, so a pending item reads the same in a status as anywhere else; 📋 means bank.
   ```
 
 

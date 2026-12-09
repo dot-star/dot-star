@@ -25,12 +25,13 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
   - Don't start new work.
   - Close on where the work sits, one label per line.
 
-  The markers:
+  The markers, picked by what an item waits on:
 
   ```
   ✅ done
+  🔄 lands on reload or next session
   🛠️ in flight
-  📋 pending
+  ⏳ pending
   ```
 
   The labels below are the usual ones, not the whole set: omit any that don't apply and add anything else worth mentioning:
