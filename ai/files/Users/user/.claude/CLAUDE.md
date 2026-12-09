@@ -324,7 +324,11 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - Pass: `- Blocked by task: split the cache into one store per tenant.`
 - When a choice is *visual* (colors, ANSI styling, layout, formatting, rendering variants, anything the user judges by appearance), each option always includes a concretely rendered sample, never just a prose description like "orange background, black text".
   - This applies to numbered chat choices AND to `AskUserQuestion` options.
-  - Render terminal-styled options (escape-code colors, a line a shell prints, anything whose width matters) in a bake-off script: write one script to the session tmp dir that draws every option under its number, hand it over as `wf <script>` so each edit redraws it and let the user reply with the number. Chat samples may ride along as a quick look, never in place of the script; keep these options out of `AskUserQuestion` entirely.
+  - Render terminal-styled options (escape-code colors, a line a shell prints, anything whose width matters) in a bake-off script.
+    - Write one script to the session tmp dir that draws every option under its number.
+    - Hand it over as `wf <script>` so each edit redraws it and let the user reply with the number.
+    - Let chat samples ride along as a quick look, never in place of the script.
+    - Keep these options out of `AskUserQuestion` entirely.
   - Describing the difference in words and expecting the user to mentally render it forces a wasted round-trip.
 - Render a mockup in the medium it ships in: a layout, UI, chart or page a browser, app or print surface displays gets built as real HTML/CSS and screenshotted to PNG, never drawn in box-drawing glyphs.
   - Keep chat-native output in chat (markdown, a text diagram), since the chat is its real renderer; terminal-styled output goes to a bake-off script, per the visual-choice rule above.

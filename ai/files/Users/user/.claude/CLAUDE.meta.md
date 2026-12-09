@@ -325,6 +325,10 @@
 -
   -
   - Chat renders terminal colors close to the real thing but not all of it (some escape codes, the user's font, the real terminal width), while the script draws exactly what ships; `wf` turns each round of tweaks into a save instead of a new paste. `AskUserQuestion` renders none of it and its dialog is slow to answer.
+    -
+    -
+    -
+    -
   -
 - Box-drawing glyphs misstate spacing, proportion, type and color, so a text sketch of a browser or print layout looks right in chat and is wrong where it ships.
   - Chat renders markdown and text diagrams for real, so a chat sample of them is exact; escape-code colors and widths don't survive the chat renderer, so they moved to the bake-off script.
