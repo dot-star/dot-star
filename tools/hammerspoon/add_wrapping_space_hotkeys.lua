@@ -1,5 +1,8 @@
 -- Wrap Ctrl+Left/Right around the ends of the Space list: past the last Space lands on the first full-screen Space, before the first lands on the last.
 -- Leave every other press to macOS, which keeps its slide animation; only the edge presses go through the slower Mission Control jump.
+-- Cycle the front app's windows instead while a desktop Space has focus, the way Cmd+` does.
+
+local spaceTypes = require('space_types')
 
 local function indexOf(spaces, space)
     for index, candidate in ipairs(spaces) do
@@ -119,6 +122,15 @@ local function checkSwitchHappened(direction)
     end)
 end
 
+-- Post Cmd+` for Right and Cmd+Shift+` for Left, so macOS steps through the front app's windows forward or back.
+local function cycleAppWindows(direction)
+    local modifiers = {'cmd'}
+    if direction == 'left' then
+        modifiers = {'cmd', 'shift'}
+    end
+    hs.eventtap.keyStroke(modifiers, '`', 0)
+end
+
 -- Keep the tap global so garbage collection doesn't stop it.
 wrappingSpaceHotkeysTap = hs.eventtap.new({hs.eventtap.event.types.keyDown}, function(event)
     local direction = directionOf(event:getKeyCode())
@@ -128,6 +140,11 @@ wrappingSpaceHotkeysTap = hs.eventtap.new({hs.eventtap.event.types.keyDown}, fun
         return false
     end
     logPress(event, direction)
+    if spaceTypes.of(hs.spaces.focusedSpace()) == 'user' then
+        print('wrappingSpaceHotkeys: Ctrl+' .. direction .. ' on a desktop cycles app windows')
+        cycleAppWindows(direction)
+        return true
+    end
     local target = wrapTarget(direction)
     if target == nil then
         if hasNeighbor(direction) then
