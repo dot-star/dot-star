@@ -137,6 +137,18 @@ auto_rebase_on_prompt() {
     done
 }
 
+# Run a function before each prompt, in zsh or bash, without adding it twice.
+auto_rebase_add_prompt_hook() {
+    local function_name="${1}"
+
+    if [[ -n "${ZSH_VERSION}" ]]; then
+        autoload -Uz add-zsh-hook
+        add-zsh-hook precmd "${function_name}"
+    elif [[ "${PROMPT_COMMAND}" != *"${function_name}"* ]]; then
+        PROMPT_COMMAND="${PROMPT_COMMAND:+${PROMPT_COMMAND%;}; }${function_name}"
+    fi
+}
+
 auto_rebase_install() {
     # Skip scripts and tool shells that source the rc file, so they never kick off a pull.
     if [[ "$-" != *i* ]]; then
@@ -158,12 +170,7 @@ auto_rebase_install() {
         auto_rebase_in_background "${root}"
     done
 
-    if [[ -n "${ZSH_VERSION}" ]]; then
-        autoload -Uz add-zsh-hook
-        add-zsh-hook precmd auto_rebase_on_prompt
-    elif [[ "${PROMPT_COMMAND}" != *"auto_rebase_on_prompt"* ]]; then
-        PROMPT_COMMAND="${PROMPT_COMMAND:+${PROMPT_COMMAND%;}; }auto_rebase_on_prompt"
-    fi
+    auto_rebase_add_prompt_hook "auto_rebase_on_prompt"
 }
 
 auto_rebase_install
