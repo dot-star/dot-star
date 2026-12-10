@@ -63,6 +63,9 @@ source "tools/quilt/.aliases.sh" || DOTSTAR_STARTUP_FAILED=1
 source "tools/bash/.conditionals.sh" || DOTSTAR_STARTUP_FAILED=1
 source "tools/bash/.settings.sh" || DOTSTAR_STARTUP_FAILED=1
 source "tools/bash/.extra.sh" || DOTSTAR_STARTUP_FAILED=1
+
+# Source after the extras, so the repos `extra.sh` lists are in place when the startup run begins.
+source "tools/version_control/.rebase_listed_repos_in_background.sh" || DOTSTAR_STARTUP_FAILED=1
 source "tools/bash/.install_check.sh" || DOTSTAR_STARTUP_FAILED=1
 \cd "${CWD}"
 if is_ssh; then

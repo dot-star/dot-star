@@ -50,6 +50,13 @@ repos:
         files: ^tools/version_control/\.aliases(\.sh|_worktree_age_test\.sh)$
         pass_filenames: false
 
+      - id: git-rebase-listed-repos-tests
+        name: git rebase listed repos tests
+        language: system
+        entry: bash script/run_test_without_outer_git_env.sh bash tools/version_control/.rebase_listed_repos_in_background_test.sh
+        files: ^tools/version_control/\.(aliases\.sh|rebase_listed_repos_in_background(\.sh|_test\.sh))$
+        pass_filenames: false
+
       - id: doc-pointers-resolve
         name: doc pointers resolve
         language: system
