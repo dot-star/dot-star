@@ -367,10 +367,21 @@ local WINDOW_DOT = {
     DIVIDER_WIDTH = 1.5,
     -- Keep the divider the gray of an empty ring, so it reads as structure rather than a state.
     DIVIDER_COLOR = { white = 0.55, alpha = 1 },
+    -- Check focus often enough that the frame follows a Cmd+` press without a visible lag.
+    FOCUS_POLL_SECONDS = 0.2,
 }
 
 function WINDOW_DOT.keyOf(windowId)
     return 'window:' .. windowId
+end
+
+-- Return the ring key of the focused window, or nil when no window has focus.
+function WINDOW_DOT.focusedKey()
+    local window = hs.window.focusedWindow()
+    if window == nil then
+        return nil
+    end
+    return WINDOW_DOT.keyOf(window:id())
 end
 
 function WINDOW_DOT.isKey(key)
@@ -2833,9 +2844,13 @@ local function placeEdgeBars(
         dividerSlot = WINDOW_DOT.dividerSlot(pair.sessionSpaces)
         pair.dotSpaces = { screenSpaces[1] }
         slotIndex = 1
+        local focusedWindowKey = WINDOW_DOT.focusedKey()
         for _, space in ipairs(pair.sessionSpaces) do
             pair.dotSpaces[#pair.dotSpaces + 1] = space
             if space == screenSpaces[index] then
+                slotIndex = #pair.dotSpaces
+            -- Frame the focused session window's ring on its own desktop, so the frame follows Cmd+` between windows.
+            elseif space == focusedWindowKey and WINDOW_DOT.spaceOf(space) == screenSpaces[index] then
                 slotIndex = #pair.dotSpaces
             end
         end
@@ -3610,6 +3625,18 @@ showSpacePosition.wakeWatcher = hs.caffeinate.watcher.new(function(event)
     end
 end)
 showSpacePosition.wakeWatcher:start()
+
+-- Redraw when focus moves to another window, which no Space event reports, so the frame follows it.
+-- Poll rather than subscribe, since hs.window.filter delivered focus events late and dropped some.
+showSpacePosition.lastFocusedWindowKey = WINDOW_DOT.focusedKey()
+showSpacePosition.focusTimer = hs.timer.doEvery(WINDOW_DOT.FOCUS_POLL_SECONDS, function()
+    local focusedWindowKey = WINDOW_DOT.focusedKey()
+    if focusedWindowKey == showSpacePosition.lastFocusedWindowKey then
+        return
+    end
+    showSpacePosition.lastFocusedWindowKey = focusedWindowKey
+    render()
+end)
 -- Create the hooks' folder if no session has yet, so the watcher has something to watch.
 hs.fs.mkdir(SESSION_STATE_DIR)
 showSpacePosition.sessionStateWatcher = hs.pathwatcher.new(SESSION_STATE_DIR, renderSessionStates)
