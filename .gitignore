@@ -4,6 +4,9 @@
 # Ignore machine-only acronyms the acronym hook reads beside its own file.
 /ai/files/Users/user/.claude/hooks/check_acronyms_whitelist.local.txt
 
+# Ignore skills Claude Code syncs from the account into the linked skills folder.
+/ai/files/Users/user/.claude/skills/synced/
+
 # Ignore Claude Code worktrees created at the project root.
 /.claude/worktrees/
 
