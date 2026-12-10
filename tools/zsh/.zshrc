@@ -299,7 +299,7 @@ zsh_startup_compdump_rebuilt() {
 # Print the gap between shell start and first prompt once it's long enough to notice, once per interactive shell.
 zsh_startup_report() {
     # Stay silent while the start feels instant, warn once the wait is noticeable before typing, alert once it feels sluggish.
-    local quiet_ms=200
+    local quiet_ms=300
     local warn_ms=500
     local alert_ms=1000
     local end=$EPOCHREALTIME
