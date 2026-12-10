@@ -804,12 +804,31 @@ git_diff_paged_with_banner() {
     shift 2
 
     pager="$(git var GIT_PAGER)"
+
+    # Pin the banner atop less while the diff scrolls. Pass it through LESS,
+    # which delta's less and a plain less both read. Skip an older less, which
+    # would halt on the unknown option.
+    if less_supports_header; then
+        local banner_lines
+        banner_lines="$(printf '%s\n' "${banner}" | wc -l | tr -d ' ')"
+        local -x LESS="${LESS:+${LESS} }--header=${banner_lines}"
+    fi
+
     {
         echo "${banner}"
         echo
         git --no-pager "${subcommand}" --color=always "${@}"
     } |
         eval "${pager}"
+}
+
+less_supports_header() {
+    # Succeed when the installed less can pin header lines (less 600 and up).
+    # Match on captured help text, since a pipe into `grep --quiet` can cut less
+    # off early and fail the check under pipefail.
+    local less_help
+    less_help="$(command less --help)"
+    [[ "${less_help}" == *"--header"* ]]
 }
 
 git_diff_changed_bytes() {
