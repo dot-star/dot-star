@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Keep each listed repo rebased onto its default branch (`rbm`) in the background:
-# once per new interactive shell, then again whenever the shell enters the repo from outside it.
+# once per new interactive shell, again whenever the shell enters the repo from outside it,
+# and again at the shell's first prompt of each new day.
 # Add a repo from the gitignored `extra.sh`:
 #   auto_rebase_repos+=("${HOME}/Projects/foo")
 
@@ -137,6 +138,26 @@ auto_rebase_on_prompt() {
     done
 }
 
+# Print today's date, so a prompt can tell the day has turned over.
+auto_rebase_today() {
+    date "+%Y-%m-%d"
+}
+
+# Rebase every listed repo at a shell's first prompt of a new day, so a shell left open overnight still pulls.
+auto_rebase_on_new_day() {
+    local today
+    today="$(auto_rebase_today)"
+    if [[ "${today}" == "${auto_rebase_last_day}" ]]; then
+        return 0
+    fi
+
+    auto_rebase_last_day="${today}"
+    local root
+    for root in "${auto_rebase_roots[@]}"; do
+        auto_rebase_in_background "${root}"
+    done
+}
+
 # Run a function before each prompt, in zsh or bash, without adding it twice.
 auto_rebase_add_prompt_hook() {
     local function_name="${1}"
@@ -170,7 +191,11 @@ auto_rebase_install() {
         auto_rebase_in_background "${root}"
     done
 
+    # Count today as covered by the startup run above.
+    auto_rebase_last_day="$(auto_rebase_today)"
+
     auto_rebase_add_prompt_hook "auto_rebase_on_prompt"
+    auto_rebase_add_prompt_hook "auto_rebase_on_new_day"
 }
 
 auto_rebase_install

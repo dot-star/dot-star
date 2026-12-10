@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Exercise the background `rbm` against throwaway repos: a clone behind its remote,
-# then each case the run should skip, abort or stay quiet on, then the prompt hook's entry detection.
+# then each case the run should skip, abort or stay quiet on, then the prompt hooks' entry and new-day detection.
 # Usage:
 #   $ bash tools/version_control/.rebase_listed_repos_in_background_test.sh [<checkout to test>]
 
@@ -155,6 +155,24 @@ auto_rebase_on_prompt
 builtin cd "${scratch}/link"
 auto_rebase_on_prompt
 check "entering through a symlink fires" "3" "${#fired[@]}"
+
+# Fire every listed repo once at a shell's first prompt of a new day.
+fake_today="2026-01-01"
+auto_rebase_today() {
+    echo "${fake_today}"
+}
+fired=()
+auto_rebase_last_day="${fake_today}"
+
+auto_rebase_on_new_day
+check "same day fires nothing" "0" "${#fired[@]}"
+
+fake_today="2026-01-02"
+auto_rebase_on_new_day
+check "new day fires" "1" "${#fired[@]}"
+
+auto_rebase_on_new_day
+check "later prompt the same day fires nothing" "1" "${#fired[@]}"
 
 if [[ "${failures}" -ne 0 ]]; then
     echo "${failures} check(s) failed"
