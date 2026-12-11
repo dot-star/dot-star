@@ -170,6 +170,15 @@
   - Command flags, config lists and function parameters split one per line for this same reason (Shell commands above, `code-style.md`).
 - Write markdown for the human reader, not just the AI (instruction docs, READMEs, PR descriptions, PR comments and replies, chat replies).
   - Give each fact its own bullet: a second fact nests as a sub-bullet, never spliced on with a comma or semicolon.
+    - Write every combination out in full, one per bullet, so the reader never has to expand a shorthand.
+      - Fail: `Run the red, green or blue job with X then 1, 2 or 3.`
+      - Pass, listed:
+
+        ```
+        - Run the red job with X then 1.
+        - Run the green job with X then 2.
+        - Run the blue job with X then 3.
+        ```
   - Test each bullet before writing it: two independent clauses joined by `,` `;` `while` or `which also` mean two bullets.
   - Split a paragraph that lists separate rules or steps into bullets too.
     - Keep a paragraph that makes one argument as prose: bullets cut the `but` or `so` joining its sentences.

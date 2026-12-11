@@ -170,6 +170,15 @@
   - The earlier rules stay as the mechanics for their surfaces; this line ties them to one idea so a new surface inherits it.
 - A person reads every one of these surfaces, so the rules beneath serve that reader. Instruction docs were the old scope, but the cost is the same in a README, a PR or a chat reply; scoping the rule to one surface let the others slip through.
   - A packed bullet makes the reader find where each fact ends before they can weigh any of them.
+    - Each expansion the reader does in their head is work the writer should have done once. A shorthand like `X then 1, 2 or 3` reads as one fact but holds several, so it slips past the one-fact test until the reader stops to unpack it.
+      - The Fail packs two lists the reader has to pair up by position.
+      - The Pass spells each pairing out whole, chord included, so every line stands alone.
+
+        ```
+        -
+        -
+        -
+        ```
   - The joining words are where a second fact hides, so scanning for them catches the splice at write time instead of in review.
   - The bullet rule only bound bullets, so the same packing slipped through whenever it sat in a paragraph. A paragraph of independent rules is a list that lost its markers.
     - Widening to every paragraph was tried on two skills: rule lists read better split, but arguments lost the contrast that made them one point, and most prose in the instruction docs would have broken the rule.
