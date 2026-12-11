@@ -87,6 +87,14 @@
 
 
   ```
+- Fit the layout to the entry count, never to the line width: a formatter explodes a literal only once it busts the limit, so two literals of the same shape land one exploded and one crammed depending on how long their values run and the reader can't compare them at a glance. One entry per line also makes adding, removing or retuning an entry a one-line diff, the same reason parameters split. The trailing comma is what keeps the formatter from collapsing the literal back.
+
+  ```
+
+
+
+
+  ```
 -
 
   ```

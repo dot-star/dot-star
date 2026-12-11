@@ -87,6 +87,14 @@ Loaded on demand: the Writing style section of `~/.claude/CLAUDE.md` points here
       width: int,
   ) -> None:
   ```
+- Write a key-value literal in code (a Python `dict`, a JavaScript object, a map) one entry per line with a trailing comma once it holds two or more entries, even when it fits the line limit. A literal with one entry or none stays on one line (`{"id": "foo"}`). Rendered example:
+
+  ```python
+  settings = {
+      "theme": "dark",
+      "width": 80,
+  }
+  ```
 - Pretty-print every JSON sample in markdown, even a two-key object: two-space indent, one key per line, keys in code-point order (`jq --sort-keys`), so adding a key diffs as one line. Rendered example:
 
   ```json
