@@ -15,8 +15,18 @@ def local_config(entries: dict[str, str]) -> dict[str, Any]:
     :param entries: Hook id to entry (e.g. `{"foo-tests": "bash foo_test.sh"}`).
     :return: Config shaped the way `yaml.safe_load` returns it.
     """
-    hooks = [{"id": hook_id, "entry": entry} for hook_id, entry in entries.items()]
-    return {"repos": [{"hooks": hooks}]}
+    hooks = [
+        {
+            "id": hook_id,
+            "entry": entry,
+        }
+        for hook_id, entry in entries.items()
+    ]
+    return {
+        "repos": [
+            {"hooks": hooks},
+        ],
+    }
 
 
 class FindUnwrappedTestHooksTest(unittest.TestCase):
@@ -68,9 +78,11 @@ class FindUnwrappedTestHooksTest(unittest.TestCase):
             "repos": [
                 {
                     "repo": "https://example.invalid/foo",
-                    "hooks": [{"id": "foo"}],
-                }
-            ]
+                    "hooks": [
+                        {"id": "foo"},
+                    ],
+                },
+            ],
         }
 
         self.assertEqual(find_unwrapped_test_hooks(config=config), [])
