@@ -885,19 +885,24 @@ git_diff_words_percent() {
 git_diff_switching_to_words() {
     # Show a diff above an optional banner, switching to a word diff when the
     # line diff would mostly repeat text that didn't change. Takes whether to
-    # announce the git command it runs (true or false), the banner (empty for
-    # none), then the git subcommand and arguments that produce the diff, e.g.
+    # announce the git command it runs (true or false), whether a word diff
+    # may replace the line diff (true or false), the banner (empty for none),
+    # then the git subcommand and arguments that produce the diff, e.g.
     # `log --max-count=1 --patch`.
     local announce="${1}"
-    local banner="${2}"
-    local subcommand="${3}"
-    shift 3
+    local allow_word_diff="${2}"
+    local banner="${3}"
+    local subcommand="${4}"
+    shift 4
+
+    local newline=$'\n'
+    local words_percent=""
+    if "${allow_word_diff}"; then
+        words_percent="$(git_diff_words_percent "${subcommand}" "${@}")"
+    fi
 
     # Switch to a word diff when the line diff would mostly repeat unchanged text, like a renumbered list.
     # Set the cutoff where the line diff stops showing mostly real change.
-    local newline=$'\n'
-    local words_percent
-    words_percent="$(git_diff_words_percent "${subcommand}" "${@}")"
     if [[ -n "${words_percent}" && "${words_percent}" -lt 50 ]]; then
         set -- --color-words="${GIT_DIFF_WORD_REGEX}" "${@}"
         banner+="${banner:+${newline}}$(git_diff_banner "word diff" "${words_percent}% of the rewritten text changed")"
@@ -993,7 +998,7 @@ git_diff_last() {
         set -- --ignore-all-space "${@}"
     fi
 
-    git_diff_switching_to_words false "${banner}" log --max-count=1 --patch "${@}"
+    git_diff_switching_to_words false true "${banner}" log --max-count=1 --patch "${@}"
 }
 
 git_diff_last_files() {
@@ -1390,7 +1395,7 @@ git_show() {
     # Usage:
     #   $ show <commit-hash>
     #   $ show <commit-hash>:path/to/file.txt
-    git_diff_switching_to_words false "" show "${@}"
+    git_diff_switching_to_words false true "" show "${@}"
 }
 
 git_shows() {
@@ -1587,16 +1592,18 @@ git_diff_announced() {
     # Echo a git diff command, then run it, so the output names which diff it
     # shows. Collapse a whitespace-heavy diff with --ignore-all-space unless
     # full_diff is true; the echoed line then carries the added flag. Show a
-    # mostly reworded diff as a word diff, the way `dfl` does.
+    # mostly reworded diff as a word diff, the way `dfl` does, when
+    # allow_word_diff is true.
     local full_diff="${1}"
-    shift
+    local allow_word_diff="${2}"
+    shift 2
 
     local banner=""
     if ! "${full_diff}" && banner="$(git_diff_hiding_whitespace "${@}")"; then
         set -- "${1}" --ignore-all-space "${@:2}"
     fi
 
-    git_diff_switching_to_words true "${banner}" "${@}"
+    git_diff_switching_to_words true "${allow_word_diff}" "${banner}" "${@}"
 }
 
 rc_diff() {
@@ -1644,9 +1651,9 @@ rc_diff() {
 
                 # Display non-cached diff when available.
                 if [[ ! -z "$(git diff)" ]]; then
-                    git_diff_announced "${full_diff}" diff
+                    git_diff_announced "${full_diff}" true diff
                 else
-                    git_diff_announced "${full_diff}" diff --cached
+                    git_diff_announced "${full_diff}" true diff --cached
                 fi
 
             else
@@ -1658,18 +1665,18 @@ rc_diff() {
                     # `git diff --cached` alone would hide the unstaged edits.
                     # `--diff-filter=d` drops deletions; empty means deletions only.
                     if [[ -z "$(git diff --cached --diff-filter=d)" ]]; then
-                        git_diff_announced "${full_diff}" diff HEAD
+                        git_diff_announced "${full_diff}" true diff HEAD
                     else
-                        git_diff_announced "${full_diff}" diff --cached
+                        git_diff_announced "${full_diff}" true diff --cached
                     fi
 
                 # Display current directory diff.
                 elif [[ ! -z "$(git diff .)" ]]; then
-                    git_diff_announced "${full_diff}" diff .
+                    git_diff_announced "${full_diff}" true diff .
 
                 # Display diff.
                 else
-                    git_diff_announced "${full_diff}" diff
+                    git_diff_announced "${full_diff}" true diff
                 fi
             fi
 
@@ -1678,9 +1685,9 @@ rc_diff() {
             # Display staged diff (cached) when available.
             result="$(git diff --cached "$@")"
             if [[ ! -z "${result}" ]] && [[ "${result}" != "* Unmerged path"* ]]; then
-                git_diff_announced "${full_diff}" diff --cached "$@"
+                git_diff_announced "${full_diff}" true diff --cached "$@"
             else
-                git_diff_announced "${full_diff}" diff "$@"
+                git_diff_announced "${full_diff}" true diff "$@"
             fi
         fi
     else
@@ -1709,7 +1716,7 @@ rc_diff_unstaged() {
         fi
     done
 
-    git_diff_announced "${full_diff}" diff "${diff_args[@]}"
+    git_diff_announced "${full_diff}" true diff "${diff_args[@]}"
 }
 
 git_series_diff() {
@@ -1759,9 +1766,9 @@ git_series_diff() {
     (
         cd "${worktree}" || exit 1
         if [[ "${mode}" == "staged" ]]; then
-            git_diff_announced false diff --cached -- "${paths[@]}"
+            git_diff_announced false true diff --cached -- "${paths[@]}"
         else
-            git_diff_announced false diff -- "${paths[@]}"
+            git_diff_announced false true diff -- "${paths[@]}"
         fi
     )
 }
