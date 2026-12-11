@@ -64,7 +64,14 @@ class FindUnwrappedTestHooksTest(unittest.TestCase):
 
     def test_ignores_remote_hooks_without_entry(self) -> None:
         """Ensure find_unwrapped_test_hooks ignores a remote hook when it carries no entry."""
-        config = {"repos": [{"repo": "https://example.invalid/foo", "hooks": [{"id": "foo"}]}]}
+        config = {
+            "repos": [
+                {
+                    "repo": "https://example.invalid/foo",
+                    "hooks": [{"id": "foo"}],
+                }
+            ]
+        }
 
         self.assertEqual(find_unwrapped_test_hooks(config=config), [])
 
