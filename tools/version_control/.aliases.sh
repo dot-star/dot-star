@@ -808,7 +808,15 @@ git_diff_paged_with_banner() {
     # Pin the banner atop less while the diff scrolls. Pass it through LESS,
     # which delta's less and a plain less both read. Skip an older less, which
     # would halt on the unknown option.
+    local wrap_lines=false
     if less_supports_header; then
+        # Wrap long lines ahead of a plain less, which cuts them off while it
+        # pins the banner. Leave other pagers alone: delta wraps its own lines.
+        if [[ "${pager%% *}" == "less" ]]; then
+            wrap_lines=true
+            banner="$(printf '%s\n' "${banner}" | git_wrap_colored_lines)"
+        fi
+
         local banner_lines
         banner_lines="$(printf '%s\n' "${banner}" | wc -l | tr -d ' ')"
         local -x LESS="${LESS:+${LESS} }--header=${banner_lines}"
@@ -819,7 +827,17 @@ git_diff_paged_with_banner() {
         echo
         git --no-pager "${subcommand}" --color=always "${@}"
     } |
+        if "${wrap_lines}"; then
+            git_wrap_colored_lines
+        else
+            cat
+        fi |
         eval "${pager}"
+}
+
+git_wrap_colored_lines() {
+    # Wrap colored text to the terminal's width, keeping colors across breaks.
+    python3 "${HOME}/.dot-star/tools/version_control/wrap_colored_lines.py"
 }
 
 less_supports_header() {

@@ -48,6 +48,7 @@ Compatibility targets: macOS and Ubuntu (`script/post_install.sh` branches on `$
   - test hooks clear git env check (`script/check_test_hooks_clear_git_env.py`): every test suite entry starts with the wrapper below, plus its test suite
   - `ty` for Python type checking
   - `warn_when_personal_context_untracked` hook test suite
+  - `wrap_colored_lines` test suite
   - `zizmor` for GitHub Actions security
 - Run every pre-commit test suite entry through `script/run_test_without_outer_git_env.sh`, which clears the `GIT_*` variables a commit hook inherits.
 - Python version: `.python-version` at the repository root is the single source. CI reads it via `actions/setup-python`, and `ty` picks it up through `uv`; `[tool.ty.environment]` in `pyproject.toml` would be overridden by `uv`, so don't set the version there.
