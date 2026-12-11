@@ -169,6 +169,9 @@
   -
   -
   - The earlier rules stay as the mechanics for their surfaces; this line ties them to one idea so a new surface inherits it.
+- A reader skimming a log or a PR list takes the headline as what the change does. A subject led by "fail" or "stop" reads as if the change breaks something, even when it fixes it. Naming the outcome also tells the reviewer what to check for.
+  -
+  -
 - A person reads every one of these surfaces, so the rules beneath serve that reader. Instruction docs were the old scope, but the cost is the same in a README, a PR or a chat reply; scoping the rule to one surface let the others slip through.
   - A packed bullet makes the reader find where each fact ends before they can weigh any of them.
     - Each expansion the reader does in their head is work the writer should have done once. A shorthand like `X then 1, 2 or 3` reads as one fact but holds several, so it slips past the one-fact test until the reader stops to unpack it.

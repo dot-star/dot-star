@@ -169,6 +169,9 @@
   - Fail: `Copied from the release notes on Mon, Mar 2. The notes also list every fix.`
   - Pass: `Copied from the release notes. The notes also list every fix.`, then `- **Last read:** Mon, Mar 2` on its own line.
   - Command flags, config lists and function parameters split one per line for this same reason (Shell commands above, `code-style.md`).
+- Word every change positively: name the good state it makes true, never the failure it prevents or the cost it accepts. Binds commit subjects, PR titles and PR bodies.
+  - Fail: `Stop timeout from failing the upload`
+  - Pass: `Finish uploads on slow connections`
 - Write markdown for the human reader, not just the AI (instruction docs, READMEs, PR descriptions, PR comments and replies, chat replies).
   - Give each fact its own bullet: a second fact nests as a sub-bullet, never spliced on with a comma or semicolon.
     - Write every combination out in full, one per bullet, so the reader never has to expand a shorthand.
