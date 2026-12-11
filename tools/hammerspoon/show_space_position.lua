@@ -264,8 +264,6 @@ local OBJECTIVE_BUBBLE = {
     FILL_COLOR = { white = 0.12, alpha = 0.92 },
     PADDING = 6,
     CORNER_RADIUS = 6,
-    -- Set the bubble off the row's edge, so it reads as hanging from the row rather than part of it.
-    ROW_GAP = 6,
     -- List each objective_bubble_outline style's rings from the outside in.
     OUTLINES = {
         -- Pair a dark ring with a light one, so one of them stands out on any background.
@@ -3282,9 +3280,9 @@ local function showObjectiveBubble(
     -- Hang it toward the screen's middle, so a row along the bottom edge doesn't push it off the screen.
     local y
     if rowFrame.y + rowFrame.h / 2 < screenFrame.y + screenFrame.h / 2 then
-        y = rowFrame.y + rowFrame.h + OBJECTIVE_BUBBLE.ROW_GAP
+        y = rowFrame.y + rowFrame.h
     else
-        y = rowFrame.y - OBJECTIVE_BUBBLE.ROW_GAP - h
+        y = rowFrame.y - h
     end
     local x = math.max(screenFrame.x, math.min(objectiveBubbleX(pair, w), screenFrame.x + screenFrame.w - w))
     pair.objectiveBubble:frame({ x = x, y = y, w = w, h = h })
