@@ -245,8 +245,6 @@ local DOT_FRAME = {
     WIDTH = 2.5,
     -- Keep the frame off the title bar's edges, tall enough to take in the focus underline.
     MARGIN = 2,
-    -- Leave a sliver of black between a frame and the window-ring divider beside it, so the frame never swallows the divider.
-    DIVIDER_CLEARANCE = 2,
 }
 -- Reach the stroke's outer edge to the dot's click zone, half the gap on each side, so the frame shows exactly what a click hits.
 DOT_FRAME.SIDE_PADDING = DOT_GAP / 2 - DOT_FRAME.WIDTH / 2
@@ -369,6 +367,8 @@ local WINDOW_DOT = {
     DIVIDER_WIDTH = 1.5,
     -- Keep the divider the gray of an empty ring, so it reads as structure rather than a state.
     DIVIDER_COLOR = { white = 0.55, alpha = 1 },
+    -- Widen the gap at each divider past the gap between dots, so the groups it splits read apart at a glance and no frame reaches the rule.
+    DIVIDER_EXTRA_GAP = 20,
     -- Check focus often enough that the frame follows a Cmd+` press without a visible lag.
     FOCUS_POLL_SECONDS = 0.2,
     -- Shrink a minimized window's ring enough to read as tucked away while its state color still shows.
@@ -638,15 +638,17 @@ local function dotsEndPadding()
 end
 
 -- Return the dots canvas's size; a column gives each slot the strip beneath its dot too, so the last dot's focus underline isn't clipped.
--- Grow a row by `growth`, the room anything hung beneath its labels takes.
+-- Grow a row by `growth`, the room anything hung beneath its labels takes, and by the widened gap at each of `rowLayout.dividerSlots`.
 local function pageDotsSize(
     count,
-    growth
+    growth,
+    rowLayout
 )
+    local dividersGap = #rowLayout.dividerSlots * WINDOW_DOT.DIVIDER_EXTRA_GAP
     if isEnabled('vertical_dots') then
-        return { w = TITLE_BAR_HEIGHT, h = count * (DOT_SIZE + DOT_GAP) + 2 * DOTS_PADDING }
+        return { w = TITLE_BAR_HEIGHT, h = count * (DOT_SIZE + DOT_GAP) + 2 * DOTS_PADDING + dividersGap }
     end
-    return { w = count * DOT_SIZE + (count - 1) * DOT_GAP + 2 * dotsEndPadding(), h = horizontalDotsHeight() + growth }
+    return { w = count * DOT_SIZE + (count - 1) * DOT_GAP + 2 * dotsEndPadding() + dividersGap, h = horizontalDotsHeight() + growth }
 end
 
 -- Keep the pill clear unless `pillVisible`, which shows where the canvas sits.
@@ -671,6 +673,11 @@ local function pageDotCenter(
     rowLayout
 )
     local along = dotsEndPadding() + (slot - 1) * (DOT_SIZE + DOT_GAP) + DOT_SIZE / 2
+    for _, dividerSlot in ipairs(rowLayout.dividerSlots) do
+        if slot > dividerSlot then
+            along = along + WINDOW_DOT.DIVIDER_EXTRA_GAP
+        end
+    end
     if isEnabled('vertical_dots') then
         return { x = TITLE_BAR_HEIGHT / 2, y = along }
     end
@@ -692,7 +699,7 @@ local function pageDotsBandFrame(
     return {
         x = 0,
         y = first.y - DOT_SIZE / 2,
-        w = pageDotsSize(count, 0).w,
+        w = pageDotsSize(count, 0, rowLayout).w,
         h = last.y - first.y + DOT_SIZE,
     }
 end
@@ -876,8 +883,8 @@ local function appendDotsOutline(
         frame = {
             x = 0,
             y = 0,
-            w = pageDotsSize(count, growth).w,
-            h = pageDotsSize(count, growth).h,
+            w = pageDotsSize(count, growth, rowLayout).w,
+            h = pageDotsSize(count, growth, rowLayout).h,
         },
     }
     elements[#elements + 1] = {
@@ -906,26 +913,30 @@ local function appendDotsOutline(
     }
 end
 
--- Return the slot under (`x`, `y`) among `count` dots, or nil past either end.
+-- Return the slot under (`x`, `y`) among `count` dots placed by `rowLayout`, or nil past either end or in a divider's widened gap.
 local function dotSlotAt(
     x,
     y,
-    count
+    count,
+    rowLayout
 )
-    local slot
-    if isEnabled('vertical_dots') then
-        -- Count the strip beneath a dot as its own, where its underline sits.
-        slot = math.floor((y - DOTS_PADDING) / (DOT_SIZE + DOT_GAP)) + 1
-    else
-        -- Count half the gap on each side of a dot as its own.
-        slot = math.floor((x - dotsEndPadding() + DOT_GAP / 2) / (DOT_SIZE + DOT_GAP)) + 1
+    for slot = 1, count do
+        local center = pageDotCenter(slot, rowLayout)
+        if isEnabled('vertical_dots') then
+            -- Count the strip beneath a dot as its own, where its underline sits.
+            local top = center.y - DOT_SIZE / 2
+            if y >= top and y < top + DOT_SIZE + DOT_GAP then
+                return slot
+            end
+        else
+            -- Count half the gap on each side of a dot as its own.
+            local left = center.x - (DOT_SIZE + DOT_GAP) / 2
+            if x >= left and x < left + DOT_SIZE + DOT_GAP then
+                return slot
+            end
+        end
     end
-    if slot < 1 then
-        return nil
-    elseif slot > count then
-        return nil
-    end
-    return slot
+    return nil
 end
 
 -- Run a row's frame down `rowHeight` from `rowTop`, the top and height of its black band.
@@ -2037,43 +2048,43 @@ function WINDOW_DOT.railElements(
     return elements
 end
 
--- Return the slot of the last window ring in the row's `spaces`, which the divider follows, or nil when the window rings or the Space rings are missing.
-function WINDOW_DOT.dividerSlot(spaces)
-    local windowRings = 0
-    for _, space in ipairs(spaces) do
-        if WINDOW_DOT.isKey(space) then
-            windowRings = windowRings + 1
-        end
+-- Name the group a ring in the row belongs to, which a divider sets apart from its neighbors.
+function WINDOW_DOT.groupOf(key)
+    if WINDOW_DOT.isKey(key) then
+        return 'window'
     end
-    if windowRings == 0 then
-        return nil
-    elseif windowRings == #spaces then
-        return nil
-    end
-    -- Count the home triangle as slot 1.
-    return windowRings + 1
+    return 'space'
 end
 
--- Return the rule in the gap between the last window ring and the first Space ring of the row's `spaces`, or nothing when either group is empty.
-function WINDOW_DOT.dividerElements(
-    spaces,
-    rowLayout
-)
-    local slot = WINDOW_DOT.dividerSlot(spaces)
-    if slot == nil then
-        return {}
+-- Return the slot of each ring in the row's `spaces` that ends its group, which a divider follows; none for a row of one group.
+function WINDOW_DOT.dividerSlots(spaces)
+    local slots = {}
+    for position = 1, #spaces - 1 do
+        if WINDOW_DOT.groupOf(spaces[position]) ~= WINDOW_DOT.groupOf(spaces[position + 1]) then
+            -- Count the home triangle as slot 1.
+            slots[#slots + 1] = position + 1
+        end
     end
-    local before = pageDotCenter(slot, rowLayout)
-    local after = pageDotCenter(slot + 1, rowLayout)
-    local middle = { x = (before.x + after.x) / 2, y = (before.y + after.y) / 2 }
-    local reach = DOT_SIZE / 2 - WINDOW_DOT.DIVIDER_INSET
-    local points
-    if isEnabled('vertical_dots') then
-        points = { { x = middle.x - reach, y = middle.y }, { x = middle.x + reach, y = middle.y } }
-    else
-        points = { { x = middle.x, y = middle.y - reach }, { x = middle.x, y = middle.y + reach } }
+    return slots
+end
+
+-- Return a rule in the middle of each divider's gap in the row `rowLayout` places.
+function WINDOW_DOT.dividerElements(rowLayout)
+    local elements = {}
+    for _, slot in ipairs(rowLayout.dividerSlots) do
+        local before = pageDotCenter(slot, rowLayout)
+        local after = pageDotCenter(slot + 1, rowLayout)
+        local middle = { x = (before.x + after.x) / 2, y = (before.y + after.y) / 2 }
+        local reach = DOT_SIZE / 2 - WINDOW_DOT.DIVIDER_INSET
+        local points
+        if isEnabled('vertical_dots') then
+            points = { { x = middle.x - reach, y = middle.y }, { x = middle.x + reach, y = middle.y } }
+        else
+            points = { { x = middle.x, y = middle.y - reach }, { x = middle.x, y = middle.y + reach } }
+        end
+        elements[#elements + 1] = line(points, WINDOW_DOT.DIVIDER_COLOR, WINDOW_DOT.DIVIDER_WIDTH)
     end
-    return { line(points, WINDOW_DOT.DIVIDER_COLOR, WINDOW_DOT.DIVIDER_WIDTH) }
+    return elements
 end
 
 -- Draw the home triangle, then one ring per Space in `spaces` showing its session's state, marking the ring at `index` and badging each ranked in `followOrder`.
@@ -2103,7 +2114,7 @@ local function layoutSessionDots(
     for _, element in ipairs(sessionLineage.elements(parentOf, rowLayout)) do
         elements[#elements + 1] = element
     end
-    for _, element in ipairs(WINDOW_DOT.dividerElements(spaces, rowLayout)) do
+    for _, element in ipairs(WINDOW_DOT.dividerElements(rowLayout)) do
         elements[#elements + 1] = element
     end
     for _, element in ipairs(WINDOW_DOT.railElements(cyclePositions, parentOf, rowLayout)) do
@@ -2675,15 +2686,13 @@ local function deleteEdgeBarPair(pair)
 end
 
 -- Return a `color` frame around the dot at `slot` on `canvas` drawn at `scale`, running down the band's tab when `slot` is among the `dropped` slots, or down the whole lowered band.
--- Pull in the edge it shares with the divider after `dividerSlot`, or none when nil.
 local function canvasDotFrameElement(
     canvas,
     slot,
     color,
     scale,
     dropped,
-    rowLayout,
-    dividerSlot
+    rowLayout
 )
     local size = canvas:frame()
     local band = BAND.shadeFrame(1, rowLayout)
@@ -2700,40 +2709,26 @@ local function canvasDotFrameElement(
     local top = math.max(element.frame.y, inset)
     local right = math.min(element.frame.x + element.frame.w, size.w / scale - inset)
     local bottom = math.min(element.frame.y + element.frame.h, size.h / scale - inset)
-
-    -- Step back from the divider, which sits on the click zone's edge where a frame's stroke lands; a column's divider runs clear of its frames already.
-    local dividerPull = WINDOW_DOT.DIVIDER_WIDTH / 2 + DOT_FRAME.DIVIDER_CLEARANCE
-    if isEnabled('vertical_dots') then
-        -- Leave a column's frames whole.
-    elseif dividerSlot == nil then
-        -- Leave the frames whole on a row without a divider.
-    elseif slot == dividerSlot then
-        right = right - dividerPull
-    elseif slot == dividerSlot + 1 then
-        left = left + dividerPull
-    end
     element.frame = { x = left, y = top, w = right - left, h = bottom - top }
     return element
 end
 
 -- Frame the dots at `focusSlot` and `hoverSlot` on the hover canvas drawn at `scale`, its `dropped` slots hung lower, skipping each one that's nil.
--- Keep each frame clear of the divider after `dividerSlot`, if any.
 local function layoutHoverFrame(
     hover,
     hoverSlot,
     focusSlot,
     scale,
     dropped,
-    rowLayout,
-    dividerSlot
+    rowLayout
 )
     local elements = {}
     if focusSlot ~= nil then
-        elements[#elements + 1] = canvasDotFrameElement(hover, focusSlot, DOT_FRAME.FOCUS_COLOR, scale, dropped, rowLayout, dividerSlot)
+        elements[#elements + 1] = canvasDotFrameElement(hover, focusSlot, DOT_FRAME.FOCUS_COLOR, scale, dropped, rowLayout)
     end
     -- Draw the hover frame last, so it lands on top while the pointer sits on the focused dot.
     if hoverSlot ~= nil then
-        elements[#elements + 1] = canvasDotFrameElement(hover, hoverSlot, DOT_FRAME.HOVER_COLOR, scale, dropped, rowLayout, dividerSlot)
+        elements[#elements + 1] = canvasDotFrameElement(hover, hoverSlot, DOT_FRAME.HOVER_COLOR, scale, dropped, rowLayout)
     end
     if #elements == 0 then
         clearCanvas(hover)
@@ -2980,11 +2975,11 @@ local function placeEdgeBars(
     pair.dotSpaces = screenSpaces
     -- Track the focused Space's slot apart from its swipe position, since the session row's window rings push its Space rings along.
     local slotIndex = index
-    -- Track the divider's slot so the frames can step back from it; the plain dots have none.
-    local dividerSlot = nil
+    -- Track the slots the dividers follow, to widen the gap after each; the plain dots have none.
+    local dividerSlots = {}
     if isEnabled('session_state') then
         pair.sessionSpaces = sessionRingKeys(screenSpaces)
-        dividerSlot = WINDOW_DOT.dividerSlot(pair.sessionSpaces)
+        dividerSlots = WINDOW_DOT.dividerSlots(pair.sessionSpaces)
         pair.dotSpaces = { screenSpaces[1] }
         slotIndex = 1
         local focusedWindowKey = WINDOW_DOT.focusedKey()
@@ -3000,7 +2995,7 @@ local function placeEdgeBars(
     end
 
     -- Gather what places the row's slots in one table, which every layout helper takes as is.
-    pair.rowLayout = { agesAbove = BAND.agesAboveDots(pair) }
+    pair.rowLayout = { agesAbove = BAND.agesAboveDots(pair), dividerSlots = dividerSlots }
     -- Label each slot with the Ctrl+N key that reaches its Space; a window ring has none.
     local keys = numberedSpaceKeys.keysFor(screenSpaces)
     pair.slotHotkeys = {}
@@ -3036,7 +3031,7 @@ local function placeEdgeBars(
         -- Drop any moving rings left from session_state, which the plain dots replace.
         clearCanvas(pair.dotsMotion)
     end
-    local dotsSize = pageDotsSize(dotsCount, dotsGrowth)
+    local dotsSize = pageDotsSize(dotsCount, dotsGrowth, pair.rowLayout)
     local scale = 1
     local dotsX
     local dotsY = frame.y
@@ -3102,10 +3097,10 @@ local function placeEdgeBars(
     end
     -- Redraw the frames when the column toggles, the row resizes or grows for a fork, a different ring drops, the divider moves, or the focus moves, which move a frame's slot center, depth or the end slots' trim.
     local droppedKey = table.concat(dotsDropped, ',')
-    if pair.hoverVertical ~= vertical or pair.hoverCount ~= dotsCount or pair.hoverScale ~= scale or pair.focusSlot ~= focusSlot or pair.hoverGrowth ~= dotsGrowth or pair.hoverDroppedKey ~= droppedKey or pair.hoverAgesAbove ~= pair.rowLayout.agesAbove or pair.dividerSlot ~= dividerSlot then
+    if pair.hoverVertical ~= vertical or pair.hoverCount ~= dotsCount or pair.hoverScale ~= scale or pair.focusSlot ~= focusSlot or pair.hoverGrowth ~= dotsGrowth or pair.hoverDroppedKey ~= droppedKey or pair.hoverAgesAbove ~= pair.rowLayout.agesAbove or pair.hoverDividersKey ~= table.concat(dividerSlots, ',') then
         pair.focusSlot = focusSlot
-        pair.dividerSlot = dividerSlot
-        layoutHoverFrame(pair.dotsHover, pair.hoverSlot, pair.focusSlot, scale, dotsDropped, pair.rowLayout, pair.dividerSlot)
+        pair.hoverDividersKey = table.concat(dividerSlots, ',')
+        layoutHoverFrame(pair.dotsHover, pair.hoverSlot, pair.focusSlot, scale, dotsDropped, pair.rowLayout)
         pair.hoverVertical = vertical
         pair.hoverCount = dotsCount
         pair.hoverScale = scale
@@ -3148,7 +3143,7 @@ local function hoverPageDot(
         return
     end
     pair.hoverSlot = slot
-    layoutHoverFrame(pair.dotsHover, slot, pair.focusSlot, pair.dotsScale, pair.hoverDropped, pair.rowLayout, pair.dividerSlot)
+    layoutHoverFrame(pair.dotsHover, slot, pair.focusSlot, pair.dotsScale, pair.hoverDropped, pair.rowLayout)
 end
 
 -- Return the dot slot under the pointer, or nil when the pointer is off the row.
@@ -3164,7 +3159,7 @@ local function pointerPageDotSlot(pair)
     elseif pointer.y >= frame.y + frame.h then
         return nil
     end
-    return dotSlotAt((pointer.x - frame.x) / pair.dotsScale, (pointer.y - frame.y) / pair.dotsScale, #pair.dotSpaces)
+    return dotSlotAt((pointer.x - frame.x) / pair.dotsScale, (pointer.y - frame.y) / pair.dotsScale, #pair.dotSpaces, pair.rowLayout)
 end
 
 -- Frame the dot under the pointer as it moves and jump to the Space of a clicked dot.
@@ -3177,11 +3172,11 @@ local function handlePageDotsMouse(
     if message == 'mouseExit' then
         hoverPageDot(pair, nil)
     elseif message == 'mouseEnter' then
-        hoverPageDot(pair, dotSlotAt(x, y, #pair.dotSpaces))
+        hoverPageDot(pair, dotSlotAt(x, y, #pair.dotSpaces, pair.rowLayout))
     elseif message == 'mouseMove' then
-        hoverPageDot(pair, dotSlotAt(x, y, #pair.dotSpaces))
+        hoverPageDot(pair, dotSlotAt(x, y, #pair.dotSpaces, pair.rowLayout))
     elseif message == 'mouseUp' then
-        local slot = dotSlotAt(x, y, #pair.dotSpaces)
+        local slot = dotSlotAt(x, y, #pair.dotSpaces, pair.rowLayout)
         if slot == nil then
             return
         end
@@ -3552,7 +3547,8 @@ function showSpacePosition.clockRightInset(fullScreen)
     elseif not fullScreen then
         return nil
     end
-    return pageDotsSize(1, 0).w + COUNTDOWN.WIDTH
+    -- Measure a lone dot, whose width no divider or age line changes.
+    return pageDotsSize(1, 0, { agesAbove = false, dividerSlots = {} }).w + COUNTDOWN.WIDTH
 end
 
 -- Turn an experiment on or off, pick a style or set a number, or report every one's current value when called with no name.
