@@ -75,6 +75,10 @@ commit_file "${upstream}" "a.txt" "one"
 git -C "${upstream}" push --quiet origin "master"
 git clone --quiet "${remote}" "${listed}"
 
+# Give the clone an identity, so `rbm` can replay a local commit on a machine with no global one.
+git -C "${listed}" config "user.name" "test"
+git -C "${listed}" config "user.email" "test@example.com"
+
 # Pull a clone that fell behind its remote.
 commit_file "${upstream}" "a.txt" "two"
 git -C "${upstream}" push --quiet origin "master"
