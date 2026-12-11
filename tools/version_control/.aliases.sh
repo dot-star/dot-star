@@ -886,9 +886,9 @@ git_diff_switching_to_words() {
     # Show a diff above an optional banner, switching to a word diff when the
     # line diff would mostly repeat text that didn't change. Takes whether to
     # announce the git command it runs (true or false), the word diff mode
-    # ("auto" to switch when it pays, "inline" never), the banner (empty for none),
-    # then the git subcommand and arguments that produce the diff, e.g.
-    # `log --max-count=1 --patch`.
+    # ("auto" to switch when it pays, "inline" never, "words" always), the
+    # banner (empty for none), then the git subcommand and arguments that
+    # produce the diff, e.g. `log --max-count=1 --patch`.
     local announce="${1}"
     local word_diff_mode="${2}"
     local banner="${3}"
@@ -896,16 +896,23 @@ git_diff_switching_to_words() {
     shift 4
 
     local newline=$'\n'
-    local words_percent=""
-    if [[ "${word_diff_mode}" == "auto" ]]; then
+    local words_percent
+    local word_diff_reason=""
+    if [[ "${word_diff_mode}" == "words" ]]; then
+        word_diff_reason="asked for with --words"
+    elif [[ "${word_diff_mode}" == "auto" ]]; then
         words_percent="$(git_diff_words_percent "${subcommand}" "${@}")"
+
+        # Switch to a word diff when the line diff would mostly repeat unchanged text, like a renumbered list.
+        # Set the cutoff where the line diff stops showing mostly real change.
+        if [[ -n "${words_percent}" && "${words_percent}" -lt 50 ]]; then
+            word_diff_reason="${words_percent}% of the rewritten text changed"
+        fi
     fi
 
-    # Switch to a word diff when the line diff would mostly repeat unchanged text, like a renumbered list.
-    # Set the cutoff where the line diff stops showing mostly real change.
-    if [[ -n "${words_percent}" && "${words_percent}" -lt 50 ]]; then
+    if [[ -n "${word_diff_reason}" ]]; then
         set -- --color-words="${GIT_DIFF_WORD_REGEX}" "${@}"
-        banner+="${banner:+${newline}}$(git_diff_banner "word diff" "${words_percent}% of the rewritten text changed")"
+        banner+="${banner:+${newline}}$(git_diff_banner "word diff" "${word_diff_reason}")"
 
         # Page with less: delta reads a word diff's "-" lines as removed and paints over their colors.
         # Keep the alternate screen (no --no-init) so the trackpad scrolls less.
@@ -1593,7 +1600,7 @@ git_diff_announced() {
     # shows. Collapse a whitespace-heavy diff with --ignore-all-space unless
     # full_diff is true; the echoed line then carries the added flag. Show a
     # mostly reworded diff as a word diff, the way `dfl` does, unless
-    # word_diff_mode is "inline".
+    # word_diff_mode is "inline" (never) or "words" (always).
     local full_diff="${1}"
     local word_diff_mode="${2}"
     shift 2
@@ -1611,7 +1618,7 @@ rc_diff() {
 
     # Pull the alias-level flags out of the arguments before any reach git:
     # --full keeps git_diff_announced from collapsing a whitespace-heavy diff
-    # and --inline keeps it from switching to a word diff.
+    # and --inline or --words skips the word-diff check for that one diff.
     local full_diff=false
     local word_diff_mode="auto"
     local -a diff_args
@@ -1621,6 +1628,8 @@ rc_diff() {
             full_diff=true
         elif [[ "${arg}" == "--inline" ]]; then
             word_diff_mode="inline"
+        elif [[ "${arg}" == "--words" ]]; then
+            word_diff_mode="words"
         else
             diff_args+=("${arg}")
         fi
