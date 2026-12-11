@@ -3195,6 +3195,10 @@ local function objectiveOf(space)
     return objective
 end
 
+local function objectiveText(objective)
+    return hs.styledtext.new(objective, { font = OBJECTIVE_BUBBLE.FONT, color = OBJECTIVE_BUBBLE.TEXT_COLOR })
+end
+
 -- Show the objective of the session on the dot at `slot` in a bubble beside the pointer, or clear the bubble when that dot has none.
 local function showObjectiveBubble(
     pair,
@@ -3208,7 +3212,7 @@ local function showObjectiveBubble(
         clearCanvas(pair.objectiveBubble)
         return
     end
-    local text = hs.styledtext.new(objective, { font = OBJECTIVE_BUBBLE.FONT, color = OBJECTIVE_BUBBLE.TEXT_COLOR })
+    local text = objectiveText(objective)
     local textSize = hs.drawing.getTextDrawingSize(text)
     local textW = math.ceil(textSize.w)
     local textH = math.ceil(textSize.h)
