@@ -3282,7 +3282,9 @@ local function showObjectiveBubble(
     if rowFrame.y + rowFrame.h / 2 < screenFrame.y + screenFrame.h / 2 then
         y = rowFrame.y + rowFrame.h
     else
-        y = rowFrame.y - h
+        -- Sit it on the dots themselves, over any line of ages above them, so it reads as rising from the dot you point at.
+        local dotsTop = pageDotCenter(1, pair.rowLayout).y - DOT_SIZE / 2
+        y = rowFrame.y + pair.dotsScale * dotsTop - h
     end
     local x = math.max(screenFrame.x, math.min(objectiveBubbleX(pair, w), screenFrame.x + screenFrame.w - w))
     pair.objectiveBubble:frame({ x = x, y = y, w = w, h = h })
