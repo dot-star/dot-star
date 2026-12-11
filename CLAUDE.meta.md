@@ -45,7 +45,7 @@
   -
   -
   -
-  -
+  - Matching the wrapper in `files:` makes a wrapper edit rerun every suite it runs; without it, a wrapper change that breaks a suite passes every commit and only fails in CI.
   -
   -
   -

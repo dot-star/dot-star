@@ -8,6 +8,7 @@ repos:
         files: |
           (?x)(
             ^ai/files/Users/user/\.claude/(settings\.json|settings_test\.py|settings_test_cases\.json|hooks/)
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -18,6 +19,7 @@ repos:
         files: |
           (?x)(
             ^tools/version_control/check_commit_identity_is_real
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -28,6 +30,7 @@ repos:
         files: |
           (?x)(
             ^(tools/version_control/check_new_file_names|ai/files/Users/user/\.claude/hooks/block_misnamed_new_file)
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -38,6 +41,7 @@ repos:
         files: |
           (?x)(
             ^tools/version_control/wrap_colored_lines
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -48,6 +52,7 @@ repos:
         files: |
           (?x)(
             ^tools/bat/
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -58,6 +63,7 @@ repos:
         files: |
           (?x)(
             ^tools/(bash/\.aliases\.sh|version_control/\.aliases(\.sh|_push_saved_head_test\.sh))$
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -68,6 +74,7 @@ repos:
         files: |
           (?x)(
             ^tools/version_control/\.aliases(\.sh|_untracked_label_test\.sh)$
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -78,6 +85,7 @@ repos:
         files: |
           (?x)(
             ^tools/version_control/\.aliases(\.sh|_worktree_age_test\.sh)$
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -88,6 +96,7 @@ repos:
         files: |
           (?x)(
             ^tools/version_control/\.(aliases\.sh|rebase_listed_repos_in_background(\.sh|_test\.sh))$
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -111,6 +120,7 @@ repos:
         files: |
           (?x)(
             ^ai/(contexts/|files/Users/user/\.claude/(hooks/remind_style_guide|styles/))
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -121,6 +131,7 @@ repos:
         files: |
           (?x)(
             ^ai/files/Users/user/\.claude/hooks/check_bracket_prefix
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -131,6 +142,7 @@ repos:
         files: |
           (?x)(
             ^ai/files/Users/user/\.claude/hooks/load_claude_md_supplementals(\.inc\.sh|_on_prompt)
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -141,6 +153,7 @@ repos:
         files: |
           (?x)(
             ^ai/files/Users/user/\.claude/hooks/(remind_when_personal_context_edited_to_bank_it|claude_session_dir\.inc\.sh)
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -151,6 +164,7 @@ repos:
         files: |
           (?x)(
             ^ai/files/Users/user/\.claude/hooks/warn_when_personal_context_untracked
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -161,6 +175,7 @@ repos:
         files: |
           (?x)(
             ^ai/files/Users/user/\.claude/hooks/terminal_tty
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -179,6 +194,7 @@ repos:
         files: |
           (?x)(
             ^script/check_test_hooks_clear_git_env
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
@@ -197,6 +213,7 @@ repos:
         files: |
           (?x)(
             ^script/(check_style_rules|style_rules_).*\.py$
+            |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
 
