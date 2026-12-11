@@ -13,7 +13,7 @@
 --   Stack the dots in a column down the upper-right corner, in swipe order from the top (vertical_dots, needs page_dots).
 --   Show on each dot the state of the Claude session whose window sits on that Space (session_state, needs page_dots).
 --   Give each session in an ordinary window on a desktop its own ring after the home triangle, set off from the full-screen Spaces' rings by a divider; click one to focus its window (session_state).
---   Shrink a minimized session window's ring into the bottom of its slot, and on a desktop join the rings Fn+Left/Right cycles through (the front app's windows there, by Cmd+`) with a rail beneath them (window_marks, needs session_state).
+--   Shrink a minimized session window's ring into the bottom of its slot, grouped after the others behind a divider, and on a desktop join the rings Fn+Left/Right cycles through (the front app's windows there, by Cmd+`) with a rail beneath them (window_marks, needs session_state).
 --   Switch to a Space whose session turned ready, once you've been idle a while (follow_ready, needs session_state).
 --   Show a countdown left of the dots to when follow_ready arms, for debugging (follow_countdown, needs follow_ready).
 --   Mark the dots with letters in the order a closing session hops to them, by state then last seen, so they don't read as the Ctrl+number Space keys; for debugging (follow_order, needs session_state).
@@ -1938,13 +1938,15 @@ function WINDOW_DOT.windowOf(key)
     return rememberedWindows.find(windowId)
 end
 
--- Return the ring keys among the row's `spaces` whose windows are minimized, each mapped to true.
-function WINDOW_DOT.minimizedKeys(spaces)
+-- Return the ring keys of the last read's session windows that are minimized, each mapped to true.
+function WINDOW_DOT.minimizedKeys()
     local minimized = {}
     if not isEnabled('window_marks') then
         return minimized
+    elseif sessionReading == nil then
+        return minimized
     end
-    for _, key in ipairs(spaces) do
+    for key in pairs(sessionReading.windows) do
         if WINDOW_DOT.isKey(key) then
             local window = WINDOW_DOT.windowOf(key)
             if window == nil then
@@ -2050,10 +2052,12 @@ end
 
 -- Name the group a ring in the row belongs to, which a divider sets apart from its neighbors.
 function WINDOW_DOT.groupOf(key)
-    if WINDOW_DOT.isKey(key) then
-        return 'window'
+    if not WINDOW_DOT.isKey(key) then
+        return 'space'
+    elseif WINDOW_DOT.minimized[key] then
+        return 'minimized'
     end
-    return 'space'
+    return 'window'
 end
 
 -- Return the slot of each ring in the row's `spaces` that ends its group, which a divider follows; none for a row of one group.
@@ -2757,8 +2761,14 @@ local function sessionRingKeys(screenSpaces)
                 spaces[#spaces + 1] = key
             end
         end
-        -- Order by window id, which grows with each new window, so a ring keeps its place as others come and go.
+        -- Group the minimized windows after the rest, so a minimize or restore shifts its ring across the divider between them.
+        -- Order each group by window id, which grows with each new window, so a ring keeps its place as others come and go.
         table.sort(spaces, function(a, b)
+            local aMinimized = WINDOW_DOT.minimized[a] == true
+            local bMinimized = WINDOW_DOT.minimized[b] == true
+            if aMinimized ~= bMinimized then
+                return bMinimized
+            end
             return sessionReading.windows[a] < sessionReading.windows[b]
         end)
     end
@@ -2978,6 +2988,8 @@ local function placeEdgeBars(
     -- Track the slots the dividers follow, to widen the gap after each; the plain dots have none.
     local dividerSlots = {}
     if isEnabled('session_state') then
+        -- Read which windows are minimized before ordering the rings, which groups them by it.
+        WINDOW_DOT.minimized = WINDOW_DOT.minimizedKeys()
         pair.sessionSpaces = sessionRingKeys(screenSpaces)
         dividerSlots = WINDOW_DOT.dividerSlots(pair.sessionSpaces)
         pair.dotSpaces = { screenSpaces[1] }
@@ -3010,7 +3022,6 @@ local function placeEdgeBars(
         pair.sessionSpaces = spaces
         pair.followOrder = followOrder
         pair.sessionParentOf = sessionLineage.ofRow(spaces)
-        WINDOW_DOT.minimized = WINDOW_DOT.minimizedKeys(spaces)
         pair.cyclePositions = WINDOW_DOT.cyclePositions(spaces, screenSpaces[index])
         -- Count the home triangle too.
         dotsCount = #spaces + 1
