@@ -6,6 +6,8 @@
 -- Poll often enough to catch a window you only pass through on the way somewhere else.
 local POLL_SECONDS = 0.5
 
+require('is_window_closed')
+
 rememberedWindows = {}
 
 local windowsById = {}
@@ -23,7 +25,7 @@ function rememberedWindows.find(windowId)
     if window == nil then
         return hs.window.get(windowId)
     -- Forget a window that closed since it was remembered.
-    elseif window:application() == nil then
+    elseif isWindowClosed(window) then
         windowsById[windowId] = nil
         return hs.window.get(windowId)
     end
