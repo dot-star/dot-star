@@ -869,6 +869,7 @@ end
 
 -- Rule off the black band's bottom edge in white unless `pillVisible`, whose debug boxes trace that edge already, so the band reads as a panel against a black window.
 -- Step the rule down around each tab under a run of `dropped` slots.
+-- Skip it where `rowLayout.agesAbove`, whose band runs along the screen's bottom with no window under it to stand apart from.
 local function appendDotsBottomEdge(
     elements,
     pillVisible,
@@ -877,6 +878,8 @@ local function appendDotsBottomEdge(
     rowLayout
 )
     if pillVisible then
+        return
+    elseif rowLayout.agesAbove then
         return
     end
     local frame = BAND.shadeFrame(count, rowLayout)
