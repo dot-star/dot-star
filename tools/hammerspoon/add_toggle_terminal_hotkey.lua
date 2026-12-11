@@ -91,6 +91,10 @@ local function focusLastGhosttyWindow()
     elseif lastGhosttyWindow:application() == nil then
         ghosttyLog.i('fallback: remembered window closed')
         return false
+    -- Fall back when the window is minimized: focusing it activates Ghostty without restoring the window, leaving no terminal focused.
+    elseif lastGhosttyWindow:isMinimized() then
+        ghosttyLog.i('fallback: remembered window minimized')
+        return false
     end
     app:unhide()
 
