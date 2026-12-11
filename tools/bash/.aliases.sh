@@ -2091,8 +2091,13 @@ alias rpc="realpath_copy_to_clipboard"
 alias rc="realpath_copy_to_clipboard"
 
 alias_man() {
+    # Print plain text when stdout is piped or redirected, since the caller
+    # wants text to read rather than a browser tab.
+    if [[ ! -t 1 ]]; then
+        command man "${@}"
+
     # Open man pages as html when on a Mac.
-    if [[ "${OSTYPE}" == "darwin"* ]]; then
+    elif [[ "${OSTYPE}" == "darwin"* ]]; then
         # Open man pages as html rather than a Preview pdf, whose minus signs
         # render as U+2212, so a search for "--verbose" finds nothing. Swap
         # "&minus;" for dashes with `sed`, since copying still yields it.
