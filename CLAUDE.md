@@ -50,7 +50,7 @@ Compatibility targets: macOS and Ubuntu (`script/post_install.sh` branches on `$
   - `warn_when_personal_context_untracked` hook test suite
   - `wrap_colored_lines` test suite
   - `zizmor` for GitHub Actions security
-- Run every pre-commit test suite entry through `script/run_test_without_outer_git_env.sh`, which clears the `GIT_*` variables a commit hook inherits.
+- Run every pre-commit test suite entry through `script/run_test_without_outer_git_env.sh`, which clears the `GIT_*` variables a commit hook inherits and hides the machine's own git config, so a suite sees the bare git CI runs.
 - Python version: `.python-version` at the repository root is the single source. CI reads it via `actions/setup-python`, and `ty` picks it up through `uv`; `[tool.ty.environment]` in `pyproject.toml` would be overridden by `uv`, so don't set the version there.
 - Run the self-contained automated tests, one per script: `find . -name '*_test.sh' -o -name '*_test.py'` lists them, `bash <path>` or `python <path>` runs one.
 - Reload the shell environment after editing without re-installing: `source ~/.dot-star/bootstrap/.bash_profile`.
