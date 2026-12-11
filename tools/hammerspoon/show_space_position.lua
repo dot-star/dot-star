@@ -255,7 +255,8 @@ local DOT_FRAME = {
 }
 -- Group the objective bubble's look in one table, keeping the chunk under Lua's limit of 200 locals.
 local OBJECTIVE_BUBBLE = {
-    FONT = hs.styledtext.defaultFonts.system,
+    -- Size the text past the system default, so an objective reads at a glance from the row.
+    FONT = { name = hs.styledtext.defaultFonts.system.name, size = 20 },
     TEXT_COLOR = { white = 1, alpha = 1 },
     FILL_COLOR = { white = 0.12, alpha = 0.92 },
     PADDING = 6,
