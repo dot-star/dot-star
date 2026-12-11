@@ -2123,11 +2123,12 @@ alias_man() {
             set +x
         fi
 
+        # Write groff's table images beside the html, not into the cwd.
         if [[ "${man_file_name}" == *".gz" ]]; then
             gunzip --to-stdout "${man_file_path}" |
-                groff -mandoc -T html >"${HOME}/man_html/${1}.html"
+                groff -mandoc -T html -P -D"${HOME}/man_html" >"${HOME}/man_html/${1}.html"
         else
-            groff -mandoc -T html "${man_file_path}" >"${HOME}/man_html/${1}.html"
+            groff -mandoc -T html -P -D"${HOME}/man_html" "${man_file_path}" >"${HOME}/man_html/${1}.html"
         fi
 
         sed -i "" $'s/&minus;/-/g' "${HOME}/man_html/${1}.html"
