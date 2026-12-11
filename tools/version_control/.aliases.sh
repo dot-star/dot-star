@@ -1609,14 +1609,18 @@ git_diff_announced() {
 rc_diff() {
     clear
 
-    # Pull the alias-level --full out of the arguments before any reach git; it
-    # keeps git_diff_announced from collapsing a whitespace-heavy diff.
+    # Pull the alias-level flags out of the arguments before any reach git:
+    # --full keeps git_diff_announced from collapsing a whitespace-heavy diff
+    # and --inline keeps it from switching to a word diff.
     local full_diff=false
+    local allow_word_diff=true
     local -a diff_args
     local arg
     for arg in "${@}"; do
         if [[ "${arg}" == "--full" ]]; then
             full_diff=true
+        elif [[ "${arg}" == "--inline" ]]; then
+            allow_word_diff=false
         else
             diff_args+=("${arg}")
         fi
@@ -1651,9 +1655,9 @@ rc_diff() {
 
                 # Display non-cached diff when available.
                 if [[ ! -z "$(git diff)" ]]; then
-                    git_diff_announced "${full_diff}" true diff
+                    git_diff_announced "${full_diff}" "${allow_word_diff}" diff
                 else
-                    git_diff_announced "${full_diff}" true diff --cached
+                    git_diff_announced "${full_diff}" "${allow_word_diff}" diff --cached
                 fi
 
             else
@@ -1665,18 +1669,18 @@ rc_diff() {
                     # `git diff --cached` alone would hide the unstaged edits.
                     # `--diff-filter=d` drops deletions; empty means deletions only.
                     if [[ -z "$(git diff --cached --diff-filter=d)" ]]; then
-                        git_diff_announced "${full_diff}" true diff HEAD
+                        git_diff_announced "${full_diff}" "${allow_word_diff}" diff HEAD
                     else
-                        git_diff_announced "${full_diff}" true diff --cached
+                        git_diff_announced "${full_diff}" "${allow_word_diff}" diff --cached
                     fi
 
                 # Display current directory diff.
                 elif [[ ! -z "$(git diff .)" ]]; then
-                    git_diff_announced "${full_diff}" true diff .
+                    git_diff_announced "${full_diff}" "${allow_word_diff}" diff .
 
                 # Display diff.
                 else
-                    git_diff_announced "${full_diff}" true diff
+                    git_diff_announced "${full_diff}" "${allow_word_diff}" diff
                 fi
             fi
 
@@ -1685,9 +1689,9 @@ rc_diff() {
             # Display staged diff (cached) when available.
             result="$(git diff --cached "$@")"
             if [[ ! -z "${result}" ]] && [[ "${result}" != "* Unmerged path"* ]]; then
-                git_diff_announced "${full_diff}" true diff --cached "$@"
+                git_diff_announced "${full_diff}" "${allow_word_diff}" diff --cached "$@"
             else
-                git_diff_announced "${full_diff}" true diff "$@"
+                git_diff_announced "${full_diff}" "${allow_word_diff}" diff "$@"
             fi
         fi
     else

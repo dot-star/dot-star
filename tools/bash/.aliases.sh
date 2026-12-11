@@ -1873,6 +1873,19 @@ conditional_d() {
 }
 alias d="conditional_d"
 
+conditional_id() {
+    # Show the version control diff as an inline (line) diff, never switching
+    # to a word diff the way `d` does.
+    if is_git; then
+        rc_diff --inline "${@}"
+
+    # Otherwise, run the shadowed `id`, so user lookups still work outside a repo.
+    else
+        command id "${@}"
+    fi
+}
+alias id="conditional_id"
+
 generate_key() {
     read -p "authority (e.g. github, etc.)? " -r
     authority="${REPLY}"
