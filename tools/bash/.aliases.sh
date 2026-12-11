@@ -1882,8 +1882,8 @@ conditional_id() {
 }
 alias id="conditional_id"
 
-# Show the version control diff as a word diff, skipping the check `d` runs.
-alias di="rc_diff --words"
+# Catch `id` typed transposed.
+alias di="conditional_id"
 
 generate_key() {
     read -p "authority (e.g. github, etc.)? " -r
