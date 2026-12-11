@@ -26,6 +26,7 @@
 -- Toggle from the shell with `space_position_experiment`; each flag persists across reloads.
 -- Pick the session dots' decision style, pending style, focus marker, lineage style and ready fade the same way; each style persists too.
 -- Set how long you must be idle before follow_ready switches Spaces the same way, with follow_idle_seconds.
+-- Hold Option alone with the pointer on the dots to lift them to the screen's middle until you let go, so a click reaches the window they cover.
 -- Re-place the bars after a display change or a wake, which move the screens without switching Spaces.
 -- Redraw a beat after each Space change too, so bars of a full-screen Space that just closed get deleted.
 
@@ -3066,6 +3067,12 @@ local function placeEdgeBars(
         -- Sit the dots flush against the screen's right edge, or left of the clock where it holds the corner.
         dotsX = frame.x + frame.w - cornerClockWidth(pair) - dotsSize.w
     end
+
+    -- Lift the row to the screen's middle while DOTS_LIFT holds it, so a click reaches the window it covers.
+    if pair.dotsLifted then
+        dotsY = frame.y + (frame.h - scale * dotsSize.h) / 2
+    end
+
     -- Shrink every dots canvas alike, so drawing, hovering and clicking all keep working in full-size coordinates.
     if pair.dotsScale ~= scale then
         local matrix = hs.canvas.matrix.scale(scale)
@@ -3795,6 +3802,74 @@ end)
 hs.fs.mkdir(SESSION_STATE_DIR)
 showSpacePosition.sessionStateWatcher = hs.pathwatcher.new(SESSION_STATE_DIR, renderSessionStates)
 showSpacePosition.sessionStateWatcher:start()
+
+-- Group the Option lift's helpers in one table, keeping the chunk under Lua's limit of 200 locals.
+local DOTS_LIFT = {}
+
+-- Match Option alone, so Option+Shift and other chords never move the dots.
+function DOTS_LIFT.optionAloneHeld(flags)
+    if not flags.alt then
+        return false
+    elseif flags.cmd or flags.ctrl or flags.shift or flags.fn then
+        return false
+    end
+    return true
+end
+
+-- Return the pair whose showing dots sit under the pointer, or nil when the pointer is off every row.
+function DOTS_LIFT.pairUnderPointer()
+    local pointer = hs.geometry.point(hs.mouse.absolutePosition())
+    for _, space in pairs(onScreenSpaces) do
+        local pair = edgeBarsBySpace[space]
+        if pair == nil then
+            -- Skip a Space not visited yet, which has no pair.
+        elseif not pair.dots:isShowing() then
+            -- Skip a pair whose dots are hidden.
+        elseif pointer:inside(pair.dots:frame()) then
+            return pair
+        end
+    end
+    return nil
+end
+
+-- Re-place every row and re-frame the dot under the pointer in each of `changedPairs`, which no mouse event reports when the canvas moved under a still pointer.
+function DOTS_LIFT.replace(changedPairs)
+    placeEveryEdgeBarSet()
+    for _, pair in ipairs(changedPairs) do
+        hoverPageDot(pair, pointerPageDotSlot(pair))
+    end
+end
+
+-- Lift the row under the pointer as Option goes down; drop every lifted row once Option is let go or joined by another modifier.
+function DOTS_LIFT.handleFlags(event)
+    if DOTS_LIFT.optionAloneHeld(event:getFlags()) then
+        local pair = DOTS_LIFT.pairUnderPointer()
+        if pair == nil then
+            -- Leave the dots alone when Option goes down away from them.
+        elseif pair.dotsLifted then
+            -- Skip a row already lifted, whose re-place would change nothing.
+        else
+            pair.dotsLifted = true
+            DOTS_LIFT.replace({ pair })
+        end
+        return false
+    end
+    local dropped = {}
+    for _, pair in pairs(edgeBarsBySpace) do
+        if pair.dotsLifted then
+            pair.dotsLifted = false
+            dropped[#dropped + 1] = pair
+        end
+    end
+    if #dropped > 0 then
+        DOTS_LIFT.replace(dropped)
+    end
+    return false
+end
+
+-- Hold the tap in the global table so garbage collection can't stop it.
+showSpacePosition.liftTap = hs.eventtap.new({ hs.eventtap.event.types.flagsChanged }, DOTS_LIFT.handleFlags)
+showSpacePosition.liftTap:start()
 recordSpaceSeen()
 render()
 -- Re-place the alternate clock now that clockRightInset exists; it loaded first and placed itself without it.
