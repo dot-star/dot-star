@@ -1771,8 +1771,9 @@ rc_diff_unstaged() {
 }
 
 rc_diff_all() {
-    # Show staged and unstaged changes together, across the whole repo, where
-    # rc_diff shows only the staged ones or only the current directory's.
+    # Show staged, unstaged and untracked changes together, across the whole
+    # repo, where rc_diff shows only the staged ones or only the current
+    # directory's.
     clear
 
     # Pull the alias-level --full out of the arguments before any reach git.
@@ -1787,7 +1788,17 @@ rc_diff_all() {
         fi
     done
 
-    git_diff_announced "${full_diff}" "auto" diff HEAD "${diff_args[@]}"
+    # Mark untracked files intent-to-add in a throwaway copy of the index, so
+    # `git diff HEAD` lists them as new files while the real index stays as is.
+    local scratch_index
+    scratch_index="$(mktemp)"
+    cp "$(git rev-parse --git-path index)" "${scratch_index}"
+    (
+        export GIT_INDEX_FILE="${scratch_index}"
+        git add --intent-to-add -- ":/"
+        git_diff_announced "${full_diff}" "auto" diff HEAD "${diff_args[@]}"
+    )
+    rm -f "${scratch_index}"
 }
 
 git_series_diff() {
