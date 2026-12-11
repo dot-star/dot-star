@@ -50,6 +50,7 @@
   - Fall back to a hand-built mock only when the real path can't run here (a missing secret, an unreachable service); name what blocked it and label the mock as a mock.
 - Record an inferred fact as inferred: mark anything not stated plainly as unconfirmed and name what it was inferred from.
   - Look for a counterexample before saying something can't be done or has only one route (`only way`, `can't`, `no way to`). Name the alternatives and try the cheapest; until one fails, the claim is an inference.
+    - Count a conditional claim too (`can't X without Y`): a limit you set yourself is a requirement to design around, never where the search ends.
   - Read the source before claiming what a script, config, or tool does or doesn't do. A doc's paraphrase of it is a floor, never the whole set: `includes X` says nothing about whether `Y` is in there too, so a "won't match" or "doesn't support" claim built on a paraphrase is a guess dressed as a fact. One `grep` of the real list settles it; state the finding with the `file:line`.
   - Trust an empty search only once its scope is proven: a `grep` that finds nothing speaks only for the files it read. `grep --recursive` skips symlinks and every personal context doc under `ai/contexts/` is one, so search there with `--dereference-recursive`. Before an empty result closes a question, confirm a file known to be in scope was searched.
   - Settle a file's git state at its real path, never at the path in hand: a file gitignored where it sits can be a symlink into a repo that tracks it, as every personal context doc under `ai/contexts/` is. Run `readlink -f` on it, then `git status --porcelain` in the target's repo, before saying an edit needs no commit.
@@ -581,6 +582,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - 💅 cosmetic nit / optional polish (harmless, fine either way, not 🔴): `💅 Two spaces before the `\`; a single one is tidier.`
   - 🪚 refactor-first split (a restructure the diff needs ahead of its change; required by the refactor principle, so never 💅): `🪚 Split the scope paragraph into bullets as its own commit; the rule change reapplies on top.`
   - 🔄 apply step / neutral heads-up (nothing wrong; names the reload, restart, or next session that makes the edit live, or a fact the reader should know that changes nothing about whether the work is done): `🔄 Read at session start, so this lands in the next claude session.`
+    - Never tag part of the request left undone 🔄: it's a ⏳ loose end with a ⚡ **`[n]ow`** row.
   - 💾 already done (a step that's moot because an earlier turn did it: a skeleton committed ahead of its change, a file already in place; nothing is owed, so never 🔴): `💾 Meta skeleton already committed in an earlier turn.`
   - ❓🤷 unconfirmed / inferred (a fact not found or a guess at a cause; nothing is broken, so never 🔴): `❓🤷 Couldn't find <thing>.`
   - 🐛 gap (a spot no check covers, where a bug could slip in: a missing test, an unhandled case; nothing is broken yet, so never 🔴 or 🟡): `🐛 One gap: no test covers <case>.`

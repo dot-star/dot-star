@@ -50,6 +50,7 @@
   - A mock is sometimes the only option, and a labeled one is honest; an unlabeled one passes as the real output.
 -
   - A no-alternative claim reads as settled, so the reader stops looking too. Thinking of two routes was enough to break "the only way to preview a backend change is to deploy": a local server routing to the checkout's own fetch script showed it within minutes.
+    - The conditional form reads as a tradeoff rather than a can't, so it slips past the check: once the obvious route breaks a self-imposed limit, the limit gets reported as the answer and no second route is sought, though one that honors the limit is usually minutes away.
   -
   - An empty `grep --recursive` over `ai/contexts/` once reported a term appeared nowhere, so the reply said the docs needed no change, while the symlinked personal docs used it in a dozen places. That miss is silent: its output looks like a true absence, so only a scope check catches it.
   - A follow-up offer once said an edit to a personal context doc needed no commit because dot-star gitignores the path, while the file was a symlink into the personal repo, where the edit sat uncommitted. "Gitignored here" answers for one repo only; the target's own repo still owes the commit, and nothing flags the miss until the edit goes stale.
@@ -581,6 +582,7 @@
   -
   -
   -
+    - The work being undone is exactly what the reader still needs, so a neutral heads-up hides it; a ⏳ with a do-it token lets one reply finish the job instead of a pushback message.
   - A step an earlier turn already ran costs the reader nothing, yet "a step skipped" in the 🔴 line reads as matching it; a calm marker of its own keeps an already-banked commit from flashing a bright red alarm.
   -
   - A gap names a risk, not a failure: 🔴 would cry wolf over code that works today, and 🟡 already means caution in pass/fail checklists, so borrowing it for a sentence blurs the two scales. The bug emoji says what the gap lets through.
