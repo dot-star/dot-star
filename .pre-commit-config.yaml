@@ -5,63 +5,90 @@ repos:
         name: settings tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh python3 ai/files/Users/user/.claude/settings_test.py
-        files: ^ai/files/Users/user/\.claude/(settings\.json|settings_test\.py|settings_test_cases\.json|hooks/)
+        files: |
+          (?x)(
+            ^ai/files/Users/user/\.claude/(settings\.json|settings_test\.py|settings_test_cases\.json|hooks/)
+          )
         pass_filenames: false
 
       - id: commit-identity-is-real-tests
         name: commit identity is real tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh bash tools/version_control/check_commit_identity_is_real_test.sh
-        files: ^tools/version_control/check_commit_identity_is_real
+        files: |
+          (?x)(
+            ^tools/version_control/check_commit_identity_is_real
+          )
         pass_filenames: false
 
       - id: new-file-names-tests
         name: new file names tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh python3 tools/version_control/check_new_file_names_test.py
-        files: ^(tools/version_control/check_new_file_names|ai/files/Users/user/\.claude/hooks/block_misnamed_new_file)
+        files: |
+          (?x)(
+            ^(tools/version_control/check_new_file_names|ai/files/Users/user/\.claude/hooks/block_misnamed_new_file)
+          )
         pass_filenames: false
 
       - id: wrap-colored-lines-tests
         name: wrap colored lines tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh python3 tools/version_control/wrap_colored_lines_test.py
-        files: ^tools/version_control/wrap_colored_lines
+        files: |
+          (?x)(
+            ^tools/version_control/wrap_colored_lines
+          )
         pass_filenames: false
 
       - id: bat-aliases-tests
         name: bat aliases tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh bash tools/bat/.aliases_pretty_print_test.sh
-        files: ^tools/bat/
+        files: |
+          (?x)(
+            ^tools/bat/
+          )
         pass_filenames: false
 
       - id: git-aliases-push-saved-head-tests
         name: git aliases push saved head tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh bash tools/version_control/.aliases_push_saved_head_test.sh
-        files: ^tools/(bash/\.aliases\.sh|version_control/\.aliases(\.sh|_push_saved_head_test\.sh))$
+        files: |
+          (?x)(
+            ^tools/(bash/\.aliases\.sh|version_control/\.aliases(\.sh|_push_saved_head_test\.sh))$
+          )
         pass_filenames: false
 
       - id: git-aliases-untracked-label-tests
         name: git aliases untracked label tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh bash tools/version_control/.aliases_untracked_label_test.sh
-        files: ^tools/version_control/\.aliases(\.sh|_untracked_label_test\.sh)$
+        files: |
+          (?x)(
+            ^tools/version_control/\.aliases(\.sh|_untracked_label_test\.sh)$
+          )
         pass_filenames: false
 
       - id: git-aliases-worktree-age-tests
         name: git aliases worktree age tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh bash tools/version_control/.aliases_worktree_age_test.sh
-        files: ^tools/version_control/\.aliases(\.sh|_worktree_age_test\.sh)$
+        files: |
+          (?x)(
+            ^tools/version_control/\.aliases(\.sh|_worktree_age_test\.sh)$
+          )
         pass_filenames: false
 
       - id: git-rebase-listed-repos-tests
         name: git rebase listed repos tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh bash tools/version_control/.rebase_listed_repos_in_background_test.sh
-        files: ^tools/version_control/\.(aliases\.sh|rebase_listed_repos_in_background(\.sh|_test\.sh))$
+        files: |
+          (?x)(
+            ^tools/version_control/\.(aliases\.sh|rebase_listed_repos_in_background(\.sh|_test\.sh))$
+          )
         pass_filenames: false
 
       - id: doc-pointers-resolve
@@ -81,42 +108,60 @@ repos:
         name: remind style guide tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/remind_style_guide_test.sh
-        files: ^ai/(contexts/|files/Users/user/\.claude/(hooks/remind_style_guide|styles/))
+        files: |
+          (?x)(
+            ^ai/(contexts/|files/Users/user/\.claude/(hooks/remind_style_guide|styles/))
+          )
         pass_filenames: false
 
       - id: check-bracket-prefix-tests
         name: check bracket prefix tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/check_bracket_prefix_test.sh
-        files: ^ai/files/Users/user/\.claude/hooks/check_bracket_prefix
+        files: |
+          (?x)(
+            ^ai/files/Users/user/\.claude/hooks/check_bracket_prefix
+          )
         pass_filenames: false
 
       - id: load-claude-md-supplementals-on-prompt-tests
         name: load CLAUDE.md supplementals on prompt tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/load_claude_md_supplementals_on_prompt_test.sh
-        files: ^ai/files/Users/user/\.claude/hooks/load_claude_md_supplementals(\.inc\.sh|_on_prompt)
+        files: |
+          (?x)(
+            ^ai/files/Users/user/\.claude/hooks/load_claude_md_supplementals(\.inc\.sh|_on_prompt)
+          )
         pass_filenames: false
 
       - id: remind-when-personal-context-edited-to-bank-it-tests
         name: remind when personal context edited to bank it tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/remind_when_personal_context_edited_to_bank_it_test.sh
-        files: ^ai/files/Users/user/\.claude/hooks/(remind_when_personal_context_edited_to_bank_it|claude_session_dir\.inc\.sh)
+        files: |
+          (?x)(
+            ^ai/files/Users/user/\.claude/hooks/(remind_when_personal_context_edited_to_bank_it|claude_session_dir\.inc\.sh)
+          )
         pass_filenames: false
 
       - id: warn-when-personal-context-untracked-tests
         name: warn when personal context untracked tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/warn_when_personal_context_untracked_test.sh
-        files: ^ai/files/Users/user/\.claude/hooks/warn_when_personal_context_untracked
+        files: |
+          (?x)(
+            ^ai/files/Users/user/\.claude/hooks/warn_when_personal_context_untracked
+          )
         pass_filenames: false
 
       - id: terminal-tty-tests
         name: terminal tty tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh python3 ai/files/Users/user/.claude/hooks/terminal_tty_test.py
-        files: ^ai/files/Users/user/\.claude/hooks/terminal_tty
+        files: |
+          (?x)(
+            ^ai/files/Users/user/\.claude/hooks/terminal_tty
+          )
         pass_filenames: false
 
       - id: check-test-hooks-clear-git-env
@@ -131,7 +176,10 @@ repos:
         name: test hooks clear git env tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh python3 script/check_test_hooks_clear_git_env_test.py
-        files: ^script/check_test_hooks_clear_git_env
+        files: |
+          (?x)(
+            ^script/check_test_hooks_clear_git_env
+          )
         pass_filenames: false
 
       - id: shfmt
@@ -146,7 +194,10 @@ repos:
         name: style rules tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh python3 -m unittest discover --start-directory script --pattern *_test.py
-        files: ^script/(check_style_rules|style_rules_).*\.py$
+        files: |
+          (?x)(
+            ^script/(check_style_rules|style_rules_).*\.py$
+          )
         pass_filenames: false
 
       - id: style-rules-shell
