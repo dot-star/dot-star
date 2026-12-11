@@ -3288,7 +3288,9 @@ local function showObjectiveBubble(
     -- Hang it toward the screen's middle, so a row along the bottom edge doesn't push it off the screen.
     local y
     if rowFrame.y + rowFrame.h / 2 < screenFrame.y + screenFrame.h / 2 then
-        y = rowFrame.y + rowFrame.h
+        -- Hang it from the black band, over any line of ages below it, so it reads as dropping from the dot you point at.
+        local band = BAND.shadeFrame(1, pair.rowLayout)
+        y = rowFrame.y + pair.dotsScale * (band.y + band.h)
     else
         -- Sit it on the dots themselves, over any line of ages above them, so it reads as rising from the dot you point at.
         local dotsTop = pageDotCenter(1, pair.rowLayout).y - DOT_SIZE / 2
