@@ -34,10 +34,15 @@ end
 -- Log each toggle to the Hammerspoon console under "toggleGhostty".
 local ghosttyLog = hs.logger.new('toggleGhostty', 'info')
 
--- Remember the Ghostty window focused last, on any Space, so a press returns to it.
+require('is_window_closed')
+
+-- Remember the Ghostty windows focused last, newest first, on any Space, so a press returns to the newest one still open.
 -- Skip plain activation: it lands on Ghostty's main window, which can sit on another Space.
--- Hold the window object, not its id: hs.window.get only finds windows on the Space in view.
-lastGhosttyWindow = nil
+-- Hold the window objects, not their ids: hs.window.get only finds windows on the Space in view.
+recentGhosttyWindows = {}
+
+-- Bound the list: a press only walks past the windows closed or minimized since you used them.
+local RECENT_GHOSTTY_WINDOW_LIMIT = 10
 
 -- Describe a window for the log: id, Spaces and title.
 local function describeWindow(window)
@@ -45,6 +50,20 @@ local function describeWindow(window)
         return 'nil'
     end
     return tostring(window:id()) .. ' spaces=' .. hs.inspect(hs.spaces.windowSpaces(window)) .. ' "' .. tostring(window:title()) .. '"'
+end
+
+-- Move a window to the front of the recent list, dropping its older entry.
+local function rememberGhosttyWindow(window)
+    for index, recentWindow in ipairs(recentGhosttyWindows) do
+        if recentWindow:id() == window:id() then
+            table.remove(recentGhosttyWindows, index)
+            break
+        end
+    end
+    table.insert(recentGhosttyWindows, 1, window)
+    if #recentGhosttyWindows > RECENT_GHOSTTY_WINDOW_LIMIT then
+        table.remove(recentGhosttyWindows)
+    end
 end
 
 -- Record the window Ghostty had focused at the moment it loses focus, which is the one you left.
@@ -58,10 +77,10 @@ ghosttyDeactivationWatcher = hs.application.watcher.new(function(name, event, ap
     end
     local window = app:focusedWindow()
     if window == nil then
-        ghosttyLog.i('Ghostty lost focus with no focused window; kept ' .. describeWindow(lastGhosttyWindow))
+        ghosttyLog.i('Ghostty lost focus with no focused window; kept ' .. #recentGhosttyWindows .. ' recent windows')
         return
     end
-    lastGhosttyWindow = window
+    rememberGhosttyWindow(window)
     ghosttyLog.i('Ghostty lost focus, remembered window ' .. describeWindow(window))
 end)
 ghosttyDeactivationWatcher:start()
@@ -74,39 +93,70 @@ local function logLanding(label)
     end)
 end
 
--- Focus the remembered Ghostty window when Ghostty isn't frontmost, returning whether it did.
-local function focusLastGhosttyWindow()
+-- Return the newest remembered Ghostty window still open and not minimized, forgetting closed ones on the way.
+-- Skip a minimized window rather than restoring it: minimizing parks a session on purpose.
+local function findRecentGhosttyWindow()
+    local index = 1
+    while index <= #recentGhosttyWindows do
+        local window = recentGhosttyWindows[index]
+        if isWindowClosed(window) then
+            ghosttyLog.i('forgot closed window ' .. tostring(window:id()))
+            table.remove(recentGhosttyWindows, index)
+        elseif window:isMinimized() then
+            ghosttyLog.i('skipped minimized window ' .. describeWindow(window))
+            index = index + 1
+        else
+            return window
+        end
+    end
+    return nil
+end
+
+-- Focus the newest open Ghostty window when Ghostty isn't frontmost, returning whether it did.
+local function focusRecentGhosttyWindow()
     local app = hs.application.get('com.mitchellh.ghostty')
-    ghosttyLog.i('press on Space ' .. tostring(hs.spaces.focusedSpace()) .. ', remembered window ' .. describeWindow(lastGhosttyWindow))
+    ghosttyLog.i('press on Space ' .. tostring(hs.spaces.focusedSpace()) .. ', ' .. #recentGhosttyWindows .. ' recent windows')
     if app == nil then
         ghosttyLog.i('fallback: Ghostty not running')
         return false
     elseif app:isFrontmost() then
         ghosttyLog.i('fallback: Ghostty frontmost')
         return false
-    elseif lastGhosttyWindow == nil then
-        ghosttyLog.i('fallback: no remembered window')
-        return false
-    -- Fall back when the window has closed since it last had focus.
-    elseif lastGhosttyWindow:application() == nil then
-        ghosttyLog.i('fallback: remembered window closed')
-        return false
-    -- Fall back when the window is minimized: focusing it activates Ghostty without restoring the window, leaving no terminal focused.
-    elseif lastGhosttyWindow:isMinimized() then
-        ghosttyLog.i('fallback: remembered window minimized')
+    end
+    local window = findRecentGhosttyWindow()
+    if window == nil then
+        ghosttyLog.i('fallback: no open remembered window')
         return false
     end
     app:unhide()
 
     -- Focus the held window, as the page dots do: it slides to the window's Space, where gotoSpace sticks in Mission Control.
-    ghosttyLog.i('focusing window')
-    lastGhosttyWindow:focus()
+    ghosttyLog.i('focusing window ' .. describeWindow(window))
+    window:focus()
     logLanding('remembered window')
     return true
 end
 
+-- Open a new Ghostty window, leaving minimized ones parked.
+local function openGhosttyWindow(app)
+    app:unhide()
+    app:activate()
+    app:selectMenuItem({'File', 'New Window'})
+    ghosttyLog.i('opened new Ghostty window')
+    logLanding('new window')
+end
+
 function toggleGhostty()
-    if focusLastGhosttyWindow() then
+    if focusRecentGhosttyWindow() then
+        return
+    end
+    local app = hs.application.get('com.mitchellh.ghostty')
+    if app == nil then
+        -- Let the AppleScript below launch Ghostty.
+    elseif app:isFrontmost() then
+        -- Let the AppleScript below hide Ghostty.
+    else
+        openGhosttyWindow(app)
         return
     end
     -- Return the branch taken so the console shows what each press did.
