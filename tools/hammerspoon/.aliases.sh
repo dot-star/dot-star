@@ -42,7 +42,7 @@ space_position_experiment() {
     elif [[ "${name}" == "follow_idle_seconds" && "${state}" =~ ^[0-9]+$ ]]; then
         "${hammerspoon_cli}" -c "return showSpacePosition.set('${name}', ${state})"
     else
-        echo "Usage: space_position_experiment [<bottom_bar|cycle_colors|desktop_dots|edge_bars|focus_arrow|follow_countdown|follow_order|follow_ready|hotkey_caret|page_dots|page_dots_pill|session_lineage|session_state|swipe_hint|top_bar|vertical_dots> <on|off>]"
+        echo "Usage: space_position_experiment [<bottom_bar|cycle_colors|desktop_dots|edge_bars|focus_arrow|follow_countdown|follow_order|follow_ready|hotkey_caret|objective_bubble|page_dots|page_dots_pill|session_lineage|session_state|swipe_hint|top_bar|vertical_dots> <on|off>]"
         echo "       space_position_experiment decision_style <blink|flash|heartbeat|nudge>"
         echo "       space_position_experiment desktop_dots_size <full|small>"
         echo "       space_position_experiment desktop_dots_style <bottom|center|corner>"

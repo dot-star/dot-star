@@ -12,6 +12,7 @@
 --   Show the dark pill behind the dots, to check where their canvas sits (page_dots_pill, needs page_dots).
 --   Stack the dots in a column down the upper-right corner, in swipe order from the top (vertical_dots, needs page_dots).
 --   Show on each dot the state of the Claude session whose window sits on that Space (session_state, needs page_dots).
+--   Pop up a bubble with a session's objective while the pointer rests on its dot, so you can tell sessions apart without opening one (objective_bubble, needs session_state).
 --   Give each session in an ordinary window on a desktop its own ring after the home triangle, set off from the full-screen Spaces' rings by a divider; click one to focus its window (session_state).
 --   Shrink a minimized session window's ring into the bottom of its slot, grouped after the others behind a divider, and on a desktop join the rings Fn+Left/Right cycles through (the front app's windows there, by Cmd+`) with a rail beneath them (window_marks, needs session_state).
 --   Switch to a Space whose session turned ready, once you've been idle a while (follow_ready, needs session_state).
@@ -43,6 +44,7 @@ SETTINGS.DEFAULT_ENABLED = {
     follow_order = true,
     follow_ready = true,
     hotkey_caret = true,
+    objective_bubble = true,
     page_dots = true,
     page_dots_pill = false,
     session_lineage = true,
@@ -247,6 +249,16 @@ local DOT_FRAME = {
     -- Keep the frame off the title bar's edges, tall enough to take in the focus underline.
     MARGIN = 2,
 }
+-- Group the objective bubble's look in one table, keeping the chunk under Lua's limit of 200 locals.
+local OBJECTIVE_BUBBLE = {
+    FONT = hs.styledtext.defaultFonts.system,
+    TEXT_COLOR = { white = 1, alpha = 1 },
+    FILL_COLOR = { white = 0.12, alpha = 0.92 },
+    PADDING = 6,
+    CORNER_RADIUS = 6,
+    -- Set the bubble off the row's edge, so it reads as hanging from the row rather than part of it.
+    ROW_GAP = 6,
+}
 -- Reach the stroke's outer edge to the dot's click zone, half the gap on each side, so the frame shows exactly what a click hits.
 DOT_FRAME.SIDE_PADDING = DOT_GAP / 2 - DOT_FRAME.WIDTH / 2
 local FOLLOW_ORDER = {
@@ -347,6 +359,8 @@ local readyRedrawTimer = nil
 local redrawSessionDots
 -- Map each Space id to the window of its most urgent session, from the last read.
 local sessionWindows = {}
+-- Map each Space id to the id of its most urgent session, from the last read.
+local sessionIds = {}
 -- Hold the last read's states before ready-settling, with their windows and change times, so the follow-order badges rank what hopOrder ranks without re-reading the folder per Space.
 local sessionReading = nil
 -- Map each Space id to when you were last on it, so the green checks can be ranked by how fresh each is in your head.
@@ -584,6 +598,14 @@ local function newPageDotsHover()
     -- Stack above the moving rings, which sit one level over the still row.
     hover:level(hs.canvas.windowLevels.overlay + 2)
     return hover
+end
+
+-- Hold the objective bubble on its own canvas, unscaled and free to hang past the row, above every other dots canvas.
+-- Give it no mouse callback, which leaves it click-through to whatever sits beneath.
+local function newObjectiveBubble()
+    local bubble = newOverlay({ x = 0, y = 0, w = 1, h = 1 }, EDGE_BAR.BEHAVIOR)
+    bubble:level(hs.canvas.windowLevels.overlay + 3)
+    return bubble
 end
 
 -- Hold the focus arrow on its own canvas outside the row, since a row along the top or bottom has no room for it on the screen-edge side.
@@ -2331,8 +2353,9 @@ local function readSessionStates()
     local windows = {}
     local changedAt = {}
     local spaceOf = {}
+    local ids = {}
     if hs.fs.attributes(SESSION_STATE_DIR) == nil then
-        return states, windows, changedAt, spaceOf
+        return states, windows, changedAt, spaceOf, ids
     end
     for fileName in hs.fs.dir(SESSION_STATE_DIR) do
         local sessionId = fileName:match('^(.+)%.state$')
@@ -2348,15 +2371,17 @@ local function readSessionStates()
                     states[space] = state
                     windows[space] = windowId
                     changedAt[space] = hs.fs.attributes(SESSION_STATE_DIR .. fileName, 'modification')
+                    ids[space] = sessionId
                 elseif SESSION_DOT.STATE_URGENCY[state] > SESSION_DOT.STATE_URGENCY[states[space]] then
                     states[space] = state
                     windows[space] = windowId
                     changedAt[space] = hs.fs.attributes(SESSION_STATE_DIR .. fileName, 'modification')
+                    ids[space] = sessionId
                 end
             end
         end
     end
-    return states, windows, changedAt, spaceOf
+    return states, windows, changedAt, spaceOf, ids
 end
 
 -- Return where your idle stretch stands: 'waiting' until it's long enough to follow, 'armed' once it is, 'spent' after a follow in it.
@@ -2522,7 +2547,7 @@ end
 
 -- Re-read every session's state, starting a ping on each Space that just turned ready and following it there when you're away, or once you are.
 local function refreshSessionStates()
-    local states, windows, changedAt, spaceOf = readSessionStates()
+    local states, windows, changedAt, spaceOf, ids = readSessionStates()
     local rawStates = {}
     for space, state in pairs(states) do
         rawStates[space] = state
@@ -2569,6 +2594,7 @@ local function refreshSessionStates()
     end
     sessionStates = states
     sessionWindows = windows
+    sessionIds = ids
     sessionLineage.parents = sessionLineage.read()
     updateCatchUpTimer()
     scheduleReadyRedraw(now)
@@ -2686,6 +2712,7 @@ local function deleteEdgeBarPair(pair)
     pair.dots:delete()
     pair.dotsMotion:delete()
     pair.dotsHover:delete()
+    pair.objectiveBubble:delete()
     pair.countdown:delete()
     pair.focusArrow:delete()
 end
@@ -3152,7 +3179,70 @@ local function placeEdgeBars(
     BAND.placeFocusArrow(pair, slotIndex, scale, dotsX, dotsY, dotsSize)
 end
 
--- Frame the dot at `slot`, or none when nil, redrawing only on a change.
+-- Return the first line of the objective the session on `space` wrote for its statusline, or nil when it has none.
+local function objectiveOf(space)
+    local sessionId = sessionIds[space]
+    if sessionId == nil then
+        return nil
+    end
+    -- Name the directory by the id's first 7 characters, as claude_session_dir in `ai/files/Users/user/.claude/hooks/claude_session_dir.inc.sh` does.
+    local shortId = sessionId:gsub('[^%w-]', ''):sub(1, 7)
+    local firstLine = (readFile('/tmp/claude/' .. shortId .. '/objective') or ''):match('[^\n]*')
+    local objective = firstLine:match('^%s*(.-)%s*$')
+    if objective == '' then
+        return nil
+    end
+    return objective
+end
+
+-- Show the objective of the session on the dot at `slot` in a bubble beside the pointer, or clear the bubble when that dot has none.
+local function showObjectiveBubble(
+    pair,
+    slot
+)
+    local objective = nil
+    if slot ~= nil and isEnabled('objective_bubble') then
+        objective = objectiveOf(pair.dotSpaces[slot])
+    end
+    if objective == nil then
+        clearCanvas(pair.objectiveBubble)
+        return
+    end
+    local text = hs.styledtext.new(objective, { font = OBJECTIVE_BUBBLE.FONT, color = OBJECTIVE_BUBBLE.TEXT_COLOR })
+    local textSize = hs.drawing.getTextDrawingSize(text)
+    local textW = math.ceil(textSize.w)
+    local textH = math.ceil(textSize.h)
+    local w = textW + 2 * OBJECTIVE_BUBBLE.PADDING
+    local h = textH + 2 * OBJECTIVE_BUBBLE.PADDING
+    local pointer = hs.mouse.absolutePosition()
+    local screenFrame = (hs.mouse.getCurrentScreen() or hs.screen.mainScreen()):fullFrame()
+    local rowFrame = pair.dots:frame()
+    -- Pin the bubble to the row's edge rather than the pointer, so it holds one height as you sweep across dots.
+    -- Hang it toward the screen's middle, so a row along the bottom edge doesn't push it off the screen.
+    local y
+    if rowFrame.y + rowFrame.h / 2 < screenFrame.y + screenFrame.h / 2 then
+        y = rowFrame.y + rowFrame.h + OBJECTIVE_BUBBLE.ROW_GAP
+    else
+        y = rowFrame.y - OBJECTIVE_BUBBLE.ROW_GAP - h
+    end
+    local x = math.max(screenFrame.x, math.min(pointer.x - w / 2, screenFrame.x + screenFrame.w - w))
+    pair.objectiveBubble:frame({ x = x, y = y, w = w, h = h })
+    pair.objectiveBubble:replaceElements({
+        {
+            type = 'rectangle',
+            action = 'fill',
+            fillColor = OBJECTIVE_BUBBLE.FILL_COLOR,
+            roundedRectRadii = { xRadius = OBJECTIVE_BUBBLE.CORNER_RADIUS, yRadius = OBJECTIVE_BUBBLE.CORNER_RADIUS },
+        },
+        {
+            type = 'text',
+            text = text,
+            frame = { x = OBJECTIVE_BUBBLE.PADDING, y = OBJECTIVE_BUBBLE.PADDING, w = textW, h = textH },
+        },
+    })
+end
+
+-- Frame the dot at `slot`, or none when nil, and show its session's objective, redrawing only on a change.
 local function hoverPageDot(
     pair,
     slot
@@ -3162,6 +3252,7 @@ local function hoverPageDot(
     end
     pair.hoverSlot = slot
     layoutHoverFrame(pair.dotsHover, slot, pair.focusSlot, pair.dotsScale, pair.hoverDropped, pair.rowLayout)
+    showObjectiveBubble(pair, slot)
 end
 
 -- Return the dot slot under the pointer, or nil when the pointer is off the row.
@@ -3249,6 +3340,7 @@ local function renderEdgeBars(
             dots = newPageDots(),
             dotsMotion = newPageDotsMotion(),
             dotsHover = newPageDotsHover(),
+            objectiveBubble = newObjectiveBubble(),
             countdown = COUNTDOWN.new(),
             focusArrow = BAND.newFocusArrow(),
             color = color,
@@ -3275,6 +3367,7 @@ local function renderEdgeBars(
     setEdgeBarVisible(pair.dots, showsPageDots(focused))
     setEdgeBarVisible(pair.dotsMotion, showsPageDots(focused))
     setEdgeBarVisible(pair.dotsHover, showsPageDots(focused))
+    setEdgeBarVisible(pair.objectiveBubble, showsPageDots(focused))
     setEdgeBarVisible(pair.countdown, showsCountdown(focused))
     setEdgeBarVisible(pair.focusArrow, BAND.showsFocusArrow(focused))
 end
