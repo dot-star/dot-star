@@ -52,6 +52,7 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
 
   - **Row shape:** each row indented with 2 ideographic full-width spaces (U+3000) + 1 regular space so the glyph lands under the `[` of the parent row, a `├─` on each row and `└─` on the last, then the bracket token `**` + `` ` `` + `[cN]` + `` ` `` + `**` (or `[fN]`, `[pN]`, `[LN]`, `[xN]`, the parent's letter plus the draft number), a space, and the subject in plain text. The subject stays plain because it's text to compare, not an option name.
     - Pad a bare `[f]` row with 1 space plus the widest `[fN]` token's extra characters (2 spaces beside `[f4]`, 3 beside `[f13]`), so its subject starts in the same column as the `[fN]` subjects beneath it.
+    - Wrap a subject that holds a backtick in a double-backtick span with a space inside each end (``` `` Add `foo` flag `` ```), the same as a commit named in prose.
   - **Spelled out once:** the subjects sit under the commit row; the promote, land and close rows each carry a single stand-in row instead of a tree, `[pN] ...`, `[LN] ...`, `[xN] ...` with a literal `N`, so the accept-token shape is on screen without three rows of `...` repeating three times. The stand-in takes a `└─`, since it's the last row under its parent, the same way `└─` closes the commit row's list.
     - Repeat the `N` once per commit when the menu banks several (`[pN pN] ...`), showing a pick takes one subject per tree.
   - **One tree per commit:**

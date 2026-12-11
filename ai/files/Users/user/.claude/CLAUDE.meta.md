@@ -276,6 +276,7 @@
   - A comma turns an identifier into a quantity: `2,026` reads as a count rather than a year, and a grouped port or id no longer pastes back into the place it came from. A parser expecting a bare integer rejects or misreads the grouped form.
 - A reader counts the keys in a chord by counting the names, so every extra name adds a phantom key. The spelled-out word lands fastest, since not every reader knows the key glyphs by sight. A glyph printed on the keycap helps the reader find the key, so it rides along in parentheses without counting as a key of its own; a glyph the keyboard never shows (Shift, Return, the arrows) gives them nothing to match.
   - Parentheses mark the glyph as a gloss on the word; set side by side with only a space, the glyph and the word parse as two keys.
+  - A bare backtick in chat opens a code span that runs to the next backtick, swallowing the line breaks and bold markers between them; an asterisk or underscore can open emphasis the same way. The keycap gloss isn't worth a broken message.
   -
   -
   - A stack of long chords is where the form is most tempting to shortcut, so the example shows it holding up at length: every key named once, glyphs only where the keycap prints one.

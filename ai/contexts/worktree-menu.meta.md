@@ -52,6 +52,7 @@
 
   -
     - Draft numbers run across the whole menu, so a fold tree often holds two-digit tokens; a fixed pad only fits one width, so derive it from the tokens beside it.
+    - A bare backtick in a plain subject opens a code span that swallows the rows beneath it, collapsing the rest of the menu onto one line.
   -
     - The stand-in is the only place promote, land and close show their reply shape, so it has to show one number per tree or it understates the pick.
   - Dropped `staged` because a series' later commits are unstaged yet still get trees.

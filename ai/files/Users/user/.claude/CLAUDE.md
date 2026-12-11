@@ -276,6 +276,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - Keep the digits bare where the number is an identifier or gets parsed: years, ports, ids, hashes, version numbers, phone and zip codes, and machine-read output (JSON, CSV, config, a log a script greps).
 - Name each key in a hotkey exactly once: spell each key as a word, add its glyph in parentheses only when the glyph is printed on the physical key, and join keys by ` + ` (`Option(⌥) + D`, `Cmd(⌘) + Shift + K`, `Cmd(⌘) + Return`).
   - Keep the glyph inside the parentheses: a bare glyph beside its name (`⌥ Option + D`) reads as a three-key chord (⌥, Option, D) when it's really two keys.
+  - Spell a key whose glyph is markdown syntax (Backtick, Asterisk, Underscore) by its word alone, even when the keycap prints the glyph: `Cmd(⌘) + Backtick`.
   - Fail: `⌥ Option + D`
   - Pass: `Option(⌥) + D`
   - Pass, listed:
