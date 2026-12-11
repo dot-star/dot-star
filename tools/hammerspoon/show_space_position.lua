@@ -13,6 +13,7 @@
 --   Stack the dots in a column down the upper-right corner, in swipe order from the top (vertical_dots, needs page_dots).
 --   Show on each dot the state of the Claude session whose window sits on that Space (session_state, needs page_dots).
 --   Pop up a bubble with a session's objective while the pointer rests on its dot, so you can tell sessions apart without opening one (objective_bubble, needs session_state).
+--   Hold the objective bubble still under the row's center, a fixed-width box there, its left edge at the row's start or follow the pointer (objective_bubble_anchor, needs objective_bubble).
 --   Give each session in an ordinary window on a desktop its own ring after the home triangle, set off from the full-screen Spaces' rings by a divider; click one to focus its window (session_state).
 --   Shrink a minimized session window's ring into the bottom of its slot, grouped after the others behind a divider, and on a desktop join the rings Fn+Left/Right cycles through (the front app's windows there, by Cmd+`) with a rail beneath them (window_marks, needs session_state).
 --   Switch to a Space whose session turned ready, once you've been idle a while (follow_ready, needs session_state).
@@ -62,6 +63,7 @@ SETTINGS.DEFAULT_STYLES = {
     focus_arrow_size = 'large',
     focus_marker = 'frame',
     lineage_style = 'line',
+    objective_bubble_anchor = 'fixed',
     page_dots_side = 'left',
     pending_style = 'pulse',
     ready_fade = 'rank',
@@ -74,6 +76,8 @@ SETTINGS.STYLE_CHOICES = {
     focus_arrow_size = { 'large', 'small' },
     focus_marker = { 'center', 'frame', 'underline' },
     lineage_style = { 'bracket', 'line' },
+    -- Offer anchors that keep your eyes in one spot while the text changes, beside the pointer-following one to compare against.
+    objective_bubble_anchor = { 'center', 'fixed', 'pointer', 'start' },
     -- Offer the bottom for a display whose camera notch hides the middle of the title bar.
     page_dots_side = { 'bottom', 'left', 'right' },
     pending_style = { 'dashed', 'dot', 'pulse' },
@@ -3199,7 +3203,34 @@ local function objectiveText(objective)
     return hs.styledtext.new(objective, { font = OBJECTIVE_BUBBLE.FONT, color = OBJECTIVE_BUBBLE.TEXT_COLOR })
 end
 
--- Show the objective of the session on the dot at `slot` in a bubble beside the pointer, or clear the bubble when that dot has none.
+-- Return the width of the widest objective among the row's dots, so a fixed bubble fits every one of them without resizing.
+local function widestObjectiveWidth(pair)
+    local widest = 0
+    for _, space in ipairs(pair.dotSpaces) do
+        local objective = objectiveOf(space)
+        if objective ~= nil then
+            widest = math.max(widest, math.ceil(hs.drawing.getTextDrawingSize(objectiveText(objective)).w))
+        end
+    end
+    return widest
+end
+
+-- Return the bubble's left edge for a bubble `w` wide, per the objective_bubble_anchor style.
+local function objectiveBubbleX(
+    pair,
+    w
+)
+    local anchor = styleOf('objective_bubble_anchor')
+    local rowFrame = pair.dots:frame()
+    if anchor == 'pointer' then
+        return hs.mouse.absolutePosition().x - w / 2
+    elseif anchor == 'start' then
+        return rowFrame.x
+    end
+    return rowFrame.x + rowFrame.w / 2 - w / 2
+end
+
+-- Show the objective of the session on the dot at `slot` in a bubble by the row, or clear the bubble when that dot has none.
 local function showObjectiveBubble(
     pair,
     slot
@@ -3216,9 +3247,12 @@ local function showObjectiveBubble(
     local textSize = hs.drawing.getTextDrawingSize(text)
     local textW = math.ceil(textSize.w)
     local textH = math.ceil(textSize.h)
-    local w = textW + 2 * OBJECTIVE_BUBBLE.PADDING
+    local boxW = textW
+    if styleOf('objective_bubble_anchor') == 'fixed' then
+        boxW = math.max(textW, widestObjectiveWidth(pair))
+    end
+    local w = boxW + 2 * OBJECTIVE_BUBBLE.PADDING
     local h = textH + 2 * OBJECTIVE_BUBBLE.PADDING
-    local pointer = hs.mouse.absolutePosition()
     local screenFrame = (hs.mouse.getCurrentScreen() or hs.screen.mainScreen()):fullFrame()
     local rowFrame = pair.dots:frame()
     -- Pin the bubble to the row's edge rather than the pointer, so it holds one height as you sweep across dots.
@@ -3229,7 +3263,7 @@ local function showObjectiveBubble(
     else
         y = rowFrame.y - OBJECTIVE_BUBBLE.ROW_GAP - h
     end
-    local x = math.max(screenFrame.x, math.min(pointer.x - w / 2, screenFrame.x + screenFrame.w - w))
+    local x = math.max(screenFrame.x, math.min(objectiveBubbleX(pair, w), screenFrame.x + screenFrame.w - w))
     pair.objectiveBubble:frame({ x = x, y = y, w = w, h = h })
     pair.objectiveBubble:replaceElements({
         {
