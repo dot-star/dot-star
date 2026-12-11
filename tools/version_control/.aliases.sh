@@ -1726,6 +1726,10 @@ rc_diff() {
                 fi
             fi
 
+        # Show the commit itself when the only argument looks like a git hash.
+        elif [[ $# == 1 ]] && looks_like_commit_hash "${1}"; then
+            git_show "${word_diff_mode}" "${1}"
+
         # Arguments passed to `git diff'.
         else
             # Display staged diff (cached) when available.
