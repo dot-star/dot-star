@@ -3113,8 +3113,13 @@ local function placeEdgeBars(
         dotsX = frame.x
     elseif dotsSide(pair) == 'bottom' then
         -- Center the row just above the bottom band, so the band runs unbroken beneath it.
+        -- Sit it on the screen's edge where that Space shows no band, so no sliver of wallpaper shows under it.
+        local bandHeight = 0
+        if showsBottomBar(screenSpaces[index]) then
+            bandHeight = EDGE_BAR.BAND_HEIGHT
+        end
         dotsX = frame.x + (frame.w - dotsSize.w) / 2
-        dotsY = frame.y + frame.h - EDGE_BAR.BAND_HEIGHT - dotsSize.h
+        dotsY = frame.y + frame.h - bandHeight - dotsSize.h
     else
         -- Sit the dots flush against the screen's right edge, or left of the clock where it holds the corner.
         dotsX = frame.x + frame.w - cornerClockWidth(pair) - dotsSize.w
