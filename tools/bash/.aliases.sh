@@ -2096,6 +2096,13 @@ alias_man() {
     if [[ ! -t 1 ]]; then
         command man "${@}"
 
+    # Hand flags and section numbers to the real man, since the html path
+    # names its output after the first argument.
+    elif [[ "${#}" -ne 1 ]]; then
+        command man "${@}"
+    elif [[ "${1}" == -* ]]; then
+        command man "${@}"
+
     # Open man pages as html when on a Mac.
     elif [[ "${OSTYPE}" == "darwin"* ]]; then
         # Open man pages as html rather than a Preview pdf, whose minus signs
