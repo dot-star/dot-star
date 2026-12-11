@@ -1414,13 +1414,28 @@ git_stash_show() {
     git stash show -p "stash@{$@}"
 }
 
+looks_like_commit_hash() {
+    # Succeed when the argument is hash-shaped and names no file or directory.
+    if [[ -e "${1}" ]]; then
+        return 1
+    elif [[ "${1}" =~ ^[0-9a-f]{7,40}$ ]]; then
+        return 0
+    else
+        return 1
+    fi
+}
+
 git_show() {
     # Show the specified git commit, as a word diff when it mostly rewords
-    # long lines, the way `dfl` does.
+    # long lines, the way `dfl` does, unless word_diff_mode is "inline"
+    # (never) or "words" (always).
     # Usage:
     #   $ show <commit-hash>
     #   $ show <commit-hash>:path/to/file.txt
-    git_diff_switching_to_words false "auto" "" show "${@}"
+    local word_diff_mode="${1}"
+    shift
+
+    git_diff_switching_to_words false "${word_diff_mode}" "" show "${@}"
 }
 
 git_shows() {
@@ -1428,7 +1443,7 @@ git_shows() {
     if [[ "${1}" =~ ^[0-9]+$ ]]; then
         git_stash_show "${1}"
     else
-        git_show "${@}"
+        git_show "auto" "${@}"
     fi
 }
 

@@ -1859,8 +1859,8 @@ conditional_d() {
         difference "${1}" "${2}"
 
     # Show a commit when the single argument looks like a git hash, as a word diff when it mostly rewords.
-    elif [[ "${#}" -eq 1 ]] && [[ ! -e "${1}" ]] && [[ "${1}" =~ ^[0-9a-f]{7,40}$ ]] && is_git; then
-        git_show "${1}"
+    elif [[ "${#}" -eq 1 ]] && looks_like_commit_hash "${1}" && is_git; then
+        git_show "auto" "${1}"
 
     # Run version control diff when no parameters are specified.
     elif is_git; then
