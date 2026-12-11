@@ -87,9 +87,11 @@
 
 
   ```
-- Fit the layout to the entry count, never to the line width: a formatter explodes a literal only once it busts the limit, so two literals of the same shape land one exploded and one crammed depending on how long their values run and the reader can't compare them at a glance. One entry per line also makes adding, removing or retuning an entry a one-line diff, the same reason parameters split. The trailing comma is what keeps the formatter from collapsing the literal back.
+- Fit the layout to the entry count, never to the line width: a formatter explodes a literal only once it busts the limit, so two literals of the same shape land one exploded and one crammed depending on how long their values run and the reader can't compare them at a glance. One entry per line also makes adding, removing or retuning an entry a one-line diff, the same reason parameters split. The trailing comma is what keeps the formatter from collapsing the literal back. A nested literal crammed onto one line makes the reader count brackets to learn its shape; exploded, the indentation draws the shape. Each literal still gets counted on its own, so a one-value leaf (`[item]`) stays inline instead of tripling the line count for nothing.
 
   ```
+
+
 
 
 
