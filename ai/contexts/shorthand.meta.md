@@ -114,6 +114,7 @@ Generated from this file, so the index can't drift from it; one parse per sessio
   -
   -
 -
+- Prose drifts quietly: the work under it changes and the text keeps reading as true, so the refresh has to be asked for. Touching only the stale claims keeps the diff to what changed.
 -
 -
 -

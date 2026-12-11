@@ -114,6 +114,7 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
   - Swap an example's real pasted content (a commit message, path, value) for a neutral placeholder showing the same pattern, as `neu` does.
   - Pull a value hardcoded into code (a repo path, a name) out into a parameter the caller passes, and rename anything whose name still carries the one case.
 - `neu`, `neu <x>`, `neutral` mean "neutralize the examples": when an example carries my real pasted content (a commit message, path, value), swap it for a neutral placeholder showing the same pattern. A trailing `<x>` names which example to neutralize (`neu rendered example`).
+- `uns`, `uns <x>`, `unstale`, `unstale <x>` mean "unstale the prose": bring the prose we're working on (a doc, comment, commit subject, PR body, drafted message) back in line with the work it describes, rewriting only the claims that no longer hold (a renamed thing, a count, a moved step, a stale reason) and leaving the rest as it stands. A trailing `<x>` names which prose (`uns PR body`).
 - `u` means "you run it" / "you do it" (carry out the just-suggested command, script, or action yourself instead of expecting the user to)
 - `c`, `cm`, `commit` mean "commit" (invoke the `commit` skill).
 - `c<N>` (e.g. `c2`) means "commit with subject draft N": the worktree menu lists its drafted subjects under the commit row as `[c1]`, `[c2]`, `[c3]` (see the worktree menu rule in Output), and the number names one.
