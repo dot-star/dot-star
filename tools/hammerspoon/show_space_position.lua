@@ -13,6 +13,7 @@
 --   Stack the dots in a column down the upper-right corner, in swipe order from the top (vertical_dots, needs page_dots).
 --   Show on each dot the state of the Claude session whose window sits on that Space (session_state, needs page_dots).
 --   Give each session in an ordinary window on a desktop its own ring after the home triangle, set off from the full-screen Spaces' rings by a divider; click one to focus its window (session_state).
+--   Shrink a minimized session window's ring into the bottom of its slot, and on a desktop join the rings Fn+Left/Right cycles through (the front app's windows there, by Cmd+`) with a rail beneath them (window_marks, needs session_state).
 --   Switch to a Space whose session turned ready, once you've been idle a while (follow_ready, needs session_state).
 --   Show a countdown left of the dots to when follow_ready arms, for debugging (follow_countdown, needs follow_ready).
 --   Mark the dots with letters in the order a closing session hops to them, by state then last seen, so they don't read as the Ctrl+number Space keys; for debugging (follow_order, needs session_state).
@@ -48,6 +49,7 @@ SETTINGS.DEFAULT_ENABLED = {
     swipe_hint = true,
     top_bar = true,
     vertical_dots = false,
+    window_marks = true,
 }
 -- Apply each style's default until it's set; a saved choice wins after that.
 SETTINGS.DEFAULT_STYLES = {
@@ -369,6 +371,17 @@ local WINDOW_DOT = {
     DIVIDER_COLOR = { white = 0.55, alpha = 1 },
     -- Check focus often enough that the frame follows a Cmd+` press without a visible lag.
     FOCUS_POLL_SECONDS = 0.2,
+    -- Shrink a minimized window's ring enough to read as tucked away while its state color still shows.
+    MINIMIZED_SCALE = 0.5,
+    -- Keep the cycle rail a quiet white, so it reads as a grouping rather than a state.
+    RAIL_COLOR = { white = 1, alpha = 0.5 },
+    RAIL_WIDTH = 1.5,
+    PIP_COLOR = { white = 1, alpha = 0.85 },
+    PIP_RADIUS = 2,
+    -- Clear the ring's stroke by a hair, so each pip reads as hanging under its ring rather than touching it.
+    PIP_GAP = 1,
+    -- Map each minimized window's ring key to true, from the last placement.
+    minimized = {},
 }
 
 function WINDOW_DOT.keyOf(windowId)
@@ -1758,9 +1771,9 @@ local function sessionDotElements(
     local labeled = slotHotkeys[position + 1] ~= nil
     local readyAlpha = readyAlphaOf(space)
     if position == index then
-        return focusedElements(state, center, seconds, pingProgress, labeled, readyAlpha)
+        return WINDOW_DOT.sinkIfMinimized(focusedElements(state, center, seconds, pingProgress, labeled, readyAlpha), space, center)
     end
-    return stateElements(state, center, seconds, pingProgress, labeled, readyAlpha)
+    return WINDOW_DOT.sinkIfMinimized(stateElements(state, center, seconds, pingProgress, labeled, readyAlpha), space, center)
 end
 
 -- Remove every element from `canvas`, skipping the repaint when it's already empty.
@@ -1869,7 +1882,8 @@ local function layoutSessionDotsMotion(
             -- Skip a still dot, which the still row draws.
         elseif sessionStateOf(space) == 'busy' then
             -- Draw only the arc, since the still row holds the busy dot's track, focus mark and digit.
-            elements[#elements + 1] = busyArcElement(sessionLineage.center(position, parentOf, agesAbove), seconds)
+            local center = sessionLineage.center(position, parentOf, agesAbove)
+            elements[#elements + 1] = WINDOW_DOT.sinkIfMinimized({ busyArcElement(center, seconds) }, space, center)[1]
         else
             for _, element in ipairs(sessionDotElements(index, position, space, seconds, true, slotHotkeys, parentOf, agesAbove)) do
                 elements[#elements + 1] = element
@@ -1898,6 +1912,128 @@ local function layoutSessionDotsMotion(
         end
     end
     updateElements(motion, previous, elements)
+    return elements
+end
+
+-- Return the window behind a window ring's key, or nil when it's gone or out of reach.
+function WINDOW_DOT.windowOf(key)
+    if sessionReading == nil then
+        return nil
+    end
+    local windowId = sessionReading.windows[key]
+    if windowId == nil then
+        return nil
+    end
+    return rememberedWindows.find(windowId)
+end
+
+-- Return the ring keys among the row's `spaces` whose windows are minimized, each mapped to true.
+function WINDOW_DOT.minimizedKeys(spaces)
+    local minimized = {}
+    if not isEnabled('window_marks') then
+        return minimized
+    end
+    for _, key in ipairs(spaces) do
+        if WINDOW_DOT.isKey(key) then
+            local window = WINDOW_DOT.windowOf(key)
+            if window == nil then
+                -- Leave a window out of reach unmarked rather than guess.
+            elseif window:isMinimized() then
+                minimized[key] = true
+            end
+        end
+    end
+    return minimized
+end
+
+-- Report whether the window behind `key` belongs to `front`, the frontmost app.
+function WINDOW_DOT.belongsTo(
+    key,
+    front
+)
+    local window = WINDOW_DOT.windowOf(key)
+    if window == nil then
+        return false
+    end
+    local application = window:application()
+    if application == nil then
+        return false
+    end
+    return application:pid() == front:pid()
+end
+
+-- Return the row positions of the rings Fn+Left/Right steps through on `rowSpace`: the front app's unminimized windows on that desktop, which Cmd+` cycles.
+-- Return none on a full-screen Space, where the keys switch Spaces instead, or when fewer than two rings would join, since a lone ring has nowhere to cycle to.
+function WINDOW_DOT.cyclePositions(
+    spaces,
+    rowSpace
+)
+    if not isEnabled('window_marks') then
+        return {}
+    elseif spaceTypes.of(rowSpace) ~= 'user' then
+        return {}
+    end
+    local front = hs.application.frontmostApplication()
+    if front == nil then
+        return {}
+    end
+    local positions = {}
+    for position, key in ipairs(spaces) do
+        if not WINDOW_DOT.isKey(key) then
+            -- Skip a full-screen Space's ring.
+        elseif WINDOW_DOT.minimized[key] then
+            -- Skip a minimized window, which Cmd+` passes over.
+        elseif WINDOW_DOT.spaceOf(key) ~= rowSpace then
+            -- Skip a window on another desktop.
+        elseif WINDOW_DOT.belongsTo(key, front) then
+            positions[#positions + 1] = position
+        end
+    end
+    if #positions < 2 then
+        return {}
+    end
+    return positions
+end
+
+-- Shrink a minimized window's ring `elements`, drawn around `center`, into the bottom of its slot, the way a window drops into the Dock; leave any other ring as is.
+-- Scale the elements rather than redraw them smaller, so every state's animation shrinks with them.
+function WINDOW_DOT.sinkIfMinimized(
+    elements,
+    key,
+    center
+)
+    if not WINDOW_DOT.minimized[key] then
+        return elements
+    end
+    local scale = WINDOW_DOT.MINIMIZED_SCALE
+    local sunkY = center.y + DOT_SIZE / 2 * (1 - scale)
+    local matrix = hs.canvas.matrix.translate(center.x, sunkY):scale(scale):translate(-center.x, -center.y)
+    for _, element in ipairs(elements) do
+        element.transformation = matrix
+    end
+    return elements
+end
+
+-- Return a pip under each ring at `positions` joined by a rail, so the rings Fn+Left/Right cycles through read as one loop; nothing in a column, which has no room beneath its rings.
+function WINDOW_DOT.railElements(
+    positions,
+    parentOf,
+    agesAbove
+)
+    if #positions == 0 then
+        return {}
+    elseif isEnabled('vertical_dots') then
+        return {}
+    end
+    local pips = {}
+    for _, position in ipairs(positions) do
+        local center = sessionLineage.center(position, parentOf, agesAbove)
+        pips[#pips + 1] = { x = center.x, y = center.y + DOT_SIZE / 2 + WINDOW_DOT.PIP_GAP + WINDOW_DOT.PIP_RADIUS }
+    end
+    local elements = { line(pips, WINDOW_DOT.RAIL_COLOR, WINDOW_DOT.RAIL_WIDTH) }
+    for _, pip in ipairs(pips) do
+        elements[#elements + 1] = disc(pip, WINDOW_DOT.PIP_RADIUS, WINDOW_DOT.PIP_COLOR)
+    end
     return elements
 end
 
@@ -1954,7 +2090,8 @@ local function layoutSessionDots(
     moving,
     slotHotkeys,
     parentOf,
-    agesAbove
+    agesAbove,
+    cyclePositions
 )
     local growth = sessionLineage.growth(parentOf)
     local dropped = sessionLineage.droppedSlots(parentOf)
@@ -1967,6 +2104,9 @@ local function layoutSessionDots(
         elements[#elements + 1] = element
     end
     for _, element in ipairs(WINDOW_DOT.dividerElements(spaces, agesAbove)) do
+        elements[#elements + 1] = element
+    end
+    for _, element in ipairs(WINDOW_DOT.railElements(cyclePositions, parentOf, agesAbove)) do
         elements[#elements + 1] = element
     end
     local home = homeElements(pageDotCenter(1, agesAbove))
@@ -1988,7 +2128,7 @@ local function layoutSessionDots(
                 elements[#elements + 1] = element
             end
         elseif busyMoves then
-            local track = { busyTrackElement(center) }
+            local track = WINDOW_DOT.sinkIfMinimized({ busyTrackElement(center) }, space, center)
             if position == index then
                 addFocusMarker(track, center)
             end
@@ -2045,10 +2185,12 @@ local function sessionDotsKey(
     moving,
     seconds,
     parentOf,
-    agesAbove
+    agesAbove,
+    cyclePositions
 )
     local parts = {
         index,
+        'cycle=' .. table.concat(cyclePositions, ','),
         tostring(pillVisible),
         tostring(agesAbove),
         styleOf('decision_style'),
@@ -2061,7 +2203,7 @@ local function sessionDotsKey(
     }
     for position, space in ipairs(spaces) do
         -- Lead with the ring's key, so a window ring swapping places with a Space ring of the same state still moves the divider.
-        parts[#parts + 1] = tostring(space) .. ':' .. sessionStateOf(space) .. ':' .. tostring(followOrder[space]) .. ':' .. tostring(moving[position + 1] == true) .. ':' .. readyAlphaOf(space) .. ':' .. tostring(stateAgeLabelOf(space, seconds)) .. ':' .. tostring(parentOf[position])
+        parts[#parts + 1] = tostring(space) .. ':' .. sessionStateOf(space) .. ':' .. tostring(followOrder[space]) .. ':' .. tostring(moving[position + 1] == true) .. ':' .. readyAlphaOf(space) .. ':' .. tostring(stateAgeLabelOf(space, seconds)) .. ':' .. tostring(parentOf[position]) .. ':' .. tostring(WINDOW_DOT.minimized[space] == true)
     end
     return table.concat(parts, ' ')
 end
@@ -2073,7 +2215,7 @@ local function drawSessionDots(
     seconds
 )
     local moving = movingSlots(pair.sessionSpaces, seconds)
-    local key = sessionDotsKey(pair.sessionIndex, pair.sessionSpaces, pair.followOrder, pillVisible, moving, seconds, pair.sessionParentOf, pair.agesAbove)
+    local key = sessionDotsKey(pair.sessionIndex, pair.sessionSpaces, pair.followOrder, pillVisible, moving, seconds, pair.sessionParentOf, pair.agesAbove, pair.cyclePositions)
     if pair.sessionKey ~= key then
         layoutSessionDots(
             pair.dots,
@@ -2085,7 +2227,8 @@ local function drawSessionDots(
             moving,
             pair.slotHotkeys,
             pair.sessionParentOf,
-            pair.agesAbove
+            pair.agesAbove,
+            pair.cyclePositions
         )
         pair.sessionKey = key
     end
@@ -2870,6 +3013,8 @@ local function placeEdgeBars(
         pair.sessionSpaces = spaces
         pair.followOrder = followOrder
         pair.sessionParentOf = sessionLineage.ofRow(spaces)
+        WINDOW_DOT.minimized = WINDOW_DOT.minimizedKeys(spaces)
+        pair.cyclePositions = WINDOW_DOT.cyclePositions(spaces, screenSpaces[index])
         -- Count the home triangle too.
         dotsCount = #spaces + 1
         dotsGrowth = sessionLineage.growth(pair.sessionParentOf)
