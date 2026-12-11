@@ -262,6 +262,7 @@ delete_commit() {
 }
 alias delete_commit="delete_commit"
 
+alias da="rc_diff_all"
 alias delete_tag="git tag -d"
 alias df="rc_diff"
 alias dfl.="git_diff_last ."
@@ -1767,6 +1768,26 @@ rc_diff_unstaged() {
     done
 
     git_diff_announced "${full_diff}" "auto" diff "${diff_args[@]}"
+}
+
+rc_diff_all() {
+    # Show staged and unstaged changes together, across the whole repo, where
+    # rc_diff shows only the staged ones or only the current directory's.
+    clear
+
+    # Pull the alias-level --full out of the arguments before any reach git.
+    local full_diff=false
+    local -a diff_args
+    local arg
+    for arg in "${@}"; do
+        if [[ "${arg}" == "--full" ]]; then
+            full_diff=true
+        else
+            diff_args+=("${arg}")
+        fi
+    done
+
+    git_diff_announced "${full_diff}" "auto" diff HEAD "${diff_args[@]}"
 }
 
 git_series_diff() {
