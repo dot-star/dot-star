@@ -14,6 +14,7 @@
 --   Show on each dot the state of the Claude session whose window sits on that Space (session_state, needs page_dots).
 --   Pop up a bubble with a session's objective while the pointer rests on its dot, so you can tell sessions apart without opening one (objective_bubble, needs session_state).
 --   Hold the objective bubble still under the row's center, a fixed-width box there, its left edge at the row's start or follow the pointer (objective_bubble_anchor, needs objective_bubble).
+--   Outline the objective bubble with a dark ring and a faint light one inside it, a faint white hairline, a solid white ring, the hover frame's blue, its session's state color or nothing (objective_bubble_outline, needs objective_bubble).
 --   Give each session in an ordinary window on a desktop its own ring after the home triangle, set off from the full-screen Spaces' rings by a divider; click one to focus its window (session_state).
 --   Shrink a minimized session window's ring into the bottom of its slot, grouped after the others behind a divider, and on a desktop join the rings Fn+Left/Right cycles through (the front app's windows there, by Cmd+`) with a rail beneath them (window_marks, needs session_state).
 --   Switch to a Space whose session turned ready, once you've been idle a while (follow_ready, needs session_state).
@@ -64,6 +65,7 @@ SETTINGS.DEFAULT_STYLES = {
     focus_marker = 'frame',
     lineage_style = 'line',
     objective_bubble_anchor = 'fixed',
+    objective_bubble_outline = 'double',
     page_dots_side = 'left',
     pending_style = 'pulse',
     ready_fade = 'rank',
@@ -78,6 +80,7 @@ SETTINGS.STYLE_CHOICES = {
     lineage_style = { 'bracket', 'line' },
     -- Offer anchors that keep your eyes in one spot while the text changes, beside the pointer-following one to compare against.
     objective_bubble_anchor = { 'center', 'fixed', 'pointer', 'start' },
+    objective_bubble_outline = { 'double', 'hairline', 'hover', 'none', 'solid', 'state' },
     -- Offer the bottom for a display whose camera notch hides the middle of the title bar.
     page_dots_side = { 'bottom', 'left', 'right' },
     pending_style = { 'dashed', 'dot', 'pulse' },
@@ -263,6 +266,25 @@ local OBJECTIVE_BUBBLE = {
     CORNER_RADIUS = 6,
     -- Set the bubble off the row's edge, so it reads as hanging from the row rather than part of it.
     ROW_GAP = 6,
+    -- List each objective_bubble_outline style's rings from the outside in.
+    OUTLINES = {
+        -- Pair a dark ring with a light one, so one of them stands out on any background.
+        double = {
+            { color = { white = 0, alpha = 0.6 }, width = 3 },
+            { color = { white = 1, alpha = 0.3 }, width = 1 },
+        },
+        hairline = {
+            { color = { white = 1, alpha = 0.35 }, width = 1 },
+        },
+        -- Match the hover frame around the dot, so the bubble reads as belonging to the dot you point at.
+        hover = {
+            { color = DOT_FRAME.HOVER_COLOR, width = 2 },
+        },
+        none = {},
+        solid = {
+            { color = { white = 1, alpha = 1 }, width = 1.5 },
+        },
+    },
 }
 -- Reach the stroke's outer edge to the dot's click zone, half the gap on each side, so the frame shows exactly what a click hits.
 DOT_FRAME.SIDE_PADDING = DOT_GAP / 2 - DOT_FRAME.WIDTH / 2
@@ -3266,19 +3288,40 @@ local function showObjectiveBubble(
     end
     local x = math.max(screenFrame.x, math.min(objectiveBubbleX(pair, w), screenFrame.x + screenFrame.w - w))
     pair.objectiveBubble:frame({ x = x, y = y, w = w, h = h })
-    pair.objectiveBubble:replaceElements({
+    local elements = {
         {
             type = 'rectangle',
             action = 'fill',
             fillColor = OBJECTIVE_BUBBLE.FILL_COLOR,
             roundedRectRadii = { xRadius = OBJECTIVE_BUBBLE.CORNER_RADIUS, yRadius = OBJECTIVE_BUBBLE.CORNER_RADIUS },
         },
-        {
-            type = 'text',
-            text = text,
-            frame = { x = OBJECTIVE_BUBBLE.PADDING, y = OBJECTIVE_BUBBLE.PADDING, w = textW, h = textH },
-        },
-    })
+    }
+    local outline = styleOf('objective_bubble_outline')
+    local rings
+    if outline == 'state' then
+        -- Ring the bubble in the color its session's dot shows, read at hover time since the state changes under it.
+        rings = { { color = SESSION_DOT.STATE_COLORS[sessionStateOf(pair.dotSpaces[slot])], width = 2 } }
+    else
+        rings = OBJECTIVE_BUBBLE.OUTLINES[outline]
+    end
+    for _, ring in ipairs(rings) do
+        -- Inset each ring by half its width, since a stroke straddles its path and the canvas would clip the outer half.
+        local inset = ring.width / 2
+        elements[#elements + 1] = {
+            type = 'rectangle',
+            action = 'stroke',
+            strokeColor = ring.color,
+            strokeWidth = ring.width,
+            roundedRectRadii = { xRadius = OBJECTIVE_BUBBLE.CORNER_RADIUS - inset, yRadius = OBJECTIVE_BUBBLE.CORNER_RADIUS - inset },
+            frame = { x = inset, y = inset, w = w - 2 * inset, h = h - 2 * inset },
+        }
+    end
+    elements[#elements + 1] = {
+        type = 'text',
+        text = text,
+        frame = { x = OBJECTIVE_BUBBLE.PADDING, y = OBJECTIVE_BUBBLE.PADDING, w = textW, h = textH },
+    }
+    pair.objectiveBubble:replaceElements(elements)
 end
 
 -- Frame the dot at `slot`, or none when nil, and show its session's objective, redrawing only on a change.

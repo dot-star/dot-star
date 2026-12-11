@@ -33,6 +33,8 @@ space_position_experiment() {
         "${hammerspoon_cli}" -c "return showSpacePosition.set('${name}', '${state}')"
     elif [[ "${name}" == "objective_bubble_anchor" && -n "${state}" ]]; then
         "${hammerspoon_cli}" -c "return showSpacePosition.set('${name}', '${state}')"
+    elif [[ "${name}" == "objective_bubble_outline" && -n "${state}" ]]; then
+        "${hammerspoon_cli}" -c "return showSpacePosition.set('${name}', '${state}')"
     elif [[ "${name}" == "page_dots_side" && -n "${state}" ]]; then
         "${hammerspoon_cli}" -c "return showSpacePosition.set('${name}', '${state}')"
     elif [[ "${name}" == "pending_style" && -n "${state}" ]]; then
@@ -51,6 +53,7 @@ space_position_experiment() {
         echo "       space_position_experiment focus_arrow_size <large|small>"
         echo "       space_position_experiment focus_marker <center|frame|underline>"
         echo "       space_position_experiment objective_bubble_anchor <center|fixed|pointer|start>"
+        echo "       space_position_experiment objective_bubble_outline <double|hairline|solid>"
         echo "       space_position_experiment page_dots_side <bottom|left|right>"
         echo "       space_position_experiment pending_style <dashed|dot|pulse>"
         echo "       space_position_experiment ready_fade <age|halving|newest_few|newest_few_thin|rank|rank_shallow>"
