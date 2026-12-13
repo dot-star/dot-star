@@ -46,6 +46,28 @@ echo "Keep every paragraph on one line so a single reworded token rewrites the w
 commit_all "sample:reword"
 reword_commit="$(git rev-parse --short HEAD)"
 
+# Resolve a conflicting merge by hand, so its combined diff has a hunk to show.
+echo "shared line" >merged.txt
+commit_all "sample:merge-base"
+git checkout --quiet -b "side"
+echo "side line" >merged.txt
+commit_all "sample:side"
+git checkout --quiet "master"
+echo "master line" >merged.txt
+commit_all "sample:master"
+git merge --quiet "side" >/dev/null 2>&1 || true
+
+# Stop when the merge never started, since the commit below would then record
+# an ordinary commit and the merge test would pass without a merge.
+if ! git rev-parse --quiet --verify "MERGE_HEAD" >/dev/null; then
+    echo "FAIL: setup: the conflicting merge never started"
+    exit 1
+fi
+
+echo "resolved line" >merged.txt
+commit_all "sample:merge"
+merge_commit="$(git rev-parse --short HEAD)"
+
 render() {
     (
         source "${version_control_aliases}" 2>/dev/null
@@ -106,6 +128,9 @@ expect_contains "dfl --inline shows the removed line" "${output}" "-Keep every p
 
 output="$(render git_diff_last --words "${reword_commit}")"
 expect_contains "dfl --words names why it switched" "${output}" "asked for with --words"
+
+output="$(render git_diff_last "${merge_commit}")"
+expect_contains "dfl shows a merge's combined diff" "${output}" "diff --cc merged.txt"
 
 if [[ "${failures}" -gt 0 ]]; then
     exit 1

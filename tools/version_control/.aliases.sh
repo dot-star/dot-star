@@ -1011,7 +1011,9 @@ git_diff_commit() {
         set -- --ignore-all-space "${@}"
     fi
 
-    git_diff_switching_to_words false "${word_diff_mode}" "${banner}" log --max-count=1 --patch "${@}"
+    # Show a merge's combined diff the way `git show` does, where a bare
+    # `--patch` prints only its header.
+    git_diff_switching_to_words false "${word_diff_mode}" "${banner}" log --max-count=1 --patch --cc "${@}"
 }
 
 git_diff_last() {
