@@ -990,18 +990,37 @@ git_is_commit() {
         "${1}^{commit}" >/dev/null
 }
 
-git_diff_last() {
-    # Display diff of last commit, optionally narrowed by git log flags or a
-    # path. Render two kinds of noisy diff so the real change stays readable:
+git_diff_commit() {
+    # Show one commit's diff, picked by git log arguments. Render two kinds of
+    # noisy diff so the real change stays readable:
     # - Show a renumbering as a word diff, so a changed list number doesn't
     #   remove and re-add every long line around it.
     # - Show a reindent with its whitespace-only lines hidden, so the real
     #   change isn't intermixed with adds and removes that differ only in
     #   indentation.
+    # Takes whether to keep whitespace-only lines (true or false) and the word
+    # diff mode ("auto", "inline" or "words"), then the git log arguments.
+    local full_diff="${1}"
+    local word_diff_mode="${2}"
+    shift 2
+
+    # Collapse a whitespace-heavy diff first, so the word-diff check below
+    # judges a reindent by its real lines rather than its whitespace noise.
+    local banner=""
+    if ! "${full_diff}" && banner="$(git_diff_hiding_whitespace log --max-count=1 "${@}")"; then
+        set -- --ignore-all-space "${@}"
+    fi
+
+    git_diff_switching_to_words false "${word_diff_mode}" "${banner}" log --max-count=1 --patch "${@}"
+}
+
+git_diff_last() {
+    # Display diff of last commit, optionally narrowed by git log flags or a
+    # path.
     clear
 
     # Pull the alias-level --full out of the arguments before any reach git; it
-    # keeps a whitespace-heavy diff from being collapsed below. Note whether a
+    # keeps a whitespace-heavy diff from being collapsed. Note whether a
     # commit was named, as the `dN` aliases do.
     local full_diff=false
     local named_commit=false
@@ -1029,14 +1048,7 @@ git_diff_last() {
         fi
     fi
 
-    # Collapse a whitespace-heavy diff first, so the word-diff check below
-    # judges a reindent by its real lines rather than its whitespace noise.
-    local banner=""
-    if ! "${full_diff}" && banner="$(git_diff_hiding_whitespace log --max-count=1 "${@}")"; then
-        set -- --ignore-all-space "${@}"
-    fi
-
-    git_diff_switching_to_words false "auto" "${banner}" log --max-count=1 --patch "${@}"
+    git_diff_commit "${full_diff}" "auto" "${@}"
 }
 
 git_diff_last_files() {
