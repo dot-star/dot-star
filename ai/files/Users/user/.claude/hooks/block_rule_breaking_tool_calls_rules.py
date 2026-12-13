@@ -11,8 +11,8 @@ Each rule started as prose in `~/.claude/CLAUDE.md`, a style guide or a memory:
   no trailing period, no type prefix, no Claude trailer, a verb leading).
   A repo whose house style leads with a type prefix opts out of that one
   check through `git config dotstar.commitTypePrefix true`.
-- `git add` names its paths; the blanket forms are denied and a path this
-  session never touched gets a prompt.
+- `git add` names its paths; the blanket forms are denied and a path no
+  earlier call in this session edited or named gets a prompt.
 - A command never leads with `cd`.
 - A bare `c` accepting a commit offer runs the `commit` skill, never a raw commit.
 - Temporary files land in the session's own dir.
@@ -758,7 +758,7 @@ def check_git_add(
     context: SessionContext,
 ) -> list[Decision]:
     """
-    Returns a deny for a blanket `git add`, else an ask for a path the session neither touched nor was handed.
+    Returns a deny for a blanket `git add`, else an ask for a path the session neither named nor was handed.
 
     `-A` and `-u` are blanket only without a pathspec: with one they stage just
     the named paths, deletions included. A scratch repo under a temp root is
@@ -820,8 +820,8 @@ def check_git_add(
             Decision(
                 verdict="ask",
                 reason=(
-                    f"`git add` names {listed}, which this session never edited and no `ca` prompt handed "
-                    "it. The user edits the same checkout in parallel, so check `git status --porcelain` "
+                    f"`git add` names {listed}, which no earlier call in this session edited or named and no "
+                    "`ca` prompt handed it. The user edits the same checkout in parallel, so check `git status --porcelain` "
                     "and stage only this session's own paths."
                 ),
             )
@@ -871,7 +871,7 @@ def was_touched(
     context: SessionContext,
 ) -> bool:
     """
-    Returns whether the session edited a path or wrote it in an earlier command.
+    Returns whether the session edited a path or named it in an earlier command.
 
     Only an exact match counts: a directory holding one edited file still holds
     the user's parallel edits, so `git add <dir>` asks.
@@ -1414,10 +1414,11 @@ def stray_temp_reason(
 
 def touched_paths_from_tool_calls(calls: Iterable[ToolCall]) -> frozenset[str]:
     """
-    Returns every absolute path the session edited, or wrote with an earlier Bash command.
+    Returns every absolute path the session edited, or named in an earlier Bash command.
 
-    A path a Bash command writes counts because a `git mv`, `sed -i` or `cp`
-    touches files without an Edit or Write call.
+    A path a Bash command names counts because a script handed the path, `awk`
+    or a tool's own output writes files without an Edit or Write call the hook
+    could see.
 
     :param calls: Earlier tool calls in order, the in-flight one left out.
     :return: Absolute, folded paths.
@@ -1431,23 +1432,22 @@ def touched_paths_from_tool_calls(calls: Iterable[ToolCall]) -> frozenset[str]:
         elif call.name == "Bash":
             command = call.tool_input.get("command")
             if isinstance(command, str):
-                paths.update(paths_written_by(command=command, cwd=call.cwd))
+                paths.update(paths_named_by(command=command, cwd=call.cwd))
 
     return frozenset(paths)
 
 
-def paths_written_by(
+def paths_named_by(
     command: str,
     cwd: str,
 ) -> set[str]:
     """
-    Returns every file a Bash command writes, made absolute against the cwd it ran in.
+    Returns every file a Bash command names, read or written, made absolute against the cwd it ran in.
 
-    Counts the files of writing programs (`mv`, `cp`, `rm`, `sed -i`, `git mv`)
-    and redirect targets. Leaves out every other word, so a `cat`, `grep` or
-    `git add` never vouches for a path it only read or staged.
-
-    Counts the file literals of an inline script too, once it calls a write function.
+    Counts each literal argument, the value of each `NAME=value` assignment, each
+    redirect target and the file literals of an inline script that writes. A
+    path the command only read counts too: the hook can't tell a read from a
+    write it can't see, so only a path no command named gets a prompt.
 
     :param command: Earlier Bash command from the transcript.
     :param cwd: Directory that command ran in.
@@ -1460,6 +1460,16 @@ def paths_written_by(
     paths: set[str] = set()
     for expanded, directory in walk_commands(parsed=parsed, cwd=cwd):
         paths.update(paths_written_by_simple(simple=expanded, parsed=parsed, directory=directory))
+        for word in expanded.words:
+            value = word.split("=", 1)[1] if ASSIGNMENT_PATTERN.match(word) else word
+            if value.startswith("-"):
+                continue
+            elif not is_literal_path(word=value):
+                continue
+            elif value.startswith("/"):
+                paths.add(normalize(path=value))
+            elif directory is not None:
+                paths.add(normalize(path=directory / value))
 
     return paths
 

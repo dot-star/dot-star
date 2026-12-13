@@ -324,18 +324,27 @@ class TouchedPathsTest(unittest.TestCase):
             ToolCall(name="Bash", tool_input={"command": "sed -i '' 's/x/y/' conf.ini"}, cwd=REPO),
             ToolCall(name="Bash", tool_input={"command": "echo hi > out.txt"}, cwd=REPO),
         ]
-        self.assertEqual(
-            touched_paths_from_tool_calls(calls=calls),
-            frozenset(["/repo/a.py", "/repo/old.sh", "/repo/new.sh", "/repo/conf.ini", "/repo/out.txt"]),
+        self.assertTrue(
+            frozenset(["/repo/a.py", "/repo/old.sh", "/repo/new.sh", "/repo/conf.ini", "/repo/out.txt"])
+            <= touched_paths_from_tool_calls(calls=calls)
         )
 
-    def test_skips_paths_only_read_or_staged(self) -> None:
-        """Ensure touched_paths_from_tool_calls never counts a path a read or a `git add` named."""
+    def test_counts_paths_a_command_only_names(self) -> None:
+        """Ensure touched_paths_from_tool_calls counts a path a command names without a write the hook can see."""
+        script = "F=/repo/mod.lua; python3 - \"$F\" <<'EOF'\nimport sys\nprint(sys.argv[1])\nEOF"
         calls = [
-            ToolCall(name="Bash", tool_input={"command": "git add other.py"}, cwd=REPO),
+            ToolCall(name="Bash", tool_input={"command": script}, cwd=REPO),
             ToolCall(name="Bash", tool_input={"command": "cat notes.md && git diff -- b.py"}, cwd=REPO),
         ]
-        self.assertEqual(touched_paths_from_tool_calls(calls=calls), frozenset())
+        self.assertTrue(
+            frozenset(["/repo/mod.lua", "/repo/notes.md", "/repo/b.py"]) <= touched_paths_from_tool_calls(calls=calls)
+        )
+
+    def test_skips_options_and_unresolved_words(self) -> None:
+        """Ensure touched_paths_from_tool_calls never counts an option or a word holding an unknown variable."""
+        calls = [ToolCall(name="Bash", tool_input={"command": 'grep --count x "$file"'}, cwd=REPO)]
+        self.assertNotIn("/repo/--count", touched_paths_from_tool_calls(calls=calls))
+        self.assertNotIn("/repo/$file", touched_paths_from_tool_calls(calls=calls))
 
     def test_counts_files_an_inline_script_writes(self) -> None:
         """Ensure touched_paths_from_tool_calls counts the file literals of a heredoc or `-c` script that writes."""
@@ -347,25 +356,24 @@ class TouchedPathsTest(unittest.TestCase):
             ToolCall(name="Bash", tool_input={"command": heredoc}, cwd=REPO),
             ToolCall(name="Bash", tool_input={"command": inline}, cwd=REPO),
         ]
-        self.assertEqual(
-            touched_paths_from_tool_calls(calls=calls),
-            frozenset(["/repo/sub/mod.lua", "/repo/out.json"]),
+        self.assertTrue(
+            frozenset(["/repo/sub/mod.lua", "/repo/out.json"]) <= touched_paths_from_tool_calls(calls=calls)
         )
 
-    def test_skips_inline_scripts_that_only_read(self) -> None:
-        """Ensure touched_paths_from_tool_calls skips a script with no write call and a heredoc fed to a script file."""
+    def test_skips_literals_of_inline_scripts_that_only_read(self) -> None:
+        """Ensure touched_paths_from_tool_calls skips the literals of a read-only script and of a heredoc fed to a script file."""
         reader = "python3 - <<'EOF'\nprint(open('notes.md').read())\nEOF"
         fed = "python3 tool.py <<'EOF'\nopen('data.txt').write('x')\nEOF"
         calls = [
             ToolCall(name="Bash", tool_input={"command": reader}, cwd=REPO),
             ToolCall(name="Bash", tool_input={"command": fed}, cwd=REPO),
         ]
-        self.assertEqual(touched_paths_from_tool_calls(calls=calls), frozenset())
+        self.assertTrue(touched_paths_from_tool_calls(calls=calls).isdisjoint(["/repo/notes.md", "/repo/data.txt"]))
 
     def test_resolves_against_each_calls_cwd(self) -> None:
         """Ensure touched_paths_from_tool_calls resolves a relative path against the cwd of its own call."""
         calls = [ToolCall(name="Bash", tool_input={"command": "touch new.py"}, cwd="/other")]
-        self.assertEqual(touched_paths_from_tool_calls(calls=calls), frozenset(["/other/new.py"]))
+        self.assertIn("/other/new.py", touched_paths_from_tool_calls(calls=calls))
 
 
 class CommitMessageTest(unittest.TestCase):
