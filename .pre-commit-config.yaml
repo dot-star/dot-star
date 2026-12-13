@@ -34,6 +34,17 @@ repos:
           )
         pass_filenames: false
 
+      - id: render-word-diff-by-line-pairs-tests
+        name: render word diff by line pairs tests
+        language: system
+        entry: bash script/run_test_without_outer_git_env.sh python3 tools/version_control/render_word_diff_by_line_pairs_test.py
+        files: |
+          (?x)(
+            ^tools/version_control/render_word_diff_by_line_pairs
+            |^script/run_test_without_outer_git_env\.sh$
+          )
+        pass_filenames: false
+
       - id: wrap-colored-lines-tests
         name: wrap colored lines tests
         language: system

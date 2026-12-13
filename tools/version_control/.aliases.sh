@@ -796,13 +796,15 @@ git_diff_banner() {
 git_diff_paged_with_banner() {
     # Show a banner above a diff inside git's pager, so the banner stays on
     # screen while paging instead of hiding behind the pager's alternate screen
-    # until quit. Takes the banner text, then the git subcommand and arguments
-    # that produce the diff. Force color, since git sees a pipe rather than the
-    # terminal.
+    # until quit. Takes the banner text, how to show the diff ("lines" for
+    # git's line diff, "words" for a word diff), then the git subcommand and
+    # arguments that produce the diff. Force color, since git sees a pipe
+    # rather than the terminal.
     local banner="${1}"
-    local subcommand="${2}"
+    local diff_style="${2}"
+    local subcommand="${3}"
     local pager
-    shift 2
+    shift 3
 
     pager="$(git var GIT_PAGER)"
 
@@ -826,7 +828,11 @@ git_diff_paged_with_banner() {
     {
         echo "${banner}"
         echo
-        git --no-pager "${subcommand}" --color=always "${@}"
+        if [[ "${diff_style}" == "words" ]]; then
+            git --no-pager "${subcommand}" --color=never "${@}" | git_render_word_diff
+        else
+            git --no-pager "${subcommand}" --color=always "${@}"
+        fi
     } |
         if "${wrap_lines}"; then
             git_wrap_colored_lines
@@ -834,6 +840,21 @@ git_diff_paged_with_banner() {
             cat
         fi |
         eval "${pager}"
+}
+
+git_render_word_diff() {
+    # Render a plain diff from stdin as a word diff that keeps every line
+    # break, which git's own word diff drops for a line removed whole. Paint
+    # changed words with delta's removed and added line backgrounds, so a
+    # subtle word change stands out as much as a changed line. Take each
+    # background from the last word of its delta style.
+    local minus_style
+    local plus_style
+    minus_style="$(git config --get delta.minus-style)"
+    plus_style="$(git config --get delta.plus-style)"
+    python3 "${HOME}/.dot-star/tools/version_control/render_word_diff_by_line_pairs.py" \
+        --old-color="${minus_style##* }" \
+        --new-color="${plus_style##* }"
 }
 
 git_wrap_colored_lines() {
@@ -920,6 +941,7 @@ git_diff_switching_to_words() {
     local newline=$'\n'
     local words_percent
     local word_diff_reason=""
+    local diff_style="lines"
     if [[ "${word_diff_mode}" == "words" ]]; then
         word_diff_reason="asked for with --words"
     elif [[ "${word_diff_mode}" == "auto" ]]; then
@@ -933,30 +955,17 @@ git_diff_switching_to_words() {
     fi
 
     if [[ -n "${word_diff_reason}" ]]; then
-        set -- --color-words="${GIT_DIFF_WORD_REGEX}" "${@}"
+        diff_style="words"
         banner+="${banner:+${newline}}$(git_diff_banner "word diff" "${word_diff_reason}")"
 
         # Page with less: delta reads a word diff's "-" lines as removed and paints over their colors.
         # Keep the alternate screen (no --no-init) so the trackpad scrolls less.
         local -x GIT_PAGER="less --quit-if-one-screen --RAW-CONTROL-CHARS"
-
-        # Paint changed words with delta's removed and added line backgrounds, so
-        # a subtle word change stands out as much as a changed line. Take each
-        # background from the last word of its delta style.
-        local minus_style
-        local plus_style
-        minus_style="$(git config --get delta.minus-style)"
-        plus_style="$(git config --get delta.plus-style)"
-        local -x GIT_CONFIG_COUNT=2
-        local -x GIT_CONFIG_KEY_0="color.diff.old"
-        local -x GIT_CONFIG_VALUE_0="normal ${minus_style##* }"
-        local -x GIT_CONFIG_KEY_1="color.diff.new"
-        local -x GIT_CONFIG_VALUE_1="normal ${plus_style##* }"
     fi
 
     # Announce the command with its final arguments, so the line names the
-    # word diff and whitespace flags actually in play. Route it through the
-    # pager with the banner, so it stays on screen while paging.
+    # whitespace flags actually in play. Route it through the pager with the
+    # banner, so it stays on screen while paging.
     if "${announce}"; then
         local command_line="git ${subcommand} $*"
         if [[ -n "${banner}" ]]; then
@@ -967,7 +976,7 @@ git_diff_switching_to_words() {
     fi
 
     if [[ -n "${banner}" ]]; then
-        git_diff_paged_with_banner "${banner}" "${subcommand}" "${@}"
+        git_diff_paged_with_banner "${banner}" "${diff_style}" "${subcommand}" "${@}"
     else
         git "${subcommand}" "${@}"
     fi
