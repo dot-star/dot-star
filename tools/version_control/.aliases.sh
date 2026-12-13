@@ -1683,8 +1683,8 @@ rc_diff() {
     clear
 
     # Pull the alias-level flags out of the arguments before any reach git:
-    # --full keeps git_diff_announced from collapsing a whitespace-heavy diff
-    # and --inline or --words skips the word-diff check for that one diff.
+    # --full keeps a whitespace-heavy diff from being collapsed and --inline
+    # or --words skips the word-diff check for that one diff.
     local full_diff=false
     local word_diff_mode="auto"
     local -a diff_args
@@ -1759,9 +1759,10 @@ rc_diff() {
                 fi
             fi
 
-        # Show the commit itself when the only argument looks like a git hash.
+        # Show the commit itself when the only argument looks like a git hash,
+        # rendered the way `dfl` renders it.
         elif [[ $# == 1 ]] && looks_like_commit_hash "${1}"; then
-            git_show "${word_diff_mode}" "${1}"
+            git_diff_commit "${full_diff}" "${word_diff_mode}" "${1}"
 
         # Arguments passed to `git diff'.
         else

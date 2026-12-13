@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Exercise the commit view `dfl` (git_diff_last) shows over a throwaway repo
-# and assert each commit renders readably.
+# Exercise the commit views `dfl` (git_diff_last) and `d <hash>` (rc_diff) show
+# over a throwaway repo and assert each commit renders readably.
 # Usage:
 #   $ bash tools/version_control/.aliases_commit_diff_test.sh [<checkout to test>]
 
@@ -68,6 +68,16 @@ echo "resolved line" >merged.txt
 commit_all "sample:merge"
 merge_commit="$(git rev-parse --short HEAD)"
 
+# Reindent a block while changing one line in it, so whitespace-only lines
+# outnumber the real change.
+seq 1 30 >indented.txt
+commit_all "sample:unindented"
+seq 1 30 |
+    sed 's/^/    /' |
+    sed 's/^    15$/    fifteen/' >indented.txt
+commit_all "sample:reindent"
+reindent_commit="$(git rev-parse --short HEAD)"
+
 render() {
     (
         source "${version_control_aliases}" 2>/dev/null
@@ -131,6 +141,16 @@ expect_contains "dfl --words names why it switched" "${output}" "asked for with 
 
 output="$(render git_diff_last "${merge_commit}")"
 expect_contains "dfl shows a merge's combined diff" "${output}" "diff --cc merged.txt"
+
+output="$(render rc_diff "${reindent_commit}")"
+expect_contains "d <hash> hides a reindent's whitespace-only lines" "${output}" "whitespace-heavy diff"
+expect_contains "d <hash> keeps the real change" "${output}" "fifteen"
+
+output="$(render rc_diff --full "${reindent_commit}")"
+expect_missing "d --full <hash> shows every reindented line" "${output}" "whitespace-heavy diff"
+
+output="$(render rc_diff --inline "${reword_commit}")"
+expect_missing "d --inline <hash> skips the word diff" "${output}" "word diff"
 
 if [[ "${failures}" -gt 0 ]]; then
     exit 1
