@@ -46,7 +46,7 @@ A missing macOS permission must never break Claude, so every skipped step and
 osascript failure fails soft and is recorded to a log instead. Tail it while
 debugging "nothing happened":
 
-  tail -f /tmp/claude-state-hook/session_color.log
+  tail -f ~/.cache/claude-state-hook/session_color.log
 """
 
 import colorsys

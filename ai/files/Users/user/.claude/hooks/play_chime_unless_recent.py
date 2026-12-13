@@ -8,7 +8,7 @@ shared stamp under a lock collapses near-simultaneous chimes into one.
 Each chime, played or debounced, gets a timestamped line in the window-state
 log beside the Notification events, so a missed ping can be traced:
 
-  tail -f /tmp/claude-state-hook/announce_window_state.log
+  tail -f ~/.cache/claude-state-hook/announce_window_state.log
 
 Usage: play_chime_unless_recent.py <sound>  (a name in /System/Library/Sounds, e.g. Glass)
 """

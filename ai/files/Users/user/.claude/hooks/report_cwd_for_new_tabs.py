@@ -35,7 +35,7 @@ TERM_PROGRAM:
 A failed write must never break Claude, so it fails soft and is recorded to a
 log instead. Tail it while debugging "the tab still opens in the old place":
 
-  tail -f /tmp/claude-state-hook/report_cwd.log
+  tail -f ~/.cache/claude-state-hook/report_cwd.log
 """
 
 import json

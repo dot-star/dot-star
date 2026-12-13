@@ -1,6 +1,6 @@
 -- Log every window focus and Space change, so a switch nobody asked for leaves a trace whatever caused it.
 -- Read it beside the other logs in the same folder, matching timestamps to find which step moved focus:
---   tail -f /tmp/claude-state-hook/window_focus_changes.log
+--   tail -f ~/.cache/claude-state-hook/window_focus_changes.log
 
 -- Share the folder the claude hooks log to, so one `tail -f` covers every window step.
 local LOG_DIR = require('claude_state_dir')

@@ -15,6 +15,7 @@ a script there.
 import fcntl
 import hashlib
 import shutil
+import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -446,6 +447,62 @@ def forget_session(session: Session) -> None:
         session.window_file.unlink(missing_ok=True)
         log(f"removed window record for session {session.id}")
     session.parent_file.unlink(missing_ok=True)
+
+
+def boot_time() -> float:
+    """
+    Returns when this machine last booted, in seconds since the epoch.
+
+    Counts through sleep: macOS's `CLOCK_MONOTONIC` keeps running while asleep,
+    where Linux pauses it and needs `CLOCK_BOOTTIME` instead.
+    """
+    if hasattr(time, "CLOCK_BOOTTIME"):
+        clock = time.CLOCK_BOOTTIME
+    else:
+        clock = time.CLOCK_MONOTONIC
+
+    return time.time() - time.clock_gettime(clock)
+
+
+def created_at(path: Path) -> float:
+    """
+    Returns when a file or folder was created, in seconds since the epoch.
+
+    Falls back to the last change time where the file system keeps no birth
+    time (Linux's `stat`).
+
+    :param path: File or folder to read (e.g. a session's `.window` record).
+    """
+    stat = path.lstat()
+
+    if hasattr(stat, "st_birthtime"):
+        return stat.st_birthtime
+
+    return stat.st_ctime
+
+
+def forget_records_from_before_boot() -> None:
+    """
+    Delete every record and log in `STATE_DIR` created before the last boot.
+
+    Clears out what a reboot ended, the way a `/tmp` folder empties at boot,
+    since `STATE_DIR` sits outside `/tmp` to keep the nightly temp-file cleaner
+    off the records of sessions left open for days. A record that outlived its
+    session would otherwise give a page dot to a window id macOS may reuse.
+    """
+    if not STATE_DIR.is_dir():
+        return
+
+    booted_at = boot_time()
+    for path in STATE_DIR.iterdir():
+        if created_at(path=path) >= booted_at:
+            continue
+        elif path.is_symlink():
+            path.unlink(missing_ok=True)
+        elif path.is_dir():
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            path.unlink(missing_ok=True)
 
 
 def record_notification_state(

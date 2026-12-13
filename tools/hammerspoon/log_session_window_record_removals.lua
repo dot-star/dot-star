@@ -1,6 +1,6 @@
 -- Log every removal of a Claude session's window record, with the processes running at that moment, so a page dot gone gray traces back to whatever deleted the record.
 -- Read it beside the other logs in the same folder:
---   tail -f /tmp/claude-state-hook/session_window_record_removals.log
+--   tail -f ~/.cache/claude-state-hook/session_window_record_removals.log
 
 -- Share the folder the claude hooks log to and write their records to.
 local STATE_DIR = require('claude_state_dir')

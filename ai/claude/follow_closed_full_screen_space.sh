@@ -25,7 +25,7 @@
 #
 # Logs every skip and hop, this script's and Hammerspoon's, to one file, each
 # tagged with the script that asked and the claude session above it:
-#   tail -f /tmp/claude-state-hook/follow_closed_full_screen_space.log
+#   tail -f ~/.cache/claude-state-hook/follow_closed_full_screen_space.log
 
 set -euo pipefail
 

@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from typing import Any
@@ -334,6 +335,47 @@ class WindowRecordTest(unittest.TestCase):
         """Ensure main logs no removal when the session ends with no window record on file."""
         self.run_hook(event_name="SessionEnd")
         self.records_log.assert_not_called()
+
+
+class ForgetRecordsFromBeforeBootTest(unittest.TestCase):
+    """Test the `forget_records_from_before_boot` function."""
+
+    def setUp(self) -> None:
+        state_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(state_dir.cleanup)
+        self.state_dir = Path(state_dir.name)
+
+        # Create the old records, then take the boot moment between them and the new ones.
+        self.old_record = self.state_dir / f"{SESSION_ID}.window"
+        self.old_record.write_text("12345 com.mitchellh.ghostty")
+        self.old_waiting_dir = self.state_dir / f"{SESSION_ID}.waiting"
+        self.old_waiting_dir.mkdir()
+        (self.old_waiting_dir / "main").write_text("")
+        time.sleep(0.01)
+        booted_at = time.time()
+        time.sleep(0.01)
+        self.new_record = self.state_dir / f"{PARENT_SESSION_ID}.window"
+        self.new_record.write_text("67890 com.mitchellh.ghostty")
+
+        for patcher in [
+            mock.patch.object(announce_window_state_records, "STATE_DIR", self.state_dir),
+            mock.patch.object(announce_window_state_records, "boot_time", return_value=booted_at),
+        ]:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_deletes_records_created_before_boot(self) -> None:
+        """Ensure forget_records_from_before_boot deletes a record and a folder created before boot."""
+        announce_window_state_records.forget_records_from_before_boot()
+
+        self.assertFalse(self.old_record.exists())
+        self.assertFalse(self.old_waiting_dir.exists())
+
+    def test_keeps_records_created_since_boot(self) -> None:
+        """Ensure forget_records_from_before_boot keeps a record created since boot."""
+        announce_window_state_records.forget_records_from_before_boot()
+
+        self.assertEqual(self.new_record.read_text(), "67890 com.mitchellh.ghostty")
 
 
 if __name__ == "__main__":

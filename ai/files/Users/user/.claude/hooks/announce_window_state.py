@@ -4,7 +4,8 @@
 Wired in settings.json so each event runs this script with the event name as
 argv[1] and the event's JSON payload on stdin:
 
-  SessionStart -> record the session's window id, label the tab `[RUNNING]`.
+  SessionStart -> clear records from before the last boot, record the
+                  session's window id, label the tab `[RUNNING]`.
   Notification -> Claude is waiting on you: `[READY]` title, Dock bounce,
                   desktop notification (a click raises the window under
                   Hammerspoon), and pull the window frontmost unless
@@ -13,7 +14,7 @@ argv[1] and the event's JSON payload on stdin:
                   `[RUNNING]`.
 
 Each event also records the session's state word (busy, decision or ready) to
-/tmp/claude-state-hook/<session_id>.state for Hammerspoon's page dots, which
+~/.cache/claude-state-hook/<session_id>.state for Hammerspoon's page dots, which
 watch that folder; SessionEnd deletes it along with the window record. The word
 reads "decision" while any agent in the session (the main thread or a subagent
 such as an `Agent` fork) has a prompt open; see `announce_window_state_records.py`. A session
@@ -48,7 +49,7 @@ instead. An installed Hammerspoon client that can't reach the app also posts a
 desktop notification once per session, since that is a misconfiguration rather
 than a machine without Hammerspoon. Tail the log while debugging "nothing happened":
 
-  tail -f /tmp/claude-state-hook/announce_window_state.log
+  tail -f ~/.cache/claude-state-hook/announce_window_state.log
 """
 
 import json
@@ -59,6 +60,7 @@ from typing import Any
 from announce_window_state_models import Session
 from announce_window_state_notifications import notify
 from announce_window_state_records import NOTIFICATION_STATES
+from announce_window_state_records import forget_records_from_before_boot
 from announce_window_state_records import forget_session
 from announce_window_state_records import record_agent_stopped
 from announce_window_state_records import record_fork_parent
@@ -137,6 +139,8 @@ def main() -> None:
     log(event_identity(event_name=event_name, event=event))
 
     if event_name == "SessionStart":
+        # Clear out what the last reboot ended before writing this session's own records.
+        forget_records_from_before_boot()
         log(f"SessionStart: objective={objective(session=session)!r}")
         set_title(state="RUNNING", session=session)
 

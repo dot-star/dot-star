@@ -62,8 +62,8 @@ WORD_PATTERN = re.compile(r"[a-z']+")
 RECIPE = """The prompt reports a window or Space switch. Debug the switch flow without asking for setup:
 1. Use the time the prompt gave; otherwise read the most recent lines.
 2. Read both logs around then:
-   - /tmp/claude-state-hook/announce_window_state.log: the Notification hook (announce_window_state.py) raises a waiting session's window, skipping only while the same terminal app is frontmost.
-   - /tmp/claude-state-hook/follow_closed_full_screen_space.log: ai/claude/follow_closed_full_screen_space.sh plus tools/hammerspoon/follow_closed_full_screen_space.lua; `leave` hops at once on an `x` close, `arm` (from claude_run) waits up to 60s for the Space to vanish, so its hop can land late.
+   - ~/.cache/claude-state-hook/announce_window_state.log: the Notification hook (announce_window_state.py) raises a waiting session's window, skipping only while the same terminal app is frontmost.
+   - ~/.cache/claude-state-hook/follow_closed_full_screen_space.log: ai/claude/follow_closed_full_screen_space.sh plus tools/hammerspoon/follow_closed_full_screen_space.lua; `leave` hops at once on an `x` close, `arm` (from claude_run) waits up to 60s for the Space to vanish, so its hop can land late.
 3. Name the mechanism that moved the window (neither log shows it means macOS did), then propose a fix for that cause.
 Name Spaces by swipe position (Space #2), never by hs.spaces id."""
 

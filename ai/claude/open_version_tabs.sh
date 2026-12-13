@@ -11,7 +11,7 @@
 # can fall back to handing over a `cd`.
 #
 # Logs every run to:
-#   /tmp/claude-state-hook/open_version_tabs.log
+#   ~/.cache/claude-state-hook/open_version_tabs.log
 
 set -euo pipefail
 

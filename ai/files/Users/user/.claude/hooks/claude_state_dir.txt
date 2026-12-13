@@ -1,1 +1,1 @@
-/tmp/claude-state-hook
+~/.cache/claude-state-hook

@@ -38,7 +38,7 @@ Ghostty only: other emulators lack the scripting to count and open panes or
 tabs. A missing window record or osascript failure must never break Claude, so
 each fails soft and is recorded to a log instead:
 
-  tail -f /tmp/claude-state-hook/open_status.log
+  tail -f ~/.cache/claude-state-hook/open_status.log
 """
 
 import json
