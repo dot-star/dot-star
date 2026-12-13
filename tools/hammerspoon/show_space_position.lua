@@ -166,7 +166,7 @@ local COUNTDOWN = {
     },
 }
 -- Read each Claude session's state word and window record from where `announce_window_state.py` writes them.
-local SESSION_STATE_DIR = '/tmp/claude-state-hook/'
+local SESSION_STATE_DIR = require('claude_state_dir') .. '/'
 -- Group the session dots' sizes, colors and timings in one table, keeping the chunk under Lua's limit of 200 locals.
 local SESSION_DOT = {}
 -- Thicken a session dot's ring past the plain dots' hairline stroke, so its color reads at a glance.

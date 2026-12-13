@@ -3,7 +3,7 @@
 --   tail -f /tmp/claude-state-hook/session_window_record_removals.log
 
 -- Share the folder the claude hooks log to and write their records to.
-local STATE_DIR = '/tmp/claude-state-hook'
+local STATE_DIR = require('claude_state_dir')
 local LOG_FILE = STATE_DIR .. '/session_window_record_removals.log'
 -- Cut each process line here, since a claude command line runs to kilobytes and only its start names the process.
 local PROCESS_LINE_CHARACTERS = 200

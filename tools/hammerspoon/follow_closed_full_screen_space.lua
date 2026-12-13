@@ -9,7 +9,7 @@ local GIVE_UP_SECONDS = 60
 -- Poll often enough that the hop follows the close before the desktop gets used.
 local POLL_SECONDS = 0.2
 -- Share the folder the claude hooks log to, so one `tail -f` covers every window step.
-local LOG_DIR = '/tmp/claude-state-hook'
+local LOG_DIR = require('claude_state_dir')
 local LOG_FILE = LOG_DIR .. '/follow_closed_full_screen_space.log'
 -- Apply each number's default until it's set; a saved value wins after that.
 local DEFAULT_NUMBERS = {

@@ -15,8 +15,6 @@ SESSION_ID="test-exit-session-$$"
 MARK="/tmp/claude/prune_marks/${SESSION_ID}"
 CLOSE_MARK="/tmp/claude/close_marks/${SESSION_ID}"
 OPEN_TURN="/tmp/claude/open_turns/${SESSION_ID}"
-STATE="/tmp/claude-state-hook/${SESSION_ID}.state"
-STOP_BLOCKED="/tmp/claude-state-hook/${SESSION_ID}.stop_blocked"
 
 # Carry a non-ASCII character, so the bash and Python fingerprints must agree on encoding.
 LAST_MESSAGE="Pick a subject: 1. Fix foo ✓"
@@ -29,6 +27,12 @@ export HOME="${SANDBOX}/home"
 mkdir --parents "${HOME}/.dot-star/ai/claude"
 printf '#!/usr/bin/env bash\ntouch -- "%s"\n' "${HOP_RECORD}" >"${HOME}/.dot-star/ai/claude/follow_closed_full_screen_space.sh"
 chmod +x "${HOME}/.dot-star/ai/claude/follow_closed_full_screen_space.sh"
+
+# Read the state folder after HOME moves to the sandbox, the same way the hooks do.
+source "$(dirname -- "${BASH_SOURCE[0]}")/claude_state_dir.inc.sh"
+mkdir --parents "${claude_state_dir}"
+STATE="${claude_state_dir}/${SESSION_ID}.state"
+STOP_BLOCKED="${claude_state_dir}/${SESSION_ID}.stop_blocked"
 
 # Stand in for claude with a bash reached through a link named after it, so
 # the hook's walk stops there instead of at the claude running this test.

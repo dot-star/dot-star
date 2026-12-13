@@ -16,7 +16,6 @@ SESSION_ID="test-bare-x-$$"
 MARK="/tmp/claude/prune_marks/${SESSION_ID}"
 CLOSE_MARK="/tmp/claude/close_marks/${SESSION_ID}"
 OPEN_TURN="/tmp/claude/open_turns/${SESSION_ID}"
-STOP_BLOCKED="/tmp/claude-state-hook/${SESSION_ID}.stop_blocked"
 export CLAUDE_RUN_CLOSE_REQUESTED_MARKER="${SANDBOX}/close_requested"
 
 # Stub the Space hop under a sandboxed HOME, so a run records the hop and its
@@ -26,6 +25,11 @@ export HOME="${SANDBOX}/home"
 mkdir --parents "${HOME}/.dot-star/ai/claude"
 printf '#!/usr/bin/env bash\necho "$*" >"%s"\n' "${HOP_RECORD}" >"${HOME}/.dot-star/ai/claude/follow_closed_full_screen_space.sh"
 chmod +x "${HOME}/.dot-star/ai/claude/follow_closed_full_screen_space.sh"
+
+# Read the state folder after HOME moves to the sandbox, the same way the hooks do.
+source "$(dirname -- "${BASH_SOURCE[0]}")/claude_state_dir.inc.sh"
+mkdir --parents "${claude_state_dir}"
+STOP_BLOCKED="${claude_state_dir}/${SESSION_ID}.stop_blocked"
 
 # Stand in for claude with a bash reached through a link named after it, so
 # the hook's walk stops there instead of at the claude running this test.

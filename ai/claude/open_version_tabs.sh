@@ -15,7 +15,8 @@
 
 set -euo pipefail
 
-log_file="/tmp/claude-state-hook/open_version_tabs.log"
+source "$(dirname -- "${BASH_SOURCE[0]}")/../files/Users/user/.claude/hooks/claude_state_dir.inc.sh"
+log_file="${claude_state_dir}/open_version_tabs.log"
 
 # Append a timestamped line, so a tab landing in the wrong window can be traced.
 log() {

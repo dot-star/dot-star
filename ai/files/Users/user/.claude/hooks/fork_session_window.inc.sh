@@ -10,8 +10,8 @@
 source "$(dirname -- "${BASH_SOURCE[0]}")/claude_session_dir.inc.sh"
 
 # Read the window announce_window_state.py records per session at SessionStart
-# (`<window id> <bundle id>`), from its STATE_DIR in terminal_tty.py.
-session_window_records_dir="/tmp/claude-state-hook"
+# (`<window id> <bundle id>`).
+source "$(dirname -- "${BASH_SOURCE[0]}")/claude_state_dir.inc.sh"
 
 # Echo the SendMessage address of the `claude` process running this hook; return 1 when none is found.
 # Each session listens on /tmp/cc-socks/<its claude pid>.sock, and SendMessage takes that path as `uds:<path>`.
@@ -110,7 +110,7 @@ arm_fork_window_full_screen() {
 
     # Pass Lua `nil` when no window is on file, so Hammerspoon falls back to full screen.
     parent_window_id="nil"
-    if recorded_window_id=$(session_window_id "${session_window_records_dir}" "${session_id}"); then
+    if recorded_window_id=$(session_window_id "${claude_state_dir}" "${session_id}"); then
         parent_window_id="${recorded_window_id}"
     fi
 

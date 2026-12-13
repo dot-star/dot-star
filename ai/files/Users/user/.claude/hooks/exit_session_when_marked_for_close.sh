@@ -96,7 +96,7 @@ fi
 # Report whether a sibling Stop hook sent Claude back to work on this stop,
 # which it records through announce_window_state.py before answering.
 stop_was_blocked() {
-    local blocked_file="${session_state_dir}/${session_id}.stop_blocked"
+    local blocked_file="${claude_state_dir}/${session_id}.stop_blocked"
 
     if [[ ! -f "${blocked_file}" ]]; then
         return 1

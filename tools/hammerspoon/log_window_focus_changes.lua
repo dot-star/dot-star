@@ -3,7 +3,7 @@
 --   tail -f /tmp/claude-state-hook/window_focus_changes.log
 
 -- Share the folder the claude hooks log to, so one `tail -f` covers every window step.
-local LOG_DIR = '/tmp/claude-state-hook'
+local LOG_DIR = require('claude_state_dir')
 local LOG_FILE = LOG_DIR .. '/window_focus_changes.log'
 -- Poll instead of subscribing: hs.window.filter delivered focus events late and in batches, and dropped some.
 -- Check often enough that a switch's timestamp still lines up with the log line of whatever caused it.

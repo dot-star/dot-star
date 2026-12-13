@@ -16,7 +16,11 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
-STATE_DIR = Path("/tmp/claude-state-hook")
+# Read the folder the hooks write session records and logs to from the one file
+# the shell include and the Hammerspoon module read too, so the three sides
+# can't drift apart.
+STATE_DIR_FILE = Path(__file__).resolve().parent / "claude_state_dir.txt"
+STATE_DIR = Path(STATE_DIR_FILE.read_text().strip()).expanduser()
 
 # Gate emulator-specific paths on the emulator claude runs in. Hooks inherit
 # claude's environment, and Terminal.app stamps this value on every shell it

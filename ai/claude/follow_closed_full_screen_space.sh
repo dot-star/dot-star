@@ -102,12 +102,12 @@ fi
 caller="${caller//[^A-Za-z0-9_.,: -]/}"
 
 hammerspoon_cli="/Applications/Hammerspoon.app/Contents/Frameworks/hs/hs"
-log_dir="/tmp/claude-state-hook"
+source "$(dirname -- "${BASH_SOURCE[0]}")/../files/Users/user/.claude/hooks/claude_state_dir.inc.sh"
 
 # Append a timestamped line to the log the Hammerspoon module writes too.
 log() {
-    mkdir -p -- "${log_dir}"
-    echo "$(date '+%Y-%m-%d %H:%M:%S') $1" >>"${log_dir}/follow_closed_full_screen_space.log"
+    mkdir -p -- "${claude_state_dir}"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') $1" >>"${claude_state_dir}/follow_closed_full_screen_space.log"
 }
 
 if [[ "${OSTYPE}" != "darwin"* ]]; then
@@ -133,10 +133,10 @@ closing_window_id="nil"
 if [[ -z "${session_id}" ]]; then
     # Leave it nil for a caller with no session, such as `x` in a bare shell.
     :
-elif [[ ! -f "${log_dir}/${session_id}.window" ]]; then
+elif [[ ! -f "${claude_state_dir}/${session_id}.window" ]]; then
     log "${mode} [${caller}]: no window recorded for session ${session_id}"
 else
-    read -r recorded_window_id _ <"${log_dir}/${session_id}.window" || true
+    read -r recorded_window_id _ <"${claude_state_dir}/${session_id}.window" || true
     if [[ "${recorded_window_id:-}" =~ ^[0-9]+$ ]]; then
         closing_window_id="${recorded_window_id}"
     else

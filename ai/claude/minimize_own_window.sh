@@ -23,6 +23,8 @@
 
 set -euo pipefail
 
+source "$(dirname -- "${BASH_SOURCE[0]}")/../files/Users/user/.claude/hooks/claude_state_dir.inc.sh"
+
 hammerspoon_cli="/Applications/Hammerspoon.app/Contents/Frameworks/hs/hs"
 
 if [[ "${OSTYPE}" != "darwin"* || ! -x "${hammerspoon_cli}" ]]; then
@@ -42,7 +44,7 @@ fi
 # none, so the focused window counts as the closing one.
 session_id="${1:-}"
 closing_window_id="nil"
-window_record="/tmp/claude-state-hook/${session_id}.window"
+window_record="${claude_state_dir}/${session_id}.window"
 if [[ -n "${session_id}" && -f "${window_record}" ]]; then
     read -r recorded_window_id _ <"${window_record}" || true
     if [[ "${recorded_window_id:-}" =~ ^[0-9]+$ ]]; then

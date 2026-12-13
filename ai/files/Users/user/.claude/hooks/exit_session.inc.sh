@@ -18,7 +18,7 @@ close_marks_dir="/tmp/claude/close_marks"
 open_turns_dir="/tmp/claude/open_turns"
 
 # Read the session's state word (busy, decision, ready) from announce_window_state.py.
-session_state_dir="/tmp/claude-state-hook"
+source "$(dirname -- "${BASH_SOURCE[0]}")/claude_state_dir.inc.sh"
 
 # Keep the close log outside the transcript, since prune.sh deletes that.
 close_log="${HOME}/.claude/session_close.jsonl"
@@ -223,7 +223,7 @@ describe_session_unshipped_commits() {
 describe_turn() {
     local session_id="$1"
     local turn_file="${open_turns_dir}/${session_id}"
-    local blocked_file="${session_state_dir}/${session_id}.stop_blocked"
+    local blocked_file="${claude_state_dir}/${session_id}.stop_blocked"
     local closed_by
     local blocked_by=""
 
@@ -302,8 +302,8 @@ write_session_close_entry() {
     fi
 
     # Record the turn and state words too, since an open turn or a busy state marks a close that cut work short.
-    if [[ -f "${session_state_dir}/${session_id}.state" ]]; then
-        state=$(<"${session_state_dir}/${session_id}.state")
+    if [[ -f "${claude_state_dir}/${session_id}.state" ]]; then
+        state=$(<"${claude_state_dir}/${session_id}.state")
     fi
 
     if [[ -d "${cwd}" ]]; then
