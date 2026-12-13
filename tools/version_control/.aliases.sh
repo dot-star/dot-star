@@ -854,8 +854,11 @@ git_diff_changed_bytes() {
     # Count the bytes on the removed and added lines of a diff read from stdin,
     # skipping the ---/+++ file headers. Bypass the grep alias, whose
     # --line-number prefix would hide the headers from the second filter.
+    # Drop each line's indentation, which a word diff never marks, so an
+    # indented line diff doesn't score its indent as unchanged text.
     command grep --extended-regexp '^[-+]' |
         command grep --extended-regexp --invert-match '^(\+\+\+|---) ' |
+        sed -E 's/^([-+])[[:space:]]+/\1/' |
         wc -c |
         tr -d ' '
 }
