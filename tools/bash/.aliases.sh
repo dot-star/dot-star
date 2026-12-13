@@ -1425,9 +1425,8 @@ print(str(datetime.timedelta(seconds=round(seconds))))
 EOF
         fi
     else
-        file_bin="$(which file)"
         target_file="${@}"
-        "${file_bin}" "${target_file}"
+        command file "${target_file}"
     fi
 }
 alias file="get_file_info"
@@ -3044,7 +3043,7 @@ conditional_hs() {
     if [[ ${#} -eq 0 ]]; then
         cd ~/.hammerspoon/ && l
     else
-        "$(which hs)" "$@"
+        command hs "$@"
     fi
 }
 alias .hs="conditional_hs"
