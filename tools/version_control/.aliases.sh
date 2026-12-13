@@ -1019,16 +1019,22 @@ git_diff_last() {
     # path.
     clear
 
-    # Pull the alias-level --full out of the arguments before any reach git; it
-    # keeps a whitespace-heavy diff from being collapsed. Note whether a
-    # commit was named, as the `dN` aliases do.
+    # Pull the alias-level flags out of the arguments before any reach git:
+    # --full keeps a whitespace-heavy diff from being collapsed and --inline or
+    # --words skips the word-diff check. Note whether a commit was named, as
+    # the `dN` aliases do.
     local full_diff=false
+    local word_diff_mode="auto"
     local named_commit=false
     local -a log_args
     local arg
     for arg in "${@}"; do
         if [[ "${arg}" == "--full" ]]; then
             full_diff=true
+        elif [[ "${arg}" == "--inline" ]]; then
+            word_diff_mode="inline"
+        elif [[ "${arg}" == "--words" ]]; then
+            word_diff_mode="words"
         elif [[ "${arg}" == "-"* ]]; then
             log_args+=("${arg}")
         elif git_is_commit "${arg}"; then
@@ -1048,7 +1054,7 @@ git_diff_last() {
         fi
     fi
 
-    git_diff_commit "${full_diff}" "auto" "${@}"
+    git_diff_commit "${full_diff}" "${word_diff_mode}" "${@}"
 }
 
 git_diff_last_files() {

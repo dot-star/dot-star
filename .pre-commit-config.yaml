@@ -67,6 +67,17 @@ repos:
           )
         pass_filenames: false
 
+      - id: git-aliases-commit-diff-tests
+        name: git aliases commit diff tests
+        language: system
+        entry: bash script/run_test_without_outer_git_env.sh bash tools/version_control/.aliases_commit_diff_test.sh
+        files: |
+          (?x)(
+            ^tools/version_control/(\.aliases(\.sh|_commit_diff_test\.sh)|render_word_diff_by_line_pairs\.py|wrap_colored_lines\.py)$
+            |^script/run_test_without_outer_git_env\.sh$
+          )
+        pass_filenames: false
+
       - id: git-aliases-push-saved-head-tests
         name: git aliases push saved head tests
         language: system
