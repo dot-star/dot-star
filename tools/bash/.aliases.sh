@@ -1425,8 +1425,7 @@ print(str(datetime.timedelta(seconds=round(seconds))))
 EOF
         fi
     else
-        target_file="${@}"
-        command file "${target_file}"
+        command file "$@"
     fi
 }
 alias file="get_file_info"
