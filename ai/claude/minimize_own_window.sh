@@ -48,12 +48,19 @@ if [[ -z "${terminal_bundle_id}" ]]; then
     exit 0
 fi
 
+session_id="${1:-}"
+
+# Pick the session's window record, falling back to the copy SessionEnd sets
+# aside, since this runs after claude exits.
+window_record="${claude_state_dir}/${session_id}.window"
+if [[ ! -f "${window_record}" ]]; then
+    window_record="${claude_state_dir}/${session_id}.closed_window"
+fi
+
 # Read the closing session's window id off the record announce_window_state.py
 # writes at SessionStart (`<window id> <bundle id>`); pass Lua `nil` when there's
 # none, so the focused window counts as the closing one.
-session_id="${1:-}"
 closing_window_id="nil"
-window_record="${claude_state_dir}/${session_id}.window"
 if [[ -z "${session_id}" ]]; then
     log "no session id passed; the focused window counts as the closing one"
 elif [[ ! -f "${window_record}" ]]; then
@@ -62,7 +69,7 @@ else
     read -r recorded_window_id _ <"${window_record}" || true
     if [[ "${recorded_window_id:-}" =~ ^[0-9]+$ ]]; then
         closing_window_id="${recorded_window_id}"
-        log "read window ${closing_window_id} recorded for session ${session_id}"
+        log "read window ${closing_window_id} from ${window_record##*/}"
     else
         log "no window id in the record for session ${session_id}; the focused window counts as the closing one"
     fi

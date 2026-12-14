@@ -36,6 +36,11 @@ class Session:
         return self.record_file(suffix="hammerspoon_alerted")
 
     @property
+    def closed_window_file(self) -> Path:
+        """Returns the window record set aside at session end, for the cleanup that runs after claude exits."""
+        return self.record_file(suffix="closed_window")
+
+    @property
     def lock_file(self) -> Path:
         """Returns the file the session's state writes lock on."""
         return self.record_file(suffix="lock")

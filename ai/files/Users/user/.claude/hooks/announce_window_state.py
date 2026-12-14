@@ -15,7 +15,8 @@ argv[1] and the event's JSON payload on stdin:
 
 Each event also records the session's state word (busy, decision or ready) to
 ~/.cache/claude-state-hook/<session_id>.state for Hammerspoon's page dots, which
-watch that folder; SessionEnd deletes it along with the window record. The word
+watch that folder; SessionEnd deletes it and sets the window record aside as
+<session_id>.closed_window for claude_run's post-session cleanup. The word
 reads "decision" while any agent in the session (the main thread or a subagent
 such as an `Agent` fork) has a prompt open; see `announce_window_state_records.py`. A session
 forked by `fork_session_on_prompt.sh` also records the session it came from to

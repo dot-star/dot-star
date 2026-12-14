@@ -323,13 +323,15 @@ class WindowRecordTest(unittest.TestCase):
         self.submit_prompt()
         self.capture_window_id.assert_not_called()
 
-    def test_logs_the_window_record_removed_at_session_end(self) -> None:
-        """Ensure main logs the window record's removal when the session ends."""
+    def test_sets_the_window_record_aside_at_session_end(self) -> None:
+        """Ensure main moves the window record to its closed name when the session ends, for the cleanup after claude exits."""
         window_record = self.state_dir / f"{SESSION_ID}.window"
         window_record.write_text("1234 com.example.terminal")
         self.run_hook(event_name="SessionEnd")
         self.assertFalse(window_record.exists())
-        self.records_log.assert_called_once_with(f"removed window record for session {SESSION_ID}")
+        closed_window_record = self.state_dir / f"{SESSION_ID}.closed_window"
+        self.assertEqual(closed_window_record.read_text(), "1234 com.example.terminal")
+        self.records_log.assert_called_once_with(f"set aside window record for session {SESSION_ID}")
 
     def test_stays_silent_at_session_end_without_a_window_record(self) -> None:
         """Ensure main logs no removal when the session ends with no window record on file."""

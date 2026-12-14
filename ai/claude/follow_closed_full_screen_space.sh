@@ -126,6 +126,13 @@ if [[ -z "${terminal_bundle_id}" ]]; then
     exit 0
 fi
 
+# Pick the session's window record, falling back to the copy SessionEnd sets
+# aside, for a caller running after claude exits.
+window_record="${claude_state_dir}/${session_id}.window"
+if [[ ! -f "${window_record}" ]]; then
+    window_record="${claude_state_dir}/${session_id}.closed_window"
+fi
+
 # Read the closing session's window id off the record announce_window_state.py
 # writes at SessionStart (`<window id> <bundle id>`); pass Lua `nil` when there's
 # none, so the focused window counts as the closing one.
@@ -133,10 +140,10 @@ closing_window_id="nil"
 if [[ -z "${session_id}" ]]; then
     # Leave it nil for a caller with no session, such as `x` in a bare shell.
     :
-elif [[ ! -f "${claude_state_dir}/${session_id}.window" ]]; then
+elif [[ ! -f "${window_record}" ]]; then
     log "${mode} [${caller}]: no window recorded for session ${session_id}"
 else
-    read -r recorded_window_id _ <"${claude_state_dir}/${session_id}.window" || true
+    read -r recorded_window_id _ <"${window_record}" || true
     if [[ "${recorded_window_id:-}" =~ ^[0-9]+$ ]]; then
         closing_window_id="${recorded_window_id}"
     else

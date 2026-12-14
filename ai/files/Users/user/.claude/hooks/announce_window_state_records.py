@@ -427,7 +427,10 @@ def record_stop_blocked(
 
 def forget_session(session: Session) -> None:
     """
-    Delete the session's state, prompt, window and parent records, so its page dot goes back to no session.
+    Delete the session's state, prompt and parent records, so its page dot goes back to no session.
+
+    Sets the window record aside rather than deleting it: the cleanup claude_run
+    runs once claude exits still needs the window id to minimize the right window.
 
     :param session: Claude session whose records to delete.
     """
@@ -442,10 +445,10 @@ def forget_session(session: Session) -> None:
     session.stop_blocked_file.unlink(missing_ok=True)
     session.lock_file.unlink(missing_ok=True)
 
-    # Log the window record's removal, so a dot gone gray traces back to the session end that caused it.
+    # Log the window record going aside, so a dot gone gray traces back to the session end that caused it.
     if session.window_file.exists():
-        session.window_file.unlink(missing_ok=True)
-        log(f"removed window record for session {session.id}")
+        session.window_file.replace(session.closed_window_file)
+        log(f"set aside window record for session {session.id}")
     session.parent_file.unlink(missing_ok=True)
 
 
