@@ -20,10 +20,18 @@
 # terminal app to match). Fails loudly when Hammerspoon is installed but its
 # client can't reach it, since that is a missing `hs.ipc`, a stopped app or a
 # line of init.lua ahead of `hs.ipc` that errored on load.
+#
+# Logs each run's inputs and outcome to minimize_own_window.log in the claude
+# state folder, so a minimize that hit the wrong window can be traced.
 
 set -euo pipefail
 
 source "$(dirname -- "${BASH_SOURCE[0]}")/../files/Users/user/.claude/hooks/claude_state_dir.inc.sh"
+
+log() {
+    mkdir -p -- "${claude_state_dir}"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [pid $$] $1" >>"${claude_state_dir}/minimize_own_window.log"
+}
 
 hammerspoon_cli="/Applications/Hammerspoon.app/Contents/Frameworks/hs/hs"
 
@@ -36,6 +44,7 @@ fi
 terminal_bundle_id="${__CFBundleIdentifier:-}"
 
 if [[ -z "${terminal_bundle_id}" ]]; then
+    log "skipped: no __CFBundleIdentifier to name the terminal app"
     exit 0
 fi
 
@@ -45,37 +54,60 @@ fi
 session_id="${1:-}"
 closing_window_id="nil"
 window_record="${claude_state_dir}/${session_id}.window"
-if [[ -n "${session_id}" && -f "${window_record}" ]]; then
+if [[ -z "${session_id}" ]]; then
+    log "no session id passed; the focused window counts as the closing one"
+elif [[ ! -f "${window_record}" ]]; then
+    log "no window recorded for session ${session_id}; the focused window counts as the closing one"
+else
     read -r recorded_window_id _ <"${window_record}" || true
     if [[ "${recorded_window_id:-}" =~ ^[0-9]+$ ]]; then
         closing_window_id="${recorded_window_id}"
+        log "read window ${closing_window_id} recorded for session ${session_id}"
+    else
+        log "no window id in the record for session ${session_id}; the focused window counts as the closing one"
     fi
 fi
 
+# Return a one-line outcome naming each window the script looked at, for the log.
 # Run quiet: Hammerspoon clones its console to non-quiet clients, flooding "already recursing" warnings.
-if ! "${hammerspoon_cli}" \
-    -q \
-    -c "
+if ! outcome="$(
+    "${hammerspoon_cli}" \
+        -q \
+        -c "
+local function describe(window)
+    if window == nil then
+        return 'no window'
+    end
+    return string.format('window %s %q (%s, %d tabs)', tostring(window:id()), window:title() or '', window:application():bundleID() or '', window:tabCount() or 0)
+end
 local window = hs.window.focusedWindow()
 local closing_window_id = ${closing_window_id}
-if window == nil or window:application():bundleID() ~= '${terminal_bundle_id}' then
-    return
+if window == nil then
+    return 'skipped: no focused window'
+elseif window:application():bundleID() ~= '${terminal_bundle_id}' then
+    return 'skipped: focused ' .. describe(window) .. ' belongs to another app'
+elseif closing_window_id ~= nil and window:id() ~= closing_window_id then
+    return 'skipped: focused ' .. describe(window) .. ' is not the closing window ' .. closing_window_id
+elseif window:isFullScreen() then
+    return 'skipped: focused ' .. describe(window) .. ' is full screen'
 end
-if closing_window_id ~= nil and window:id() ~= closing_window_id then
-    return
-end
-if window:isFullScreen() then
-    return
-end
+local moved = ''
 if (window:tabCount() or 0) > 1 then
+    moved = 'moved tab out of ' .. describe(window) .. '; '
     window:application():selectMenuItem({'Window', 'Move Tab to New Window'})
     window = hs.window.focusedWindow()
 end
-if window ~= nil then
-    window:minimize()
+if window == nil then
+    return moved .. 'skipped: no focused window after the move'
 end
-" >/dev/null; then
+window:minimize()
+return moved .. 'minimized ' .. describe(window)
+"
+)"; then
+    log "failed: Hammerspoon couldn't run the minimize"
     echo "Couldn't minimize through Hammerspoon. Check it's running with require('hs.ipc') in ~/.hammerspoon/init.lua (./install.sh adds it), then reload its config." >&2
     echo "If it is, a line of init.lua ahead of require('hs.ipc') may have errored on load; the Hammerspoon console (its menu bar icon > Console) shows the error." >&2
     exit 1
 fi
+
+log "${outcome}"
