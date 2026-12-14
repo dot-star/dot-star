@@ -201,6 +201,17 @@ repos:
           )
         pass_filenames: false
 
+      - id: install-check-tests
+        name: install check tests
+        language: system
+        entry: bash script/run_test_without_outer_git_env.sh bash tools/bash/.install_check_test.sh
+        files: |
+          (?x)(
+            ^tools/bash/\.install_check(\.sh|_test\.sh)$
+            |^script/run_test_without_outer_git_env\.sh$
+          )
+        pass_filenames: false
+
       - id: check-test-hooks-clear-git-env
         name: test hooks clear git env
         language: python
