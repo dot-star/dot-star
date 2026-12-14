@@ -292,6 +292,18 @@ zsh_startup_compdump_rebuilt() {
     ((mtime[1] >= ${zsh_startup_start%.*}))
 }
 
+# Report whether this shell refreshed oh-my-zsh's day-old probe cache; the first shell after a day away also starts on a cold file cache.
+zsh_startup_daily_cache_refreshed() {
+    local -a mtime
+
+    zmodload -F zsh/stat b:zstat
+    if ! zstat -A mtime +mtime -- "${ZSH_CACHE_DIR}/appearance-probes" 2>/dev/null; then
+        return 1
+    fi
+
+    ((mtime[1] >= ${zsh_startup_start%.*}))
+}
+
 # Print the gap between shell start and first prompt once it's long enough to notice, once per interactive shell.
 zsh_startup_report() {
     # Stay silent while the start feels instant, warn once the wait is noticeable before typing, alert once it feels sluggish.
@@ -326,6 +338,8 @@ zsh_startup_report() {
                 note=" · install running, not investigating"
             elif zsh_startup_compdump_rebuilt; then
                 note=" · completion cache rebuilt, not investigating"
+            elif zsh_startup_daily_cache_refreshed; then
+                note=" · first shell today, not investigating"
             elif zsh_startup_investigate "${elapsed_ms}"; then
                 note=" · opening investigation window"
             fi
@@ -347,6 +361,7 @@ zsh_startup_report() {
     unfunction zsh_startup_load_average
     unfunction zsh_startup_install_running
     unfunction zsh_startup_compdump_rebuilt
+    unfunction zsh_startup_daily_cache_refreshed
     unfunction zsh_startup_mark
     unset zsh_startup_start
     unset zsh_startup_phases
