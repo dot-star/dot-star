@@ -1,0 +1,49 @@
+# Draw the prompt the oh-my-zsh kennethreitz theme drew: path, (branch*), then ».
+# Leave the active virtualenv to the prefix its activate script adds, as before.
+"$schema" = "https://starship.rs/config-schema.json"
+
+# Keep the prompt on one line, flush under the last command's output.
+add_newline = false
+
+# Wrap the branch in parentheses only inside a repository: a group renders only when a variable in it is non-empty.
+format = """
+$directory\
+([\\(](yellow)$git_branch$git_commit${custom.git_dirty}[\\)](yellow) )\
+$character"""
+
+continuation_prompt = "[\\\\ ](red)"
+
+[character]
+success_symbol = "[»](red)"
+error_symbol = "[»](red)"
+
+[directory]
+style = "italic green"
+format = "[$path]($style) "
+
+# Show the full path from home, never shortened to the repository root.
+truncation_length = 0
+truncate_to_repo = false
+read_only = ""
+
+[git_branch]
+style = "yellow"
+format = "[$branch]($style)"
+
+# Leave a detached HEAD to git_commit's hash, as oh-my-zsh showed it.
+only_attached = true
+
+[git_commit]
+style = "yellow"
+format = "[$hash]($style)"
+
+# Mark any uncommitted change, untracked files included, with one star, as oh-my-zsh's parse_git_dirty did.
+[custom.git_dirty]
+when = "test -n \"$(git status --porcelain 2>/dev/null)\""
+require_repo = true
+shell = [
+    "sh",
+]
+symbol = "*"
+style = "red"
+format = "[$symbol]($style)"

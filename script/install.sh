@@ -401,6 +401,9 @@ ensure_symlink "${DOT_STAR}/tools/version_control/gitk" "${HOME}/.config/git/git
 
 # Install the global attributes file; git reads this path whenever core.attributesFile is unset, so every repo gets the diff drivers.
 ensure_symlink "${DOT_STAR}/tools/version_control/gitattributes" "${HOME}/.config/git/attributes"
+
+# Install the Starship prompt config at the path Starship reads by default.
+ensure_symlink "${DOT_STAR}/tools/starship/starship.toml" "${HOME}/.config/starship.toml"
 bt_pop
 
 bt_push "ipython"
