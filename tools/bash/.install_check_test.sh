@@ -54,6 +54,11 @@ reset_stamp() {
     rm -f "${work}/.dot-star-install-checked-commit"
 }
 
+stamp_current() {
+    git -C "${repo}" rev-parse HEAD >"${work}/.dot-star-installed-commit"
+    rm -f "${work}/.dot-star-install-checked-commit"
+}
+
 echo '# changed' >>"${repo}/script/install.sh"
 git \
     -C "${repo}" \
@@ -114,6 +119,27 @@ summarize() {
     echo "asked=${asked} installed=${installed}"
 }
 
+# Stub git to fail and leave a marker, so a case can tell whether the check started git.
+stub_git_bin="${work}/stub_git_bin"
+git_ran_marker="${work}/git_ran"
+mkdir -p "${stub_git_bin}"
+printf '#!/bin/sh\ntouch "%s"\nexit 1\n' "${git_ran_marker}" >"${stub_git_bin}/git"
+/bin/chmod +x "${stub_git_bin}/git"
+
+# Run the check with the stub git first on PATH, then print what happened and whether git ran.
+summarize_with_stub_git() {
+    local shell_name="${1}"
+    local output
+    local git_ran="no"
+    rm -f "${git_ran_marker}"
+
+    output="$(PATH="${stub_git_bin}:${PATH}" run_interactive "${shell_name}" "n")"
+    if [[ -f "${git_ran_marker}" ]]; then
+        git_ran="yes"
+    fi
+    echo "$(summarize "${output}") git=${git_ran}"
+}
+
 for shell_name in bash zsh; do
     if ! command -v "${shell_name}" >/dev/null; then
         continue
@@ -133,6 +159,36 @@ for shell_name in bash zsh; do
     stub_needs_sudo 1
     reset_stamp
     check "${shell_name}: does nothing in a non-interactive shell" "$(summarize "$(HOME="${work}" "${shell_name}" -c "source ${work}/run_check.sh" 2>&1)")" "asked=no installed=no"
+
+    # Stamp the checked-out commit, so a wrong read of it shows up as an unattended install.
+    stamp_current
+    check "${shell_name}: does nothing when HEAD's branch ref matches the stamp" "$(summarize_with_stub_git "${shell_name}")" "asked=no installed=no git=no"
+
+    git \
+        -C "${repo}" \
+        checkout \
+        --quiet \
+        --detach
+    stamp_current
+    check "${shell_name}: does nothing when a detached HEAD matches the stamp" "$(summarize_with_stub_git "${shell_name}")" "asked=no installed=no git=no"
+
+    git \
+        -C "${repo}" \
+        checkout \
+        --quiet \
+        -
+    git \
+        -C "${repo}" \
+        pack-refs \
+        --all \
+        --prune
+    stamp_current
+    check "${shell_name}: asks git when the branch ref is only in packed-refs" "$(summarize_with_stub_git "${shell_name}")" "asked=no installed=no git=yes"
+
+    # Move the branch away and back, so the next shell's cases start from a loose branch ref; an unchanged update writes none.
+    head_commit="$(git -C "${repo}" rev-parse HEAD)"
+    git -C "${repo}" update-ref HEAD HEAD~1
+    git -C "${repo}" update-ref HEAD "${head_commit}"
 done
 
 echo ""

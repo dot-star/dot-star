@@ -10,8 +10,30 @@ dot_star_check_install_stale() {
         installed_commit="$(<"${stamp_file}")"
     fi
 
-    local current_commit
-    current_commit="$(git -C "${HOME}/.dot-star" rev-parse HEAD 2>/dev/null)"
+    # Read the checked-out commit from git's ref files; starting git costs every shell more than the rest of this check.
+    local git_dir="${HOME}/.dot-star/.git"
+    local head_line=""
+    local ref_file=""
+    local current_commit=""
+    if [[ -f "${git_dir}/HEAD" ]]; then
+        read -r head_line <"${git_dir}/HEAD"
+    fi
+
+    if [[ "${head_line}" == "ref: "* ]]; then
+        ref_file="${git_dir}/${head_line#ref: }"
+    elif [[ "${head_line}" =~ ^[0-9a-f]{40}$ ]]; then
+        current_commit="${head_line}"
+    fi
+
+    if [[ -f "${ref_file}" ]]; then
+        read -r current_commit <"${ref_file}"
+    fi
+
+    # Fall back to git for a ref kept only in packed-refs, or a .git that isn't a directory.
+    if [[ -z "${current_commit}" ]]; then
+        current_commit="$(git -C "${HOME}/.dot-star" rev-parse HEAD 2>/dev/null)"
+    fi
+
     if [[ -z "${current_commit}" ]] || [[ "${current_commit}" = "${installed_commit}" ]]; then
         return 0
     fi
