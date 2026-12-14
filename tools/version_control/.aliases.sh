@@ -265,9 +265,14 @@ alias delete_commit="delete_commit"
 alias da="rc_diff_all"
 alias delete_tag="git tag -d"
 alias df="rc_diff"
+
+# Catch `dfli` typed transposed.
+alias dfil="git_diff_last --inline"
+
 alias dfl.="git_diff_last ."
 alias dfl="git_diff_last"
 alias dflf="git_diff_last_files"
+alias dfli="git_diff_last --inline"
 alias dfm="git_diff_master"
 alias difflast="git_diff_last"
 alias difftool="git difftool"
