@@ -10,6 +10,9 @@ dot_star_apt_packages=(
     git-delta
     jq
     python3-pip
+
+    # Render the bash and zsh prompts from one shared config.
+    starship
     tig
 )
 
