@@ -38,7 +38,10 @@ source "tools/bash/.path.sh" || DOTSTAR_STARTUP_FAILED=1
 source "tools/bash/.pomodoro.sh" || DOTSTAR_STARTUP_FAILED=1
 
 if [[ -n "${BASH_VERSION}" ]]; then
-    source "tools/bash/.prompt.sh" || DOTSTAR_STARTUP_FAILED=1
+    # Draw the prompt with Starship; skip it until post_install.sh has installed it, leaving bash's default prompt.
+    if command -v starship >/dev/null; then
+        eval "$(starship init bash)" || DOTSTAR_STARTUP_FAILED=1
+    fi
 fi
 
 source "tools/bash/.safer_rm.sh" || DOTSTAR_STARTUP_FAILED=1
