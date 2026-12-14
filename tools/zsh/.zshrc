@@ -29,7 +29,10 @@ export ZSH="$HOME/.oh-my-zsh"
 # Set name of the theme to load; "random" loads a random one each time
 # (run `echo $RANDOM_THEME` to see which). See https://github.com/ohmyzsh/ohmyzsh/wiki/Themes
 #ZSH_THEME="robbyrussell"
-ZSH_THEME="kennethreitz"
+#ZSH_THEME="kennethreitz"
+
+# Load no oh-my-zsh theme; Starship draws the prompt, set up after oh-my-zsh loads.
+ZSH_THEME=""
 
 # Set list of themes to pick from when ZSH_THEME=random, in place of
 # $ZSH/themes/; an empty array has no effect.
@@ -102,6 +105,12 @@ fi
 
 source $ZSH/oh-my-zsh.sh
 zsh_startup_mark "oh-my-zsh"
+
+# Draw the prompt with Starship; skip it until post_install.sh has installed it, leaving zsh's default prompt.
+if command -v starship >/dev/null; then
+    eval "$(starship init zsh)"
+fi
+zsh_startup_mark "starship"
 
 # Drop the hostname from the window title; oh-my-zsh resets it on load, so set it after the source.
 # Drop the user name too when it's the generic "user", which tells tabs nothing.
