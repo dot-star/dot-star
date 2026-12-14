@@ -158,49 +158,19 @@ shadowed_before="$(cat "${shadowed}")"
 drop_requires_shadowing_block "${shadowed}" "bootstrap" 2>/dev/null
 check "leaves a healed file alone" "$(cat "${shadowed}")" "${shadowed_before}"
 
-# Insert a first-time block above the anchor rather than at the end of the file.
-ANCHOR='^[[:space:]]*(source|\.)[[:space:]]+.*oh-my-zsh\.sh'
-ZSTYLE="zstyle ':omz:alpha:lib:git' async-prompt no"
-anchored="${work}/anchored_rc"
-cat >"${anchored}" <<EOF
-ZSH_THEME="kennethreitz"
-source \$ZSH/oh-my-zsh.sh
-export EDITOR=vim
-EOF
-setup_bootstrap "${anchored}" "${ZSTYLE}" '#' 'zsh prompt' "${ANCHOR}"
-check "inserts above the anchor" "$(cat "${anchored}")" "ZSH_THEME=\"kennethreitz\"
-# Begin dot-star zsh prompt.
-${ZSTYLE}
-# End dot-star zsh prompt.
-
-source \$ZSH/oh-my-zsh.sh
-export EDITOR=vim"
-
-anchored_before="$(cat "${anchored}")"
-setup_bootstrap "${anchored}" "${ZSTYLE}" '#' 'zsh prompt' "${ANCHOR}"
-check "leaves an anchored block where it sits" "$(cat "${anchored}")" "${anchored_before}"
-
 # Keep a named block clear of the default one in the same file.
-setup_bootstrap "${anchored}" "${SNIPPET}"
-check "keeps two named blocks apart" "$(cat "${anchored}")" "ZSH_THEME=\"kennethreitz\"
-# Begin dot-star zsh prompt.
-${ZSTYLE}
-# End dot-star zsh prompt.
-
-source \$ZSH/oh-my-zsh.sh
-export EDITOR=vim
+NAMED_SNIPPET="export FOO=bar"
+named="${work}/named_rc"
+printf 'export EDITOR=vim\n' >"${named}"
+setup_bootstrap "${named}" "${NAMED_SNIPPET}" '#' 'extra'
+setup_bootstrap "${named}" "${SNIPPET}"
+check "keeps two named blocks apart" "$(cat "${named}")" "export EDITOR=vim
+# Begin dot-star extra.
+${NAMED_SNIPPET}
+# End dot-star extra.
 # Begin dot-star bootstrap.
 ${SNIPPET}
 # End dot-star bootstrap."
-
-# Fall back to appending when no line matches the anchor.
-anchorless="${work}/anchorless_rc"
-printf 'export EDITOR=vim\n' >"${anchorless}"
-setup_bootstrap "${anchorless}" "${ZSTYLE}" '#' 'zsh prompt' "${ANCHOR}"
-check "appends when the anchor is missing" "$(cat "${anchorless}")" "export EDITOR=vim
-# Begin dot-star zsh prompt.
-${ZSTYLE}
-# End dot-star zsh prompt."
 
 # Pull ensure_symlink and the helpers it calls out of install.sh.
 for helper in _resume_xtrace warn is_clean_tracked ensure_symlink; do

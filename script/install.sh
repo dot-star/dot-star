@@ -269,9 +269,6 @@ setup_bootstrap() {
     # Name the block so one file can carry several, each bracketed by its own pair of markers.
     block_name="${4:-bootstrap}"
 
-    # Insert a first-time block above the first line matching this extended regex. Without an anchor the block lands at the end of the file, too late for anything the rest of the file reads.
-    anchor="${5:-}"
-
     header="${comment_leader} Begin dot-star ${block_name}."
     footer="${comment_leader} End dot-star ${block_name}."
 
@@ -283,22 +280,10 @@ ${footer}"
     # would move it below other installers' lines and churn the tracking repo.
     # Write through a redirect: `sed -i` and `mv` break a symlinked rc file.
     if [ -e "${filename}" ]; then
-        # Anchor a first-time block only; a block already in the file keeps its spot.
-        # Pass the header through --regexp, never as a positional: a `--` comment leader reads as a flag.
-        if grep \
-            --quiet \
-            --fixed-strings \
-            --line-regexp \
-            --regexp="${header}" \
-            "${filename}"; then
-            anchor=""
-        fi
-
         tmp="${filename}.dotstar.tmp"
         dotstar_block="${block}" awk \
             -v header="${header}" \
             -v footer="${footer}" \
-            -v anchor="${anchor}" \
             '
             function print_block() {
                 print ENVIRON["dotstar_block"]
@@ -321,11 +306,6 @@ ${footer}"
                 next
             }
             {
-                if (!seen && anchor != "" && $0 ~ anchor) {
-                    print_block()
-                    print ""
-                    seen = 1
-                }
                 print
             }
             END {
@@ -398,21 +378,11 @@ setup_bootstrap "${HOME}/.bashrc" 'if shopt -q login_shell; then
     [[ -r ~/.dot-star/bootstrap/.bash_profile ]] && source ~/.dot-star/bootstrap/.bash_profile
 fi'
 
-# Link ~/.zshrc before writing its blocks, so a fresh machine gets the tracked file rather than the bare one setup_bootstrap would create.
+# Link ~/.zshrc before writing its block, so a fresh machine gets the tracked file rather than the bare one setup_bootstrap would create.
 ensure_symlink "${DOT_STAR}/tools/zsh/.zshrc" "${HOME}/.zshrc"
 
 # zsh reads ~/.zshrc directly for interactive shells, so source the spine inline (no login-shell dance like bash).
 setup_bootstrap "${HOME}/.zshrc" '[[ -r ~/.dot-star/bootstrap/.bash_profile ]] && source ~/.dot-star/bootstrap/.bash_profile'
-
-# Paint the git branch synchronously: oh-my-zsh's async prompt first paints the
-# previous directory's branch after a cd. Anchor the block above the oh-my-zsh
-# source line, since lib/git.zsh reads the zstyle while loading.
-setup_bootstrap \
-    "${HOME}/.zshrc" \
-    "zstyle ':omz:alpha:lib:git' async-prompt no" \
-    '#' \
-    'zsh prompt' \
-    '^[[:space:]]*(source|\.)[[:space:]]+.*oh-my-zsh\.sh'
 bt_pop
 
 bt_push "rc file symlinks"

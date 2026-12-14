@@ -86,10 +86,6 @@ ZSH_THEME=""
 # $ZSH_CUSTOM/plugins/. Add wisely, since too many slow startup.
 plugins=(git)
 
-# Begin dot-star zsh prompt.
-zstyle ':omz:alpha:lib:git' async-prompt no
-# End dot-star zsh prompt.
-
 # Give login and non-login shells the same fpath; oh-my-zsh rebuilds its completion dump whenever fpath changes.
 typeset -U fpath
 fpath=(/opt/homebrew/share/zsh/site-functions $fpath)
