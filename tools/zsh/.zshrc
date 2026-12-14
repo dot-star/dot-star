@@ -26,17 +26,8 @@ zstyle ':omz:update' mode background-alpha
 # Path to your oh-my-zsh installation.
 export ZSH="$HOME/.oh-my-zsh"
 
-# Set name of the theme to load; "random" loads a random one each time
-# (run `echo $RANDOM_THEME` to see which). See https://github.com/ohmyzsh/ohmyzsh/wiki/Themes
-#ZSH_THEME="robbyrussell"
-#ZSH_THEME="kennethreitz"
-
 # Load no oh-my-zsh theme; Starship draws the prompt, set up after oh-my-zsh loads.
 ZSH_THEME=""
-
-# Set list of themes to pick from when ZSH_THEME=random, in place of
-# $ZSH/themes/; an empty array has no effect.
-#ZSH_THEME_RANDOM_CANDIDATES=( "robbyrussell" "agnoster" )
 
 # Uncomment the following line to use case-sensitive completion.
 # CASE_SENSITIVE="true"
