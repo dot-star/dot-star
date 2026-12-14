@@ -15,7 +15,7 @@ $character"""
 continuation_prompt = "[\\\\ ](red)"
 
 [character]
-success_symbol = "[❯](red)"
+success_symbol = "[❯](green)"
 error_symbol = "[❯](red)"
 
 [directory]
