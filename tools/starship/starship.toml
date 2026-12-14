@@ -1,21 +1,22 @@
-# Draw the prompt the oh-my-zsh kennethreitz theme drew: path, (branch*), then ».
+# Draw the oh-my-zsh kennethreitz theme's path and (branch*), then ❯ on a line of its own.
 # Leave the active virtualenv to the prefix its activate script adds, as before.
 "$schema" = "https://starship.rs/config-schema.json"
 
-# Keep the prompt on one line, flush under the last command's output.
+# Start the prompt flush under the last command's output, with no blank line between.
 add_newline = false
 
 # Wrap the branch in parentheses only inside a repository: a group renders only when a variable in it is non-empty.
 format = """
 $directory\
 ([\\(](yellow)$git_branch$git_commit${custom.git_dirty}[\\)](yellow) )\
+$line_break\
 $character"""
 
 continuation_prompt = "[\\\\ ](red)"
 
 [character]
-success_symbol = "[»](red)"
-error_symbol = "[»](red)"
+success_symbol = "[❯](red)"
+error_symbol = "[❯](red)"
 
 [directory]
 style = "italic green"
