@@ -85,14 +85,6 @@ render() {
             :
         }
 
-        # Hand the word diff renderer the delta styles it paints with, which
-        # the bare git config here lacks.
-        export GIT_CONFIG_COUNT=2
-        export GIT_CONFIG_KEY_0="delta.minus-style"
-        export GIT_CONFIG_VALUE_0="syntax #800000"
-        export GIT_CONFIG_KEY_1="delta.plus-style"
-        export GIT_CONFIG_VALUE_1="syntax #008000"
-
         # Keep going past a failed render, so its error lands in the assertion's
         # output rather than ending the suite.
         HOME="${fake_home}" GIT_PAGER="cat" "${@}" 2>&1 || true
@@ -138,6 +130,16 @@ expect_contains "dfl --inline shows the removed line" "${output}" "-Keep every p
 
 output="$(render git_diff_last --words "${reword_commit}")"
 expect_contains "dfl --words names why it switched" "${output}" "asked for with --words"
+expect_contains "word diff without delta styles paints delta's default background" "${output}" "48;2;63;0;1m"
+
+# Quote the color the way a hand-edited gitconfig often does.
+output="$(
+    export GIT_CONFIG_COUNT=1
+    export GIT_CONFIG_KEY_0="delta.minus-style"
+    export GIT_CONFIG_VALUE_0='syntax "#800000"'
+    render git_diff_last --words "${reword_commit}"
+)"
+expect_contains "word diff paints a quoted delta style's color" "${output}" "48;2;128;0;0m"
 
 output="$(render git_diff_last "${merge_commit}")"
 expect_contains "dfl shows a merge's combined diff" "${output}" "diff --cc merged.txt"

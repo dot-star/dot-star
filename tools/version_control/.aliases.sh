@@ -842,19 +842,42 @@ git_diff_paged_with_banner() {
         eval "${pager}"
 }
 
+git_delta_background() {
+    # Print the last #rrggbb color in a delta style from git config, or the
+    # fallback when the style names none (unset, or ending in a named color).
+    local style_key="${1}"
+    local fallback="${2}"
+    local background
+
+    # Read an unset style or one naming no color as empty, never as a failure,
+    # so a caller running under pipefail reaches the fallback.
+    background="$(
+        git config --get "${style_key}" |
+            command grep --only-matching --extended-regexp '#[0-9a-fA-F]{6}' |
+            tail -n 1
+    )" || true
+    if [[ -n "${background}" ]]; then
+        echo "${background}"
+    else
+        echo "${fallback}"
+    fi
+}
+
 git_render_word_diff() {
     # Render a plain diff from stdin as a word diff that keeps every line
     # break, which git's own word diff drops for a line removed whole. Paint
     # changed words with delta's removed and added line backgrounds, so a
-    # subtle word change stands out as much as a changed line. Take each
-    # background from the last word of its delta style.
-    local minus_style
-    local plus_style
-    minus_style="$(git config --get delta.minus-style)"
-    plus_style="$(git config --get delta.plus-style)"
+    # subtle word change stands out as much as a changed line.
+    local old_color
+    local new_color
+
+    # Fall back to delta's own dark-theme defaults, so a machine without delta
+    # styles still gets readable backgrounds.
+    old_color="$(git_delta_background "delta.minus-style" "#3f0001")"
+    new_color="$(git_delta_background "delta.plus-style" "#002800")"
     python3 "${HOME}/.dot-star/tools/version_control/render_word_diff_by_line_pairs.py" \
-        --old-color="${minus_style##* }" \
-        --new-color="${plus_style##* }"
+        --old-color="${old_color}" \
+        --new-color="${new_color}"
 }
 
 git_wrap_colored_lines() {
