@@ -79,6 +79,7 @@ Generated from this file, so the index can't drift from it; one parse per sessio
 -
 -
 -
+  - A sample often runs several scenarios, which is where runs get blurred together. This line points at the rule rather than restating it, so the hook shows the rule when `samp` fires without the two copies drifting apart.
 - A single check over the whole batch hides which item failed, so each item gets its own check and its own result line.
 -
 -

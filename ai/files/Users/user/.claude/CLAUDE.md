@@ -48,6 +48,7 @@
 - Hand over a program's output by running the program: run it, take what it produces, pass that along whole. Asked to render, preview or send what a tool, bot or script would produce, call its real code path; never hand-assemble the part that looks relevant.
   - Highlight the focus point on top of the full output (a note pointing at the changed line), never in place of it: a partial render hides where the change sits, misses the ordering and formatting the code applies and invents placeholders the code would fill.
   - Fall back to a hand-built mock only when the real path can't run here (a missing secret, an unreachable service); name what blocked it and label the mock as a mock.
+  - Give each run its own block when the output spans several runs (scenarios, inputs, before and after): a divider line naming the run and its exit code, then that run's output whole. Never fold runs into list items carrying excerpts.
 - Record an inferred fact as inferred: mark anything not stated plainly as unconfirmed and name what it was inferred from.
   - Look for a counterexample before saying something can't be done or has only one route (`only way`, `can't`, `no way to`). Name the alternatives and try the cheapest; until one fails, the claim is an inference.
     - Count a conditional claim too (`can't X without Y`): a limit you set yourself is a requirement to design around, never where the search ends.

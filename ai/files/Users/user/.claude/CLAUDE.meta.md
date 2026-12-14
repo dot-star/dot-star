@@ -48,6 +48,7 @@
 - A hand-built render looks finished, so its gaps show only when the reader holds it against the real output. A preview of a `foo` report that ships only the changed `bar` section drops every other section, can list entries in an order the code wouldn't and fills a `[name]` slot with a guess where the code would put the real value. Running the code is usually one script and gets all of it right the first time.
   - The changed part is what the reader came to check, so pointing at it saves them a hunt; but they check it in place, and cut out of its surroundings it can't be judged.
   - A mock is sometimes the only option, and a labeled one is honest; an unlabeled one passes as the real output.
+  - Runs squeezed into list items blur where one ends and the next begins, and an excerpt per item invites trimming each run to its interesting lines. A divider per run marks the boundary and puts the exit code in the output itself, where the reader checks it, rather than in prose beside it.
 -
   - A no-alternative claim reads as settled, so the reader stops looking too. Thinking of two routes was enough to break "the only way to preview a backend change is to deploy": a local server routing to the checkout's own fetch script showed it within minutes.
     - The conditional form reads as a tradeoff rather than a can't, so it slips past the check: once the obvious route breaks a self-imposed limit, the limit gets reported as the answer and no second route is sought, though one that honors the limit is usually minutes away.
