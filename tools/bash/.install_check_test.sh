@@ -8,6 +8,12 @@
 
 set -u
 
+# Set an identity for the fake repo's commits, since a CI runner has no account name for git to guess one from.
+export GIT_AUTHOR_NAME="test"
+export GIT_AUTHOR_EMAIL="test@example.com"
+export GIT_COMMITTER_NAME="test"
+export GIT_COMMITTER_EMAIL="test@example.com"
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHECK="${SCRIPT_DIR}/.install_check.sh"
 
