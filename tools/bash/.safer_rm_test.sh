@@ -3,8 +3,12 @@ cd "${SCRIPT_DIR}"
 
 source ".safer_rm.sh"
 
+# Build the fixture files outside the checkout and remove them on exit, so a run leaves the tree clean.
+work="$(command mktemp -d)"
+trap 'command rm -rf "${work}"' EXIT
+
 run_test() {
-    cd "${SCRIPT_DIR}"
+    cd "${work}"
     fn="${1}"
     echo "================================================================================" &&
         echo "fn: ${fn}" &&
