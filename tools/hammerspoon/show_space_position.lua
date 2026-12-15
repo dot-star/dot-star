@@ -404,7 +404,7 @@ local sessionLineage = { parents = {} }
 -- Key each such ring by its window rather than its desktop, so every session there gets a ring of its own; a Space id is a number, so a string key never collides with one.
 local WINDOW_DOT = {
     -- Inset the divider from the band's top and bottom, so it reads as a rule between rings rather than a cut through the band.
-    DIVIDER_INSET = 6,
+    DIVIDER_INSET = 0,
     DIVIDER_WIDTH = 1.5,
     -- Keep the divider the gray of an empty ring, so it reads as structure rather than a state.
     DIVIDER_COLOR = { white = 0.55, alpha = 1 },
