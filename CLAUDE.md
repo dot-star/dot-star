@@ -36,7 +36,7 @@ Compatibility targets: macOS and Ubuntu (`script/post_install.sh` branches on `$
   - doc pointers check (`script/check_doc_pointers_resolve.sh`): every on-demand doc a tracked markdown file points at exists
   - `git` aliases test suites (`tools/version_control/.aliases_*_test.sh`)
   - `git` background rebase of listed repos test suite (`tools/version_control/.rebase_listed_repos_in_background_test.sh`)
-  - hook test suites (`script/run_hook_tests_for_changed_files.sh`): runs each Claude Code hook's `*_test` file when a commit touches that hook, its test files or a file the hook names, so a new hook's suite needs no entry of its own
+  - hook test suites (`script/run_tests_for_changed_files.sh`): runs each Claude Code hook's `*_test` file when a commit touches that hook, its test files or a file the hook names, so a new hook's suite needs no entry of its own
   - install check test suite (`tools/bash/.install_check_test.sh`)
   - `pyright` for the one rule `ty` lacks: reject bare generics (`dict`, `list`) that strict Pylance flags
   - `remind_style_guide` hook test suite

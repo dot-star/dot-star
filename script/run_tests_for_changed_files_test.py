@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tests for run_hook_tests_for_changed_files.sh: which hook suites a changed file selects.
+Tests for run_tests_for_changed_files.sh: which hook suites a changed file selects.
 
 Each test builds a sandbox holding the runner at its real relative path and a
 hooks dir of tiny fake suites, each writing a marker file when it runs, then
@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-RUNNER_NAME = "run_hook_tests_for_changed_files.sh"
+RUNNER_NAME = "run_tests_for_changed_files.sh"
 HOOKS_DIR = "ai/files/Users/user/.claude/hooks"
 
 
@@ -50,8 +50,8 @@ def python_suite(name: str) -> str:
     )
 
 
-class RunHookTestsForChangedFilesTest(unittest.TestCase):
-    """Test the `run_hook_tests_for_changed_files.sh` script."""
+class RunTestsForChangedFilesTest(unittest.TestCase):
+    """Test the `run_tests_for_changed_files.sh` script."""
 
     def setUp(self) -> None:
         """Builds a sandbox with the runner and three fake hooks."""

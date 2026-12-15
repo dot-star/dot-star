@@ -138,11 +138,11 @@ repos:
       - id: hook-tests
         name: hook tests
         language: system
-        entry: bash script/run_test_without_outer_git_env.sh bash script/run_hook_tests_for_changed_files.sh
+        entry: bash script/run_test_without_outer_git_env.sh bash script/run_tests_for_changed_files.sh
         files: |
           (?x)(
             ^ai/files/Users/user/\.claude/hooks/
-            |^script/run_hook_tests_for_changed_files\.sh$
+            |^script/run_tests_for_changed_files\.sh$
             |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: true

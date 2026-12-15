@@ -11,12 +11,12 @@
 # Run it through script/run_test_without_outer_git_env.sh, which clears the
 # git variables a commit hook inherits.
 #
-# Usage: script/run_hook_tests_for_changed_files.sh <changed_file> [<changed_file> ...]
+# Usage: script/run_tests_for_changed_files.sh <changed_file> [<changed_file> ...]
 
 set -euo pipefail
 
 hooks_dir="ai/files/Users/user/.claude/hooks"
-runner_path="script/run_hook_tests_for_changed_files.sh"
+runner_path="script/run_tests_for_changed_files.sh"
 wrapper_path="script/run_test_without_outer_git_env.sh"
 
 # Report whether the changed file belongs to the suite for the given hook.
