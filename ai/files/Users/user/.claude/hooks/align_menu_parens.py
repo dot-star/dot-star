@@ -97,27 +97,42 @@ def align_rows(
             lines[index] = head + " " * (column - rendered_width(head=head)) + tail
 
 
-def align_menu_parens(text: str) -> str:
+def group_menu_lines(lines: list[str]) -> list[list[int]]:
     """
-    Returns the draft with each menu's parentheticals lined up.
+    Returns the indexes of each menu's lines.
 
     A menu is a run of consecutive rows; a blank or prose line ends it, while a
-    tree line keeps it open, the same grouping the Stop hook applies.
+    tree line or an emoji label row keeps it open. The Stop hook ends a menu at
+    a label row instead.
 
-    :param text: Drafted reply or menu.
-    :return: The same text with only the padding before each `(` changed.
+    :param lines: Every line of the draft.
+    :return: One list of line indexes per menu, in draft order.
     """
-    lines = text.split("\n")
+    menus: list[list[int]] = []
     menu: list[int] = []
     for index, line in enumerate(lines):
         if parse_row(line=line) is not None:
             menu.append(index)
         elif menu and line.strip() and any(glyph in line for glyph in TREE_GLYPHS):
             menu.append(index)
-        else:
-            align_rows(lines=lines, indexes=menu)
+        elif menu:
+            menus.append(menu)
             menu = []
-    align_rows(lines=lines, indexes=menu)
+    if menu:
+        menus.append(menu)
+    return menus
+
+
+def align_menu_parens(text: str) -> str:
+    """
+    Returns the draft with each menu's parentheticals lined up.
+
+    :param text: Drafted reply or menu.
+    :return: The same text with only the padding before each `(` changed.
+    """
+    lines = text.split("\n")
+    for menu in group_menu_lines(lines=lines):
+        align_rows(lines=lines, indexes=menu)
     return "\n".join(lines)
 
 
