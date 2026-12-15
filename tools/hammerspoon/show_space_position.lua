@@ -403,9 +403,9 @@ local sessionLineage = { parents = {} }
 -- Group the rings of sessions in ordinary windows in one table, keeping the chunk under Lua's limit of 200 locals.
 -- Key each such ring by its window rather than its desktop, so every session there gets a ring of its own; a Space id is a number, so a string key never collides with one.
 local WINDOW_DOT = {
-    -- Inset a column's divider from the rings' ends, so it reads as a rule between rings rather than a cut through the band.
-    DIVIDER_INSET = 0,
-    DIVIDER_WIDTH = 1.5,
+    -- Inset the divider by the same amount at both ends, so it reads as a rule between rings rather than a cut through the band.
+    DIVIDER_INSET = 4,
+    DIVIDER_WIDTH = 2.5,
     -- Keep the divider the gray of an empty ring, so it reads as structure rather than a state.
     DIVIDER_COLOR = { white = 0.55, alpha = 1 },
     -- Widen the gap at each divider past the gap between dots, so the groups it splits read apart at a glance and no frame reaches the rule.
@@ -2177,7 +2177,7 @@ function WINDOW_DOT.dividerSlots(spaces)
 end
 
 -- Return a rule in the middle of each divider's gap in the row `rowLayout` places, its `dropped` slots hung lower.
--- Run a row's rule as deep as the slots on both sides of it, the same depth their focus frames reach, so it splits the groups top to bottom.
+-- Run a row's rule as deep as the slots on both sides of it, the same depth their focus frames reach, less the inset at each end, so it splits the groups top to bottom.
 function WINDOW_DOT.dividerElements(
     dropped,
     rowLayout
@@ -2194,7 +2194,7 @@ function WINDOW_DOT.dividerElements(
         else
             local top = BAND.shadeFrame(1, rowLayout).y
             local depth = math.min(BAND.slotHeight(dropped, slot, rowLayout), BAND.slotHeight(dropped, slot + 1, rowLayout))
-            points = { { x = middle.x, y = top }, { x = middle.x, y = top + depth } }
+            points = { { x = middle.x, y = top + WINDOW_DOT.DIVIDER_INSET }, { x = middle.x, y = top + depth - WINDOW_DOT.DIVIDER_INSET } }
         end
         elements[#elements + 1] = line(points, WINDOW_DOT.DIVIDER_COLOR, WINDOW_DOT.DIVIDER_WIDTH)
     end
