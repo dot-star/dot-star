@@ -16,6 +16,9 @@ cd ..
 # Flag any file that fails to source, so the first prompt keeps its error on screen instead of running `s` over it.
 DOTSTAR_STARTUP_FAILED=0
 
+# Source first, so the countdown shows before the rest of the startup runs.
+source "tools/ghostty/.redirect_terminal_to_ghostty.sh" || DOTSTAR_STARTUP_FAILED=1
+
 source "tools/bash/.config.sh" || DOTSTAR_STARTUP_FAILED=1
 source "tools/bash/.requires.sh" || DOTSTAR_STARTUP_FAILED=1
 source "tools/bash/.confirm_prompts.sh" || DOTSTAR_STARTUP_FAILED=1
