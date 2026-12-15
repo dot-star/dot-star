@@ -120,3 +120,8 @@ window-padding-balance = true
 # ring are the only colored edges on screen. Keep it dim: a lighter gray reads
 # as a white line against the black panes.
 split-divider-color = #3a3a3a
+
+# Install Ghostty's terminfo on each ssh host so remote ncurses tools stop
+# failing on the unknown "xterm-ghostty". Fall back to "xterm-256color" where
+# the host has no tic. Unlisted features keep their defaults.
+shell-integration-features = ssh-env,ssh-terminfo
