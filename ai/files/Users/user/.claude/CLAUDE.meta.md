@@ -470,6 +470,7 @@
   -
   -
   -
+    - Hand-counted padding keeps going wrong even with these steps written down and a hook checking: it gets copied from an example whose longest label differs. The script imports the hook's regex and width count, so its output always passes the hook.
     -
     -
     - The label row is still a row the eye scans down the parenthetical column, so it pads like the rest; its tree rows sit one indent deeper, where the parent column can't reach them.
