@@ -104,6 +104,7 @@ WHITELIST = {
     "TDD",
     "TODO",
     "TOML",
+    "TV",
     "UI",
     "URI",
     "URL",
