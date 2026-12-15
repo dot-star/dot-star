@@ -3854,6 +3854,11 @@ function showSpacePosition.set(name, value)
     return name .. ' ' .. (value and 'on' or 'off')
 end
 
+-- Return whether the experiment `name` is on, its saved setting or else its default, so a hotkey can flip it.
+function showSpacePosition.isEnabled(name)
+    return isEnabled(name)
+end
+
 -- Return which session ring stands for `space` among its screen's `screenSpaces`, the numbering the dots row shows.
 local function ringLabel(
     space,
