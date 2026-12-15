@@ -312,6 +312,16 @@ class MenuRulesTest(unittest.TestCase):
         menu = "  💾 **`[c]ommit`**  (commit)\n  　　 └─ **`[c1]`** Fix it\n  📎 **`[cb]`**      (copy)"
         self.assertIn("menu_letter_collision", rules_hit(text=menu))
 
+    def test_keeps_a_menu_together_across_a_label_row(self) -> None:
+        """Ensure find_text_hits compares options on both sides of an unbracketed label row."""
+        menu = (
+            "  🛠️ **`[i]terate`** (keep going)\n"
+            "  🔧 implement\n"
+            "  　　 └─ **`[im1]`** (fix the cause)\n"
+            "  🏁 **`[L]and`** (tear down)"
+        )
+        self.assertIn("menu_paren_misaligned", rules_hit(text=menu))
+
     def test_passes_tree_row_repeating_its_parent_letter(self) -> None:
         """Ensure find_text_hits passes fold's own `[f]` row under `[f]old` but flags the letter on a later row."""
         menu = (

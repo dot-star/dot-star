@@ -614,8 +614,7 @@ def group_menu_lines(lines: list[str]) -> list[list[int]]:
     Returns the indexes of each menu's lines.
 
     A menu is a run of consecutive rows; a blank or prose line ends it, while a
-    tree line or an emoji label row keeps it open. The Stop hook ends a menu at
-    a label row instead.
+    tree line or an emoji label row keeps it open.
 
     :param lines: Every line of the draft.
     :return: One list of line indexes per menu, in draft order.
@@ -637,28 +636,17 @@ def group_menu_lines(lines: list[str]) -> list[list[int]]:
 
 def group_menus(text: str) -> list[list[re.Match[str]]]:
     """
-    Returns the reply's bracket menus, each a run of consecutive option lines.
+    Returns the reply's bracket menus, grouped as `group_menu_lines` groups them.
 
     :param text: Reply text with fences already removed.
     :return: Menus in reply order, each holding its option matches.
     """
+    lines = text.splitlines()
     menus: list[list[re.Match[str]]] = []
-    current: list[re.Match[str]] = []
-    for line in text.splitlines():
-        match = MENU_OPTION_RE.match(line)
-        if match:
-            current.append(match)
-            continue
-
-        # Keep a menu open across an unbracketed label row or a bare tree line; only a blank or prose line ends it.
-        if current and line.strip() and any(glyph in line for glyph in TREE_GLYPHS):
-            continue
-
-        if current:
-            menus.append(current)
-        current = []
-    if current:
-        menus.append(current)
+    for indexes in group_menu_lines(lines=lines):
+        options = [match for index in indexes if (match := MENU_OPTION_RE.match(lines[index]))]
+        if options:
+            menus.append(options)
     return menus
 
 
