@@ -1,0 +1,62 @@
+[
+  {
+    "cmd": "php generate_report.php --from=\"January 2027\" 2>&1 | tail -40",
+    "expected": "deny",
+    "name": "background command piped into tail",
+    "run_in_background": true
+  },
+  {
+    "cmd": "npm test | tail --lines=20",
+    "expected": "deny",
+    "name": "background command piped into the long-flag form of tail",
+    "run_in_background": true
+  },
+  {
+    "cmd": "make build | tail",
+    "expected": "deny",
+    "name": "background command piped into bare tail",
+    "run_in_background": true
+  },
+  {
+    "cmd": "make build | head -n 50",
+    "expected": "deny",
+    "name": "background command piped into head",
+    "run_in_background": true
+  },
+  {
+    "cmd": "make build 2>&1 | grep --invert-match warning | tail -20  ",
+    "expected": "deny",
+    "name": "background command trimmed after another stage, with trailing spaces",
+    "run_in_background": true
+  },
+  {
+    "cmd": "make build 2>&1 | tail -40",
+    "expected": "fall-through",
+    "name": "foreground command piped into tail",
+    "run_in_background": false
+  },
+  {
+    "cmd": "make build 2>&1",
+    "expected": "fall-through",
+    "name": "background command with no trim",
+    "run_in_background": true
+  },
+  {
+    "cmd": "make build | tail -40 | grep error",
+    "expected": "fall-through",
+    "name": "background command whose trim feeds a later stage",
+    "run_in_background": true
+  },
+  {
+    "cmd": "tail -f server.log",
+    "expected": "fall-through",
+    "name": "background tail of a file, not a trim",
+    "run_in_background": true
+  },
+  {
+    "cmd": "make build | tail -40; echo done",
+    "expected": "fall-through",
+    "name": "background trim followed by another command",
+    "run_in_background": true
+  }
+]

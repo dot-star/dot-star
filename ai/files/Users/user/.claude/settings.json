@@ -189,6 +189,10 @@
             "type": "command"
           },
           {
+            "command": "${HOME}/.claude/hooks/block_trimmed_background_output.sh",
+            "type": "command"
+          },
+          {
             "command": "${HOME}/.claude/hooks/ask_before_each_github_comment.py",
             "type": "command"
           },
