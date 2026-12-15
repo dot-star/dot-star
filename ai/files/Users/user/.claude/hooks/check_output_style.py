@@ -28,12 +28,15 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from align_menu_parens import align_menu_parens
+from align_menu_parens import group_menu_lines
 from check_output_style_rules import RULE_MODES
 from check_output_style_rules import Hit
 from check_output_style_rules import build_reason
 from check_output_style_rules import find_hits
 from check_output_style_rules import is_print_mode
 from check_output_style_rules import split_by_mode
+from check_output_style_rules import strip_fences
 from check_output_style_rules import turn_ran_pbcopy
 from claude_session_dir import claude_session_dir
 
@@ -112,6 +115,34 @@ def log_hits(
             log.write(json.dumps({**asdict(hit), "mode": RULE_MODES[hit.rule]}) + "\n")
 
 
+def padded_menu_rows(
+    message: str,
+    hits: Sequence[Hit],
+) -> list[str]:
+    """
+    Returns every menu `align_menu_parens` repads, whole, so the block hands Claude the fix to copy.
+
+    :param message: The reply the hook checked.
+    :param hits: Blocking hits; rows come back only when one is `menu_paren_misaligned`.
+    :return: Each repadded menu's rows in reply order, a blank line between menus.
+    """
+    if not any(hit.rule == "menu_paren_misaligned" for hit in hits):
+        return []
+
+    # Pad the same fence-free text the menu rule checked, so a fenced example never shows up as a fix.
+    drafted = strip_fences(text=message).split("\n")
+    padded = align_menu_parens(text="\n".join(drafted)).split("\n")
+    rows: list[str] = []
+    for menu in group_menu_lines(lines=drafted):
+        if all(drafted[index] == padded[index] for index in menu):
+            continue
+        elif rows:
+            rows.append("")
+
+        rows += [padded[index] for index in menu]
+    return rows
+
+
 def main() -> int:
     """Checks the last reply and prints a block decision when a blocking rule fires."""
     try:
@@ -158,7 +189,11 @@ def main() -> int:
         text=True,
         check=False,
     )
-    print(json.dumps({"decision": "block", "reason": build_reason(hits=blocking)}))
+    reason = build_reason(
+        hits=blocking,
+        padded_rows=padded_menu_rows(message=message, hits=blocking),
+    )
+    print(json.dumps({"decision": "block", "reason": reason}))
     return 0
 
 

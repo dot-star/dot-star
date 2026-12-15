@@ -889,17 +889,26 @@ def split_by_mode(
     return blocking, reported
 
 
-def build_reason(hits: Sequence[Hit]) -> str:
+def build_reason(
+    hits: Sequence[Hit],
+    padded_rows: Sequence[str],
+) -> str:
     """
     Builds the block message listing each broken rule and the text that broke it.
 
     :param hits: Blocking hits, in rule order.
+    :param padded_rows: Menu rows `align_menu_parens.py` repadded, shown so the fix is a copy (e.g. a `[b]ank` row with its spaces fixed).
     :return: The reason Claude sees, with a reply instruction at the end.
     """
     reason = "Your last message breaks Output rules in ~/.claude/CLAUDE.md:\n"
     reason += "\n"
     for hit in hits:
         reason += f"- {RULE_DESCRIPTIONS[hit.rule]}: {hit.snippet}\n"
+    if padded_rows:
+        reason += "\nMenu rows padded by align_menu_parens.py, ready to copy:\n"
+        reason += "\n"
+        for row in padded_rows:
+            reason += f"{row}\n"
     reason += "\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────"
     reason += "\n│ Reply with only the corrected lines, per CLAUDE.md Output."
     reason += "\n└───────────────────────────────────────────────────────────────────────"

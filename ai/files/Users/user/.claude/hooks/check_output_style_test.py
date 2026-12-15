@@ -463,6 +463,22 @@ class HookContractTest(unittest.TestCase):
         self.assertEqual(decision["decision"], "block")
         self.assertIn("em dash", decision["reason"])
 
+    def test_block_carries_padded_menu_rows(self) -> None:
+        """Ensure the hook's block reason holds the ragged menu whole, padded, and leaves an aligned menu out."""
+        reply_lines = [
+            "  ⚡ **`[n]ow`** (do it)",
+            "  ☕ **`[d]iscuss`** (talk)",
+            "",
+            "  📋 **`[b]ank`** (bank it)",
+        ]
+        output = self.run_hook(
+            payload={"last_assistant_message": "\n".join(reply_lines)},
+            transcript=self.chat_transcript,
+        )
+        copy_block = json.loads(output)["reason"].split("ready to copy:")[1]
+        self.assertIn("  ⚡ **`[n]ow`**     (do it)\n  ☕ **`[d]iscuss`** (talk)\n", copy_block)
+        self.assertNotIn("[b]ank", copy_block)
+
     def test_silent_on_clean_reply_report_hits_and_reruns(self) -> None:
         """Ensure the hook stays silent on a clean reply, a report-only hit and a re-run after a block."""
         for payload in (
