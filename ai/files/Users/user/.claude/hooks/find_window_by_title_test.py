@@ -6,12 +6,14 @@ Reads the live window list without changing anything, so the suite exercises the
 real CoreGraphics calls rather than a stand-in.
 """
 
+import sys
 import unittest
 import uuid
 
 from find_window_by_title import window_numbers_titled
 
 
+@unittest.skipUnless(sys.platform == "darwin", "reads the macOS window server")
 class WindowNumbersTitledTest(unittest.TestCase):
     """Test the `window_numbers_titled` function."""
 
