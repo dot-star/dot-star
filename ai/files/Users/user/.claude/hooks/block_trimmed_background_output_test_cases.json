@@ -30,6 +30,30 @@
     "run_in_background": true
   },
   {
+    "cmd": "make build | tail -40; echo done",
+    "expected": "deny",
+    "name": "background trim followed by another command after ;",
+    "run_in_background": true
+  },
+  {
+    "cmd": "make build | tail -40 && echo done",
+    "expected": "deny",
+    "name": "background trim followed by another command after &&",
+    "run_in_background": true
+  },
+  {
+    "cmd": "make build | head -n 5 || echo failed",
+    "expected": "deny",
+    "name": "background trim followed by another command after ||",
+    "run_in_background": true
+  },
+  {
+    "cmd": "make build | tail -40\nls | grep build",
+    "expected": "deny",
+    "name": "background trim followed by another command on the next line",
+    "run_in_background": true
+  },
+  {
     "cmd": "make build 2>&1 | tail -40",
     "expected": "fall-through",
     "name": "foreground command piped into tail",
@@ -54,9 +78,9 @@
     "run_in_background": true
   },
   {
-    "cmd": "make build | tail -40; echo done",
+    "cmd": "make build || make clean",
     "expected": "fall-through",
-    "name": "background trim followed by another command",
+    "name": "background chain with no trim",
     "run_in_background": true
   }
 ]

@@ -130,7 +130,7 @@
   - `block_pipe_over_native_flag.sh` denies the `gh api` and `git log` cases as a backstop. The preference is broader than what that hook checks, so apply it wherever a command already carries the flag.
 - Keep a long-running command's progress visible: run it with `run_in_background` and no trailing `| tail` or `| head`, then read its output file partway through (or watch it with Monitor) to report how far it got.
   - Trim a long log after the run instead, by reading the finished output file with `tail`.
-  - `block_trimmed_background_output.sh` denies a background command whose last stage is `tail` or `head` as a backstop.
+  - `block_trimmed_background_output.sh` denies a background command where any command in its `;`, `&&` or `||` chain ends in a `tail` or `head` stage, as a backstop.
 - Prefer long `--flag` forms over short `-f` forms, but only where the command actually supports them; long flags are self-describing (e.g. `grep --recursive --files-with-matches`, not `grep -rl`). Several BSD tools on macOS have none at all and abort with `illegal option -- -`, `sed` being the one that bites most often. When unsure, check `<cmd> --version` first.
 - Split a command's flags one per line, `\`-continued and indented one level under the command, once it carries two or more flags and lands in a committed file (shell script, CI `run:` block, Makefile, doc example). Each flag then diffs on its own line, and retuning one touches one line. Ad-hoc Bash tool calls stay on one line; nothing reviews or diffs them. Worked example in `~/.claude/styles/shell-style.md`.
 

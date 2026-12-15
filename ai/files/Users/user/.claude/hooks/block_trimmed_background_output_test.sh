@@ -56,7 +56,14 @@ run_test() {
     fi
 }
 
-while IFS=$'\t' read -r name cmd run_in_background expected; do
+# Read each case's fields NUL-separated, so a command holding a newline or tab
+# reaches the hook as written rather than escaped the way @tsv would.
+while
+    IFS= read -r -d '' name &&
+        IFS= read -r -d '' cmd &&
+        IFS= read -r -d '' run_in_background &&
+        IFS= read -r -d '' expected
+do
     if [[ "${expected}" != "${last_section}" ]]; then
         if [[ -n "${last_section}" ]]; then
             echo ""
@@ -72,7 +79,12 @@ while IFS=$'\t' read -r name cmd run_in_background expected; do
     fi
 
     run_test "${name}" "${cmd}" "${run_in_background}" "${expected}"
-done < <(command jq --raw-output '.[] | [.name, .cmd, .run_in_background, .expected] | @tsv' "${CASES}")
+done < <(
+    command jq \
+        --raw-output0 \
+        '.[] | .name, .cmd, (.run_in_background | tostring), .expected' \
+        "${CASES}"
+)
 
 echo ""
 echo "== Summary: ${passes} passed, ${fails} failed =="

@@ -130,7 +130,7 @@
   -
 - `tail -40` can't know which lines are the last 40 until the command exits, so it prints nothing for the whole run: the reader can't tell working from stuck. `head` streams but ends the run early, since the command dies on its next write once `head` exits. A background task's output file fills as the command writes, so reading it mid-run is the progress report.
   - The trim was the point of the pipe; moving it to after the run keeps the short read without hiding the progress.
-  - The hook checks only the last stage, so a trim that feeds a later stage, or one followed by a second command, still gets through; the rule binds those too.
+  - The hook checks only each command's last stage, so a trim that feeds a later stage still gets through; the rule binds that case too.
 -
 -
 

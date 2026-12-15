@@ -18,16 +18,22 @@ if [[ "${run_in_background}" != "true" ]]; then
     exit 0
 fi
 
-# Match only the last stage, so a trim feeding a later stage (or a `tail`
-# named inside an argument) doesn't trip it.
+# Put each command of a `;`, `&&` or `||` chain on its own line, so a trim
+# ending any of them is a line end the patterns below anchor to.
+commands_by_line="${cmd//&&/$'\n'}"
+commands_by_line="${commands_by_line//||/$'\n'}"
+commands_by_line="${commands_by_line//;/$'\n'}"
+
+# Match only a command's last stage, so a trim feeding a later stage (or a
+# `tail` named inside an argument) doesn't trip it.
 last_stage_is_tail='\|[[:space:]]*tail([[:space:]][^|;&]*)?$'
 last_stage_is_head='\|[[:space:]]*head([[:space:]][^|;&]*)?$'
 
-# Report whether the command holds the given pattern.
+# Report whether any command in the chain holds the given pattern.
 command_matches() {
     local pattern="$1"
 
-    printf '%s' "${cmd}" |
+    printf '%s' "${commands_by_line}" |
         command grep \
             --quiet \
             --extended-regexp \
