@@ -70,7 +70,7 @@
 ## Workflow
 
 - Do the work in this session; hand it to the user (a command to paste, a terminal to open) or to another session only when this session can't do it. Every handoff below is a fallback, so try the in-session route first and name what blocked it when handing off.
-- For temporary files, write only to the session-scoped directory `/tmp/claude/<session_id>/` (surfaced via SessionStart). Don't write directly under `/tmp/` or `/tmp/claude/`.
+- For temporary files (scratch output a rerun can rebuild), write only to the session-scoped directory `/tmp/claude/<session_id>/` (surfaced via SessionStart). Don't write directly under `/tmp/` or `/tmp/claude/`.
 - Group every file handed over for review (screenshots, rendered output, candidate files) into numbered rounds: name it `<NN>-<n>_<name>` in the session dir, `NN` the two-digit round and `n` its subject's order within the round (`01-1_top_1_before.png`, `01-1_top_2_after.png`). A message handing files over closes the round; the next review file opens `NN+1`. Working files (scripts, exports) keep plain names.
   - Name each review file so a name sort lists it in viewing order.
     - Give each compared subject its own `n` and end the name on the variant, so one subject's variants sit side by side (`01-1_top_1_before.png`, `01-1_top_2_after.png`, `01-2_trim_1_before.png`).
@@ -86,6 +86,10 @@
   - Direct edits: call `EnterWorktree` first, `ExitWorktree` with `action: "remove"` when done.
   - Never hand-make a worktree (`git worktree add`) in this session's own repo; `EnterWorktree` keeps every worktree under the ignored `.claude/worktrees/`.
     - Edit another repo's files in place by absolute path, on its checked-out branch as with an `nw` edit. Read that repo's `CLAUDE.md` first.
+    - Keep another repo's checkout under `~/Projects/`, never in `/tmp`: a nightly cleaner deletes `/tmp` files untouched for 3 days, unpushed commits included.
+      - Find the repo's existing checkout by remote first: `git -C <dir> remote get-url origin` across `~/Projects/*/` and `~/Projects/github_repositories/*/`.
+      - Clone into `~/Projects/github_repositories/<repo>` when no checkout exists.
+      - Hand-make any worktree in that checkout, per the carve-out below.
     - Hand-make a worktree for an edit in another repo that needs one (several commits, a branch to review, that repo's tests), the one carve-out from the ban above: `EnterWorktree` can't reach another repo, so `git worktree add` is the only in-session route.
       - Put it where `EnterWorktree` would: `git -C <repo> worktree add -b worktree-<name> <repo>/.claude/worktrees/<name> <base>`, the base picked per the branching rule below.
       - Work in it by absolute path and read that repo's `CLAUDE.md` first.

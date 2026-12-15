@@ -70,7 +70,7 @@
 ## Workflow
 
 - A handoff costs the user a context switch: they copy, paste, open a terminal, then relay the result back. This session loses sight of the outcome too. Rules that describe how to hand off read as permission to, so without a stated default sessions reach for the handoff the moment one is described, even when a direct route was open.
--
+- The parenthetical scopes "temporary" to what can be rebuilt. Unscoped, a clone carrying unpushed branches counted as a temporary file and went to `/tmp`, where the nightly cleaner deleted its git data.
 - A flat dir of plainly named files mixes every round, so the user has to work out which files are new. The round prefix sorts each set together and marks the newest. A flat prefix beats a folder per round, since the rounds stay side by side for comparison. Two digits keep `ls` sorting past round 9.
   - Finder's Quick Look arrows through files in name order, so a name that sorts out of viewing order makes the user hop back and forth. Splitting a pair across two `n` values (defaults in one, changed in the next) puts the other subject's files between the two halves.
     - With the variant last, the shared subject prefix keeps the pair adjacent, so each arrow press flips between two states of one view.
@@ -86,6 +86,10 @@
   -
   - Repos ignore `.claude/worktrees/` because `EnterWorktree` writes there; a hand-picked path lands where no ignore rule covers it (a session in one repo once made `worktrees/<name>` in another), so every later status check lists it.
     - Most cross-repo edits are a line or two in a context doc, which this session can write directly at the absolute path; routing every one to another session turned a one-line fix into a terminal round trip. The other repo's `CLAUDE.md` never loaded here, so reading it is what keeps the edit inside that repo's conventions.
+    - macOS's periodic `/tmp` cleanup deletes by last access, and a clone's object files sit untouched for days while work goes on in the tree, so the git data vanishes first and takes every unpushed commit with it. A checkout under `~/Projects/` is never swept.
+      - The edit-in-place and carve-out rules both assume the checkout is already known. Without a lookup step a session cloned fresh into `/tmp` while a checkout of the same repo sat under `~/Projects/` under a different folder name; matching by remote finds it whatever the folder is called.
+      - `github_repositories/` already holds the clones of outside repos, so a fresh clone joins them instead of opening a second home.
+      - A worktree in the durable checkout gets the same `.claude/worktrees/` placement and cleanup the carve-out sets, so the clone stays on its default branch for the next task.
     - `EnterWorktree` creates only in the launch repo (or one nested inside it) and enters only those repos' worktrees. With the ban unscoped, a handoff was the only legal route to a worktree in another repo, so every multi-commit cross-repo fix became a terminal round trip the session could have skipped.
       - The ban exists to keep worktrees under the ignored `.claude/worktrees/`; the carve-out keeps that path, so the other repo's status stays clean and `wts` still finds it. The `worktree-` branch prefix matches the branches `EnterWorktree` names.
       - The other repo's `CLAUDE.md` never loaded here, so reading it is what keeps the edit inside that repo's conventions.
