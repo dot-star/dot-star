@@ -914,7 +914,7 @@ local function appendDotsBottomEdge(
     }
 end
 
--- Outline the band the `count` dots run along, and the whole canvas, while `pillVisible`, inside the tinted canvas, so the boxes show how far the labels hang past the dots.
+-- Outline the band the `count` dots run along, the whole canvas and each dot's slot, while `pillVisible`, inside the tinted canvas, so the boxes show how far the labels hang past the dots.
 local function appendDotsOutline(
     elements,
     pillVisible,
@@ -963,6 +963,22 @@ local function appendDotsOutline(
         strokeWidth = 1,
         frame = pageDotsBandFrame(count, rowLayout),
     }
+    for slot = 1, count do
+        local center = pageDotCenter(slot, rowLayout)
+        elements[#elements + 1] = {
+            type = 'rectangle',
+            action = 'stroke',
+            -- Stroke each dot's slot a faint white hairline, thinner than the group boxes, so it shows each ring's footprint without crowding them.
+            strokeColor = { white = 1, alpha = 0.6 },
+            strokeWidth = 0.5,
+            frame = {
+                x = center.x - DOT_SIZE / 2,
+                y = center.y - DOT_SIZE / 2,
+                w = DOT_SIZE,
+                h = DOT_SIZE,
+            },
+        }
+    end
 end
 
 -- Return the slot under (`x`, `y`) among `count` dots placed by `rowLayout`, or nil past either end or in a divider's widened gap.
