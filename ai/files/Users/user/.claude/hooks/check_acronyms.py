@@ -110,6 +110,7 @@ WHITELIST = {
     "URL",
     "USB",
     "UTC",
+    "UUID",
     "UX",
     "VI",
     "VII",
