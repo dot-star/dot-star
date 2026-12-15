@@ -151,7 +151,11 @@ make_pushed_repo() {
     local dir="$1"
 
     git init --quiet "${dir}"
-    git -C "${dir}" commit \
+    git \
+        -C "${dir}" \
+        -c user.name="test" \
+        -c user.email="test@example.com" \
+        commit \
         --allow-empty \
         --quiet \
         --message "pushed"
@@ -165,7 +169,11 @@ make_pushed_repo() {
 }
 
 add_unpushed_commit() {
-    git -C "$1" commit \
+    git \
+        -C "$1" \
+        -c user.name="test" \
+        -c user.email="test@example.com" \
+        commit \
         --allow-empty \
         --quiet \
         --message "unpushed"
