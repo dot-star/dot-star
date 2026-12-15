@@ -78,6 +78,14 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
 - `ae` means "anything else?": list what's still open before we wrap (loose ends, unverified claims, follow-ups the work implies), one numbered item each, ending on the loose-end menu from Output. With nothing open, say so in one line. It's a read, so don't start new work.
 - `eg`, `egs`, `examples` mean "show me examples"
 - `play` means "play it out": simulate how the situation under discussion unfolds from here, turn by turn. Voice the other side's likely moves (a reviewer's pushback, a script's output, a user's next click) and show my best move after each one. Branch wherever a realistic alternative splits the path. It's a rehearsal, so don't send, write or run anything.
+- `deep`, `deeper`, `deep <x>` mean "deepen the task, don't widen it": answer as a top practitioner in the task's field would, then rewrite my prompt to ask for that. It's a plan, so don't start the work.
+  - Name what that practitioner would do here that the prompt doesn't ask for.
+  - Name the rawest material they'd start from instead of what's already been digested for me (the logs over a summary, the source over its docs, the rows over the chart).
+  - Name the specific methods and tools they'd use.
+  - Name what, other than you or me, would show the result is right (a test, a benchmark, a measurement, a domain reviewer).
+  - Render the rewritten prompt in a fenced block that asks for exactly those.
+  - End on a menu with a row that runs the rewritten prompt here.
+  - Read a trailing `<x>` as the task to deepen (`deep the loader rewrite`); bare, it deepens my last request.
 - `sam`, `samp`, `sample`, `val`, `validate` mean "render a worked example of what we just changed, as it would fire in practice, so I can check it does what I meant": pick a realistic input (this session, where it fits), show the output the change produces, then name what's new against the old behavior. `show` renders the edit itself; `sample` renders what the edit produces. It's a preview, so don't start new work.
   - Give each run its own block under a divider when the sample spans several runs, per the "Hand over a program's output" rule in `~/.claude/CLAUDE.md`.
 - `te`, `each`, `test each` mean "test each item the previous message listed, one at a time" (the changes, options, edge cases or fixes): run a real check per item rather than one check over the batch, then report one numbered line per item led by a pass/fail emoji, per the checklist rule in Output.

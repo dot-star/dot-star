@@ -78,6 +78,14 @@ Generated from this file, so the index can't drift from it; one parse per sessio
 - Asking whether anything is left is a common close-out question, so two letters save typing it; the menu at the end lets the answer turn straight into action.
 -
 -
+- A request names the deliverable a non-expert would name; asking how an expert would work surfaces the depth it left out without widening its scope. Stopping at the rewrite keeps the deeper version a proposal.
+  - The gap between the request and expert practice is the point of the token.
+  - A digested input already carries someone's choices about what mattered; the raw material lets those choices be checked rather than inherited.
+  - Concrete methods turn "be thorough" into steps that can be run.
+  - Agreement between writer and reader proves little; an outside check makes "right" falsifiable.
+  - The fence keeps the rewritten prompt copyable as source for a new session.
+  - Without a run row, accepting the deeper version costs typing a sentence.
+  - Bare use deepens what was just asked; `<x>` deepens a task named in passing.
 -
   - A sample often runs several scenarios, which is where runs get blurred together. This line points at the rule rather than restating it, so the hook shows the rule when `samp` fires without the two copies drifting apart.
 - A single check over the whole batch hides which item failed, so each item gets its own check and its own result line.
