@@ -13,7 +13,14 @@ source "${SCRIPT_DIR}/fork_session_window.inc.sh"
 
 passes=0
 fails=0
-shells=(bash zsh)
+
+# Check zsh only where it's installed: macOS ships it, but CI's Ubuntu runner doesn't.
+if command -v zsh >/dev/null; then
+    shells=(bash zsh)
+else
+    shells=(bash)
+    echo "zsh not found; round-trip checks cover bash only"
+fi
 
 # Print what each shell reads back from a quoted string, failing when any reading differs from the sample.
 read_back_in_shells() {
@@ -59,7 +66,8 @@ run_test() {
     fi
 }
 
-echo "== shell_quote round-trips through bash ${BASH_VERSION} and zsh =="
+shell_names="${shells[*]}"
+echo "== shell_quote round-trips through ${shell_names// / and } (bash ${BASH_VERSION}) =="
 run_test "plain words" "add a retry to the upload"
 run_test "multibyte character" '" ⌥ Option + D" reads like 3 keys to press'
 run_test "single quotes" "it's a 'quoted' task"
