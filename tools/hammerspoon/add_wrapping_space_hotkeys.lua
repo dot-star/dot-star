@@ -2,6 +2,7 @@
 -- Leave every other press to macOS, which keeps its slide animation; only the edge presses go through the slower Mission Control jump.
 -- Cycle the front app's windows instead while a desktop Space has focus, the way Cmd+` does.
 
+local screenSpaces = require('screen_spaces')
 local spaceTypes = require('space_types')
 
 local function indexOf(spaces, space)
@@ -27,7 +28,7 @@ end
 local function focusedScreenSpaces()
     local focused = hs.spaces.focusedSpace()
     local screen = hs.screen.find(hs.spaces.spaceDisplay(focused)) or hs.screen.mainScreen()
-    local spaces = hs.spaces.spacesForScreen(screen) or {}
+    local spaces = screenSpaces.of(screen)
     return focused, spaces
 end
 

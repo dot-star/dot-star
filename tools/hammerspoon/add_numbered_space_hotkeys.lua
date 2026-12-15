@@ -4,6 +4,7 @@
 require('follow_closed_full_screen_space')
 require('remember_focused_windows')
 local numberedSpaceKeys = require('numbered_space_keys')
+local screenSpaces = require('screen_spaces')
 
 local function digitOf(keyCode)
     for digit = 0, 9 do
@@ -44,7 +45,7 @@ numberedSpaceHotkeysTap = hs.eventtap.new({hs.eventtap.event.types.keyDown}, fun
     end
     local focused = hs.spaces.focusedSpace()
     local screen = hs.screen.find(hs.spaces.spaceDisplay(focused)) or hs.screen.mainScreen()
-    local target = numberedSpaceKeys.targetFor(digit, hs.spaces.spacesForScreen(screen) or {})
+    local target = numberedSpaceKeys.targetFor(digit, screenSpaces.of(screen))
     if target == nil then
         return false
     elseif target == focused then

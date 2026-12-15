@@ -355,6 +355,7 @@ local pinCanvasesToSpaces = require('pin_canvases_to_spaces')
 require('display_alternate_clock')
 require('remember_focused_windows')
 local numberedSpaceKeys = require('numbered_space_keys')
+local screenSpaces = require('screen_spaces')
 local spaceTypes = require('space_types')
 
 EDGE_BAR.BEHAVIOR = pinCanvasesToSpaces.BEHAVIOR
@@ -550,15 +551,7 @@ end
 local function focusedPosition()
     local focused = hs.spaces.focusedSpace()
     local screen = hs.screen.find(hs.spaces.spaceDisplay(focused)) or hs.screen.mainScreen()
-    -- Skip a screen still attaching, which has no UUID yet and makes `spacesForScreen` raise; the redraw once screens settle reads it.
-    local uuid = nil
-    if screen ~= nil then
-        uuid = screen:getUUID()
-    end
-    local spaces = {}
-    if uuid ~= nil then
-        spaces = hs.spaces.spacesForScreen(uuid) or {}
-    end
+    local spaces = screenSpaces.of(screen)
     for index, space in ipairs(spaces) do
         if space == focused then
             return index, #spaces, screen, focused, spaces

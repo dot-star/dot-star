@@ -2,11 +2,12 @@
 require('follow_closed_full_screen_space')
 require('show_space_position')
 require('wait_for_modifiers_up')
+local screenSpaces = require('screen_spaces')
 
 local function goToNextSpace()
     local focused = hs.spaces.focusedSpace()
     local screen = hs.screen.find(hs.spaces.spaceDisplay(focused)) or hs.screen.mainScreen()
-    local spaces = hs.spaces.spacesForScreen(screen) or {}
+    local spaces = screenSpaces.of(screen)
     local next = showSpacePosition.hopOrder(spaces, focused)[1]
     if next == nil then
         print('goToNextSpace: no other session or full-screen Space beside ' .. tostring(focused))

@@ -10,6 +10,7 @@ local GIVE_UP_SECONDS = 60
 local POLL_SECONDS = 0.2
 -- Share the folder the claude hooks log to, so one `tail -f` covers every window step.
 local LOG_DIR = require('claude_state_dir')
+local screenSpaces = require('screen_spaces')
 local LOG_FILE = LOG_DIR .. '/follow_closed_full_screen_space.log'
 -- Apply each number's default until it's set; a saved value wins after that.
 local DEFAULT_NUMBERS = {
@@ -207,7 +208,7 @@ local function closingAndTarget(bundleId)
     end
 
     local screen = hs.screen.find(hs.spaces.spaceDisplay(closing)) or hs.screen.mainScreen()
-    local spaces = hs.spaces.spacesForScreen(screen) or {}
+    local spaces = screenSpaces.of(screen)
     local index = indexOf(spaces, closing)
     if index == nil then
         return nil, nil, nil, nil, 'skipped: focused Space ' .. tostring(closing) .. ' not found on its screen'
