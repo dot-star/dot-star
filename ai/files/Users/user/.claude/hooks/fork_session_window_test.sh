@@ -13,13 +13,35 @@ source "${SCRIPT_DIR}/fork_session_window.inc.sh"
 
 passes=0
 fails=0
+shells=(bash zsh)
+
+# Print what each shell reads back from a quoted string, failing when any reading differs from the sample.
+read_back_in_shells() {
+    local quoted="$1"
+    local sample="$2"
+    local shell
+    local read_back
+    local report=""
+    local mismatch=0
+
+    for shell in "${shells[@]}"; do
+        read_back=$("${shell}" -c "printf '%s' ${quoted}")
+        if [[ "${read_back}" != "${sample}" ]]; then
+            mismatch=1
+        fi
+
+        report+="${report:+ }${shell}=${read_back}"
+    done
+
+    printf '%s' "${report}"
+    return "${mismatch}"
+}
 
 run_test() {
     local label="$1"
     local sample="$2"
     local quoted
-    local from_bash
-    local from_zsh
+    local report
 
     quoted=$(shell_quote "${sample}")
     if ! printf '%s' "${quoted}" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1; then
@@ -28,14 +50,12 @@ run_test() {
         return
     fi
 
-    from_bash=$(bash -c "printf '%s' ${quoted}")
-    from_zsh=$(zsh -c "printf '%s' ${quoted}")
-    if [[ "${from_bash}" == "${sample}" ]] && [[ "${from_zsh}" == "${sample}" ]]; then
+    if report=$(read_back_in_shells "${quoted}" "${sample}"); then
         passes=$((passes + 1))
         printf "  PASS  %s\n" "${label}"
     else
         fails=$((fails + 1))
-        printf "  FAIL  bash=%s zsh=%s  %s\n" "${from_bash}" "${from_zsh}" "${label}"
+        printf "  FAIL  %s  %s\n" "${report}" "${label}"
     fi
 }
 
@@ -55,8 +75,7 @@ run_task_argument_test() {
     local sample="$2"
     local task_file
     local argument
-    local from_bash
-    local from_zsh
+    local report
 
     task_file=$(save_fork_task "${task_dir}" "${sample}")
     argument=$(fork_task_argument "${task_file}")
@@ -66,14 +85,12 @@ run_task_argument_test() {
         return
     fi
 
-    from_bash=$(bash -c "printf '%s' ${argument}")
-    from_zsh=$(zsh -c "printf '%s' ${argument}")
-    if [[ "${from_bash}" == "${sample}" ]] && [[ "${from_zsh}" == "${sample}" ]]; then
+    if report=$(read_back_in_shells "${argument}" "${sample}"); then
         passes=$((passes + 1))
         printf "  PASS  %s\n" "${label}"
     else
         fails=$((fails + 1))
-        printf "  FAIL  bash=%s zsh=%s  %s\n" "${from_bash}" "${from_zsh}" "${label}"
+        printf "  FAIL  %s  %s\n" "${report}" "${label}"
     fi
 }
 
