@@ -1,5 +1,6 @@
 -- Reload Hammerspoon whenever a Lua file it loads changes, whether saved by hand or pulled in by `rbm`.
 -- Compare a checksum of the files' contents against the one taken at load, so a touch that changes nothing (a rebase rewriting a file unchanged, an editor's swap file) never reloads.
+-- Skip the reload while a Claude session holds it, so an edit spread over several saves loads once, finished, when that session's reply ends.
 
 -- Wait for a burst of writes to settle, so a rebase rewriting several files reloads once.
 local SETTLE_SECONDS = 1
@@ -46,8 +47,38 @@ end
 
 local loadedChecksum = checksumLuaFiles()
 
+-- Look for a Claude session's reload hold in every session dir; its Stop hook reloads once the reply's edits are done.
+local HOLDS_ROOT = '/tmp/claude'
+local HOLD_FILE_NAME = 'hammerspoon_reload_hold'
+-- Ignore a hold untouched this long, so a session that died mid-reply can't stop reloads for good.
+local HOLD_STALE_SECONDS = 10 * 60
+
+-- Return the path of a fresh hold some session still has on reloads, or nil when none does.
+local function activeHold()
+    if hs.fs.attributes(HOLDS_ROOT, 'mode') ~= 'directory' then
+        return nil
+    end
+    for name in hs.fs.dir(HOLDS_ROOT) do
+        local path = HOLDS_ROOT .. '/' .. name .. '/' .. HOLD_FILE_NAME
+        local modified = hs.fs.attributes(path, 'modification')
+        if modified == nil then
+            -- Skip a session dir holding nothing.
+        elseif os.time() - modified >= HOLD_STALE_SECONDS then
+            -- Skip a stale hold.
+        else
+            return path
+        end
+    end
+    return nil
+end
+
 local function reloadIfChanged()
     if checksumLuaFiles() == loadedChecksum then
+        return
+    end
+    local hold = activeHold()
+    if hold ~= nil then
+        print('reload_on_config_change: Lua files changed; holding the reload for ' .. hold)
         return
     end
     print('reload_on_config_change: Lua files changed; reloading')

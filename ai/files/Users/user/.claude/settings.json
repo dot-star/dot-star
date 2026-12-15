@@ -74,10 +74,6 @@
             "type": "command"
           },
           {
-            "command": "${HOME}/.claude/hooks/reload_hammerspoon_when_lua_edited.py",
-            "type": "command"
-          },
-          {
             "command": "${HOME}/.claude/hooks/remind_when_todo_leads_with_non_verb.py",
             "type": "command"
           }
@@ -228,6 +224,10 @@
           {
             "command": "${HOME}/.claude/hooks/deny_prune_mark_while_background_tasks_run.py",
             "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/reload_hammerspoon_when_lua_edited.py",
+            "type": "command"
           }
         ],
         "matcher": "Write|Edit"
@@ -354,6 +354,15 @@
         "hooks": [
           {
             "command": "${HOME}/.claude/hooks/check_output_style.py",
+            "type": "command"
+          }
+        ],
+        "matcher": ""
+      },
+      {
+        "hooks": [
+          {
+            "command": "${HOME}/.claude/hooks/reload_hammerspoon_when_lua_edited.py",
             "type": "command"
           }
         ],

@@ -123,7 +123,7 @@
   - Write and delete the mark silently.
   - `prune.sh` still honors titles too: any session whose custom title is one of `d`, `del`, `delete`, `tmp` (mirrors its `target_titles`; update both together).
 - Name Hammerspoon among the candidates for any macOS automation or global keyboard shortcut: a module under `tools/hammerspoon/` reuses a runtime already installed and running.
-- Count a `tools/hammerspoon/` Lua edit in the main checkout as live once saved: Hammerspoon reloads itself and `reload_hammerspoon_when_lua_edited.py` reports a failed load, so never reload by hand. A worktree's copy goes live only once it lands.
+- Count a `tools/hammerspoon/` Lua edit in the main checkout as live once the reply ends: `reload_hammerspoon_when_lua_edited.py` holds Hammerspoon's reload through the reply's edits, then reloads once and reports a failed load, so never reload by hand. A worktree's copy goes live only once it lands.
 
 ## Shell commands
 
