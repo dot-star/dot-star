@@ -92,7 +92,7 @@
       - Nothing else cleans up a worktree this session made by hand: `ExitWorktree` only knows the ones `EnterWorktree` made.
     - A handoff costs a paste, a new terminal and a relay back, so it waits for the user to want a separate session. One paste opens that session already briefed, so the user never retypes or relays the context; a bare "start a session there" leaves them writing the brief. Reading the brief from a file sidesteps zsh quoting: the task text often holds quotes, backticks or `!`, any of which breaks an inline single-quoted prompt.
   -
-  - Hammerspoon loads its modules from `~/.dot-star/tools/hammerspoon/` (`script/post_install.sh:331`), the main checkout, so a worktree edit can't run until `/try` ferries it over; every tweak-reload-look loop paid that round trip. Pending edits there flip the trade back: this session's change would mix with unreviewed work, so the worktree's isolation earns its cost again.
+  - Hammerspoon loads its modules from `~/.dot-star/tools/hammerspoon/` (`script/post_install.sh:331`), the main checkout, so a worktree edit can't run until it lands; every tweak-reload-look loop paid that round trip. Pending edits there flip the trade back: this session's change would mix with unreviewed work, so the worktree's isolation earns its cost again.
   -
     -
     -

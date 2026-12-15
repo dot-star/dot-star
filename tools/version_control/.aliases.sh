@@ -2838,7 +2838,7 @@ AWK
 git_worktree_list_triage() {
     # Emit the evidence for deciding whether to pick a worktree back up, leave
     # it parked or tear it down, as TSV rows for the worktree paths on stdin:
-    #   entry \t ahead \t dirty \t parked \t objective
+    #   entry \t ahead \t dirty \t objective
     # <ahead> is empty when unknown (detached HEAD, no default branch), so the
     # caller never reads a worktree with lost commits as having nothing to lose.
     # Usage:
@@ -2879,10 +2879,6 @@ git_worktree_list_triage() {
                 next
             }
             FILENAME == ARGV[3] {
-                parked[$0] = 1
-                next
-            }
-            FILENAME == ARGV[4] {
                 # Read "<mtime> <marker-path>", then the worktree path inside the
                 # marker and the objective beside it.
                 marker = substr($0, index($0, " ") + 1)
@@ -2901,8 +2897,6 @@ git_worktree_list_triage() {
             }
             $0 != "" {
                 entry = $0
-                name = entry
-                sub(/.*\//, "", name)
 
                 # Keep only the ahead count from "<ahead> <behind>".
                 a = ""
@@ -2911,7 +2905,7 @@ git_worktree_list_triage() {
                     sub(/ .*/, "", a)
                 }
 
-                printf "%s\t%s\t%s\t%s\t%s\n", entry, a, dirty[entry], ((name in parked) ? 1 : 0), objective[entry]
+                printf "%s\t%s\t%s\t%s\n", entry, a, dirty[entry], objective[entry]
             }
         ' \
         <(
@@ -2935,15 +2929,6 @@ git_worktree_list_triage() {
                         count="$(git -C "$1" status --porcelain --untracked-files=all 2>/dev/null | awk "\$0 != \"?? .claude/settings.local.json\"" | wc -l | tr -d " ")"
                         printf "%s\t%s\n" "$1" "${count}"
                     ' _ {}
-        ) \
-        <(
-            # List worktree names whose changes a `/try` parked in the stash of
-            # the main checkout, where the worktree itself reads clean.
-            command git -C "${main_checkout}" stash list --format="%gs" | awk '
-                match($0, /try:wt-source:/) {
-                    print substr($0, RSTART + RLENGTH)
-                }
-            '
         ) \
         <(
             # Map each worktree to the objective of its Claude session through the
@@ -3008,8 +2993,7 @@ git_worktree_list_rows() {
                 if ($0 != "") {
                     t_ahead[$1] = $2
                     t_dirty[$1] = $3
-                    t_parked[$1] = $4
-                    t_objective[$1] = $5
+                    t_objective[$1] = $4
                 }
                 next
             }
@@ -3023,9 +3007,6 @@ git_worktree_list_rows() {
                 }
                 if (t_dirty[entry] > 0) {
                     v = v (v == "" ? "" : ", ") t_dirty[entry] " uncommitted"
-                }
-                if (t_parked[entry] == 1) {
-                    v = v (v == "" ? "" : ", ") "parked in /try"
                 }
 
                 # Hold back the all-clear while the worktree is under a day old

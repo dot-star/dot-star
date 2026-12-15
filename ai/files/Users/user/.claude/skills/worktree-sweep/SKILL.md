@@ -32,10 +32,9 @@ Run per linked worktree (every `git worktree list` entry after the first, which 
 
 1. Check dirty: `git -C <wt> status --porcelain --untracked-files=all`. Carve-out: an untracked zero-byte `.claude/settings.local.json` is Claude Code's runtime permissions file, never user work, so that entry alone doesn't count as dirty. Expand untracked files individually (`--untracked-files=all`); git otherwise collapses a fully-untracked `.claude/` to `?? .claude/` and the carve-out misses. When the file is non-empty, `Read` it and show its contents in the report, since the removal deletes the accumulated rules with it.
 2. Check unlanded: `git -C <wt> log --oneline <default>..HEAD`. Empty means every commit is already reachable from `<default>`.
-3. Check parked: look for a `try:wt-source:<name>` entry in `git -C <main> stash list`. Such an entry means a `/try` is open and the worktree's real work is parked in the main checkout's stash, so the worktree reads clean while its changes sit elsewhere.
-4. Classify: safe only when all three checks come back empty; otherwise holds-work, carrying the reason (N dirty paths, N unlanded commits, open `/try`).
+3. Classify: safe only when both checks come back empty; otherwise holds-work, carrying the reason (N dirty paths, N unlanded commits).
 
-A detached HEAD survives all three checks fine and just leaves no branch to delete; call it out in the report rather than skipping the worktree.
+A detached HEAD survives both checks fine and just leaves no branch to delete; call it out in the report rather than skipping the worktree.
 
 Flag anything touched in the last few minutes (the age column in `wta`) instead of proposing it: a parallel session is probably working in it right now.
 
