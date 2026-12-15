@@ -2214,7 +2214,8 @@ local function layoutSessionDots(
         local ageText = stateAgeLabelOf(space, seconds)
         local ageY = center.y + DOT_SIZE / 2 + BAND.focusStripHeight()
         if rowLayout.agesAbove then
-            ageY = center.y - DOT_SIZE / 2 - STATE_AGE.TEXT_HEIGHT
+            -- Hold a dropped fork's age on the row's line, so every age above the row reads as one line.
+            ageY = pageDotCenter(position + 1, rowLayout).y - DOT_SIZE / 2 - STATE_AGE.TEXT_HEIGHT
         end
         if ageText ~= nil then
             -- Widen the text to the dot's whole slot, so an age wider than the dot still fits on one line.
