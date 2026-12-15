@@ -11,6 +11,8 @@
 # A mark is removed along with its session, and any orphan the session left
 # running (e.g. a server run from its scratchpad) is killed and logged to
 # ~/.claude/prune.log.
+# A state dir under /tmp/claude goes once no transcript or live registry entry
+# names its session and nothing in it has changed for a few days.
 
 set -euo pipefail
 
@@ -18,6 +20,12 @@ printf '🟡 Pruning Claude sessions...'
 
 target_titles=("delete" "del" "d" "tmp")
 projects_dir="${HOME}/.claude/projects"
+live_sessions_dir="${HOME}/.claude/sessions"
+state_dirs_root="/tmp/claude"
+
+# Keep a finished session's files (screenshots, review rounds) as long as /tmp
+# kept them before the state moved out of it.
+state_dir_grace_days=3
 
 # Keep the marks outside ~/.claude: Claude Code treats .claude as a protected
 # path and prompts on every write there, whatever the allow rules say.
@@ -161,6 +169,54 @@ remove_orphan_session_dirs() {
     done
 }
 
+# True if the name is a short session id, so a shared dir like prune_marks/ never matches.
+is_short_session_id() {
+    local name="${1}"
+    local hex="[0-9a-f]"
+    [[ "${name}" == ${hex}${hex}${hex}${hex}${hex}${hex}${hex} ]]
+}
+
+# True if a transcript or the live-session registry still names a session starting with the short id.
+is_known_session() {
+    local short_id="${1}"
+    if compgen -G "${projects_dir}/*/${short_id}*.jsonl" >/dev/null; then
+        return 0
+    elif grep \
+        --quiet \
+        --fixed-strings \
+        "\"sessionId\":\"${short_id}" \
+        "${live_sessions_dir}"/*.json 2>/dev/null; then
+        return 0
+    fi
+    return 1
+}
+
+# True if anything in the dir changed within the grace period.
+was_recently_changed() {
+    local dir="${1}"
+    [[ -n "$(find "${dir}" -mtime "-${state_dir_grace_days}" -print -quit)" ]]
+}
+
+# Remove each session-scoped state dir whose session is gone. The state lives
+# outside /tmp, so no OS sweep clears it; a plain /exit never marks it for prune.
+remove_orphan_state_dirs() {
+    local dir
+    local short_id
+    for dir in "${state_dirs_root}"/*/; do
+        dir="${dir%/}"
+        short_id="$(basename "${dir}")"
+        if ! is_short_session_id "${short_id}"; then
+            continue
+        elif is_known_session "${short_id}"; then
+            continue
+        elif was_recently_changed "${dir}"; then
+            continue
+        fi
+
+        rm -rf -- "${dir}"
+    done
+}
+
 pruned=0
 remaining=0
 sessions=0
@@ -202,5 +258,6 @@ done < <(
 )
 
 remove_orphan_session_dirs
+remove_orphan_state_dirs
 
 printf '\r\033[K\033[90m⚪️ Pruning Claude sessions... done (%d pruned, %d remaining, %d sessions)\033[0m\n' "${pruned}" "${remaining}" "${sessions}"
