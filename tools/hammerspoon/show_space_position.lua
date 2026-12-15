@@ -403,7 +403,7 @@ local sessionLineage = { parents = {} }
 -- Group the rings of sessions in ordinary windows in one table, keeping the chunk under Lua's limit of 200 locals.
 -- Key each such ring by its window rather than its desktop, so every session there gets a ring of its own; a Space id is a number, so a string key never collides with one.
 local WINDOW_DOT = {
-    -- Inset the divider from the band's top and bottom, so it reads as a rule between rings rather than a cut through the band.
+    -- Inset a column's divider from the rings' ends, so it reads as a rule between rings rather than a cut through the band.
     DIVIDER_INSET = 0,
     DIVIDER_WIDTH = 1.5,
     -- Keep the divider the gray of an empty ring, so it reads as structure rather than a state.
@@ -2176,8 +2176,12 @@ function WINDOW_DOT.dividerSlots(spaces)
     return slots
 end
 
--- Return a rule in the middle of each divider's gap in the row `rowLayout` places.
-function WINDOW_DOT.dividerElements(rowLayout)
+-- Return a rule in the middle of each divider's gap in the row `rowLayout` places, its `dropped` slots hung lower.
+-- Run a row's rule as deep as the slots on both sides of it, the same depth their focus frames reach, so it splits the groups top to bottom.
+function WINDOW_DOT.dividerElements(
+    dropped,
+    rowLayout
+)
     local elements = {}
     for _, slot in ipairs(rowLayout.dividerSlots) do
         local before = pageDotCenter(slot, rowLayout)
@@ -2188,7 +2192,9 @@ function WINDOW_DOT.dividerElements(rowLayout)
         if isEnabled('vertical_dots') then
             points = { { x = middle.x - reach, y = middle.y }, { x = middle.x + reach, y = middle.y } }
         else
-            points = { { x = middle.x, y = middle.y - reach }, { x = middle.x, y = middle.y + reach } }
+            local top = BAND.shadeFrame(1, rowLayout).y
+            local depth = math.min(BAND.slotHeight(dropped, slot, rowLayout), BAND.slotHeight(dropped, slot + 1, rowLayout))
+            points = { { x = middle.x, y = top }, { x = middle.x, y = top + depth } }
         end
         elements[#elements + 1] = line(points, WINDOW_DOT.DIVIDER_COLOR, WINDOW_DOT.DIVIDER_WIDTH)
     end
@@ -2222,7 +2228,7 @@ local function layoutSessionDots(
     for _, element in ipairs(sessionLineage.elements(parentOf, rowLayout)) do
         elements[#elements + 1] = element
     end
-    for _, element in ipairs(WINDOW_DOT.dividerElements(rowLayout)) do
+    for _, element in ipairs(WINDOW_DOT.dividerElements(dropped, rowLayout)) do
         elements[#elements + 1] = element
     end
     for _, element in ipairs(WINDOW_DOT.railElements(cyclePositions, parentOf, rowLayout)) do
