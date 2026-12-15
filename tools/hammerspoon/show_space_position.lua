@@ -2329,7 +2329,16 @@ local function sessionDotsKey(
     }
     for position, space in ipairs(spaces) do
         -- Lead with the ring's key, so a window ring swapping places with a Space ring of the same state still moves the divider.
-        parts[#parts + 1] = tostring(space) .. ':' .. sessionStateOf(space) .. ':' .. tostring(followOrder[space]) .. ':' .. tostring(moving[position + 1] == true) .. ':' .. readyAlphaOf(space) .. ':' .. tostring(stateAgeLabelOf(space, seconds)) .. ':' .. tostring(parentOf[position]) .. ':' .. tostring(WINDOW_DOT.minimized[space] == true)
+        parts[#parts + 1] = table.concat({
+            tostring(space),
+            sessionStateOf(space),
+            tostring(followOrder[space]),
+            tostring(moving[position + 1] == true),
+            readyAlphaOf(space),
+            tostring(stateAgeLabelOf(space, seconds)),
+            tostring(parentOf[position]),
+            tostring(WINDOW_DOT.minimized[space] == true),
+        }, ':')
     end
     return table.concat(parts, ' ')
 end
