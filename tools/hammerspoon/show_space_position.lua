@@ -24,6 +24,7 @@
 --   Point an arrow at the focused Space's dot from the screen's middle, below a row along the top and above one along the bottom (focus_arrow, needs page_dots).
 --   Size the focus arrow large, to spot at a glance, or small, matching the column's focus triangle (focus_arrow_size, needs focus_arrow).
 --   Drop each forked session's dot below the row and link it to the dot of the session it forked from (session_lineage, needs session_state).
+--   Number the waiting sessions in a yellow badge on each ring's upper left, 1 for the one to go to first, the top three bright and the rest dimmed (need_badges, needs session_state).
 --   Link each fork to its parent with a bracket beneath the row or a straight line between the rings (lineage_style, needs session_lineage).
 -- Hand follow_closed_full_screen_space the ranked Spaces with hopOrder, so a closing session hops to the one most in need of you.
 -- Toggle from the shell with `space_position_experiment`; each flag persists across reloads.
@@ -46,6 +47,7 @@ SETTINGS.DEFAULT_ENABLED = {
     follow_order = true,
     follow_ready = true,
     hotkey_caret = true,
+    need_badges = true,
     objective_bubble = true,
     page_dots = true,
     page_dots_pill = false,
@@ -315,6 +317,20 @@ do
     FOLLOW_ORDER.BADGE_WIDTH = widest + 2 * FOLLOW_ORDER.BADGE_PAD
     FOLLOW_ORDER.BADGE_HEIGHT = followOrderFontInfo.capHeight + 2 * FOLLOW_ORDER.BADGE_PAD
 end
+-- Hang the need badges off SESSION_DOT rather than their own local, keeping the chunk under Lua's limit of 200 locals.
+-- Size them like the follow-order badges, so the two corners read as one family.
+SESSION_DOT.NEED_BADGE = {
+    COLOR = { red = 1, green = 0.84, blue = 0.04, alpha = 1 },
+    -- Hold the first few ranks bright, since three sessions are as many as you'll line up to visit next.
+    TOP_COUNT = 3,
+    -- Fade the third-ranked badge only slightly, so the top ranks still read as an order.
+    TOP_FLOOR = 0.7,
+    -- Dim every badge past the top ranks only to where its yellow still carries the black number.
+    FLOOR = 0.45,
+    TEXT_COLOR = { white = 0, alpha = 1 },
+    -- Map each badge's text to its measured backing width, since a two-digit rank needs more room than one.
+    widths = {},
+}
 local HOTKEY = {
     -- Size the Ctrl+N digits to read at a glance inside a dot without touching its ring.
     TEXT_SIZE = 14,
@@ -1701,6 +1717,114 @@ local function followOrderElements(center, rank)
     }
 end
 
+-- Return whether the Space's session waits on you, so it counts toward the need rank.
+function SESSION_DOT.waitsOnYou(space)
+    local state = sessionStateOf(space)
+    if stateSince[space] == nil then
+        return false
+    elseif state == 'decision' then
+        return true
+    elseif state == 'ready' then
+        return true
+    end
+    return false
+end
+
+-- Return `spaces`' waiting sessions ranked by need, as { ranks = space to rank, count = how many }; empty while need_badges is off.
+-- Rank a decision ahead of a finished session, since it blocks the session outright, then whichever has waited longest.
+function SESSION_DOT.needOrderOf(spaces)
+    local order = { ranks = {}, count = 0 }
+    if not isEnabled('need_badges') then
+        return order
+    end
+    local waiting = {}
+    for _, space in ipairs(spaces) do
+        if SESSION_DOT.waitsOnYou(space) then
+            waiting[#waiting + 1] = space
+        end
+    end
+    table.sort(waiting, function(a, b)
+        local aDecides = sessionStateOf(a) == 'decision'
+        local bDecides = sessionStateOf(b) == 'decision'
+        if aDecides ~= bDecides then
+            return aDecides
+        elseif stateSince[a] ~= stateSince[b] then
+            return stateSince[a] < stateSince[b]
+        end
+        -- Break a tie by key, so two sessions that turned ready together never swap ranks between redraws.
+        return tostring(a) < tostring(b)
+    end)
+    for rank, space in ipairs(waiting) do
+        order.ranks[space] = rank
+    end
+    order.count = #waiting
+    return order
+end
+
+-- Return the width of a need badge holding `text`, measuring each text once.
+function SESSION_DOT.needBadgeWidth(text)
+    local badge = SESSION_DOT.NEED_BADGE
+    local width = badge.widths[text]
+    if width == nil then
+        local styled = hs.styledtext.new(text, { font = { name = FOLLOW_ORDER.FONT, size = FOLLOW_ORDER.TEXT_SIZE } })
+        width = hs.drawing.getTextDrawingSize(styled).w + 2 * FOLLOW_ORDER.BADGE_PAD
+        badge.widths[text] = width
+    end
+    return width
+end
+
+-- Pin a dot's need rank to its ring's upper left in yellow, mirroring the follow-order letter on the upper right; fade it as the rank falls among `count`.
+-- Hold the badge inside the canvas's top edge, which the ring touches.
+function SESSION_DOT.needBadgeElements(
+    center,
+    rank,
+    count
+)
+    local style = SESSION_DOT.NEED_BADGE
+    local reach = SESSION_DOT.RING_RADIUS * math.sqrt(0.5)
+    local text = tostring(rank)
+    local width = SESSION_DOT.needBadgeWidth(text)
+    local badge = {
+        x = center.x - reach - FOLLOW_ORDER.BADGE_SHIFT,
+        y = math.max(FOLLOW_ORDER.BADGE_HEIGHT / 2, center.y - reach),
+    }
+    local alpha = style.FLOOR
+    if rank <= style.TOP_COUNT then
+        alpha = SESSION_DOT.rankAlpha(rank - 1, math.min(count, style.TOP_COUNT), style.TOP_FLOOR)
+    end
+    -- Fade the yellow toward the band's black rather than toward clear, so the ring under the badge never shows through it.
+    local fill = {
+        red = style.COLOR.red * alpha,
+        green = style.COLOR.green * alpha,
+        blue = style.COLOR.blue * alpha,
+        alpha = 1,
+    }
+    local radius = FOLLOW_ORDER.BADGE_HEIGHT / 2
+    return {
+        {
+            type = 'rectangle',
+            action = 'fill',
+            fillColor = fill,
+            roundedRectRadii = { xRadius = radius, yRadius = radius },
+            frame = {
+                x = badge.x - width / 2,
+                y = badge.y - FOLLOW_ORDER.BADGE_HEIGHT / 2,
+                w = width,
+                h = FOLLOW_ORDER.BADGE_HEIGHT,
+            },
+        },
+        {
+            type = 'text',
+            text = text,
+            textColor = style.TEXT_COLOR,
+            textFont = FOLLOW_ORDER.FONT,
+            textSize = FOLLOW_ORDER.TEXT_SIZE,
+            textAlignment = 'center',
+            frame = { x = badge.x - DOT_SIZE / 2, y = badge.y - FOLLOW_ORDER.MIDLINE, w = DOT_SIZE, h = BADGE_TEXT_HEIGHT },
+        },
+    }
+end
+
 -- Return each fork's position among the row's `spaces` mapped to its parent's, for forks whose parent has a ring in the same row.
 -- Return none while session_lineage is off or in a column, which has no room to drop a dot.
 function sessionLineage.ofRow(spaces)
@@ -1985,6 +2109,7 @@ local function layoutSessionDotsMotion(
     index,
     spaces,
     followOrder,
+    needOrder,
     seconds,
     moving,
     slotHotkeys,
@@ -2013,6 +2138,16 @@ local function layoutSessionDotsMotion(
         else
             -- Badge the ring here rather than on the still row, so the moving ring never paints over the letter.
             for _, element in ipairs(followOrderElements(sessionLineage.center(position, parentOf, rowLayout), followOrder[space])) do
+                elements[#elements + 1] = element
+            end
+        end
+        if not moving[position + 1] then
+            -- Skip a still dot, whose need badge the still row draws.
+        elseif needOrder.ranks[space] == nil then
+            -- Leave a dot not waiting on you unbadged.
+        else
+            -- Badge the ring here rather than on the still row, so the moving ring never paints over the number.
+            for _, element in ipairs(SESSION_DOT.needBadgeElements(sessionLineage.center(position, parentOf, rowLayout), needOrder.ranks[space], needOrder.count)) do
                 elements[#elements + 1] = element
             end
         end
@@ -2210,6 +2345,7 @@ local function layoutSessionDots(
     index,
     spaces,
     followOrder,
+    needOrder,
     pillVisible,
     seconds,
     moving,
@@ -2270,6 +2406,15 @@ local function layoutSessionDots(
                 elements[#elements + 1] = element
             end
         end
+        if needOrder.ranks[space] == nil then
+            -- Leave a dot not waiting on you unbadged.
+        elseif moves then
+            -- Leave a moving dot's need badge to the motion canvas, which draws it over the ring.
+        else
+            for _, element in ipairs(SESSION_DOT.needBadgeElements(center, needOrder.ranks[space], needOrder.count)) do
+                elements[#elements + 1] = element
+            end
+        end
         local ageText = stateAgeLabelOf(space, seconds)
         local ageY = center.y + DOT_SIZE / 2 + BAND.focusStripHeight()
         if rowLayout.agesAbove then
@@ -2307,6 +2452,7 @@ local function sessionDotsKey(
     index,
     spaces,
     followOrder,
+    needOrder,
     pillVisible,
     moving,
     seconds,
@@ -2317,6 +2463,7 @@ local function sessionDotsKey(
     local parts = {
         index,
         'cycle=' .. table.concat(cyclePositions, ','),
+        'need=' .. needOrder.count,
         tostring(pillVisible),
         tostring(rowLayout.agesAbove),
         styleOf('decision_style'),
@@ -2333,6 +2480,7 @@ local function sessionDotsKey(
             tostring(space),
             sessionStateOf(space),
             tostring(followOrder[space]),
+            tostring(needOrder.ranks[space]),
             tostring(moving[position + 1] == true),
             readyAlphaOf(space),
             tostring(stateAgeLabelOf(space, seconds)),
@@ -2350,13 +2498,16 @@ local function drawSessionDots(
     seconds
 )
     local moving = movingSlots(pair.sessionSpaces, seconds)
-    local key = sessionDotsKey(pair.sessionIndex, pair.sessionSpaces, pair.followOrder, pillVisible, moving, seconds, pair.sessionParentOf, pair.rowLayout, pair.cyclePositions)
+    -- Rank at each draw rather than at placement, since a ready that settles after placement redraws without placing the row again.
+    local needOrder = SESSION_DOT.needOrderOf(pair.sessionSpaces)
+    local key = sessionDotsKey(pair.sessionIndex, pair.sessionSpaces, pair.followOrder, needOrder, pillVisible, moving, seconds, pair.sessionParentOf, pair.rowLayout, pair.cyclePositions)
     if pair.sessionKey ~= key then
         layoutSessionDots(
             pair.dots,
             pair.sessionIndex,
             pair.sessionSpaces,
             pair.followOrder,
+            needOrder,
             pillVisible,
             seconds,
             moving,
@@ -2373,6 +2524,7 @@ local function drawSessionDots(
         pair.sessionIndex,
         pair.sessionSpaces,
         pair.followOrder,
+        needOrder,
         seconds,
         moving,
         pair.slotHotkeys,
