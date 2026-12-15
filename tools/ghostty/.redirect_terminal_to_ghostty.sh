@@ -101,6 +101,27 @@ close_terminal_after_exit() {
         trap '' HUP
         outcome="$(
             osascript - "${this_tty}" 2>&1 <<'EOF'
+-- Read a window's tab ttys, or an empty list for a window that holds no tabs, such as one still closing, whose read errors.
+on tabTtysOf(candidateWindow)
+    try
+        tell application "Terminal" to return tty of tabs of candidateWindow
+    on error
+        return {}
+    end try
+end tabTtysOf
+
+-- Count only windows that still hold a tab, so a window caught mid-close never keeps Terminal running.
+on countWindowsWithTabs()
+    set windowsWithTabs to 0
+    tell application "Terminal" to set candidateWindows to windows
+    repeat with candidateWindow in candidateWindows
+        if my tabTtysOf(candidateWindow) is not {} then
+            set windowsWithTabs to windowsWithTabs + 1
+        end if
+    end repeat
+    return windowsWithTabs
+end countWindowsWithTabs
+
 on run argv
     -- Wait for the exit, so Terminal has no running process to warn about.
     delay 0.5
@@ -108,7 +129,7 @@ on run argv
     set outcome to "window already closed"
     tell application "Terminal"
         repeat with candidateWindow in windows
-            if (tty of tabs of candidateWindow) contains thisTty then
+            if my tabTtysOf(candidateWindow) contains thisTty then
                 if (count of tabs of candidateWindow) is 1 then
                     close candidateWindow
                     set outcome to "closed its window"
@@ -118,13 +139,14 @@ on run argv
                 exit repeat
             end if
         end repeat
-        if (count of windows) is 0 then
-            quit
-            set outcome to outcome & "; quit Terminal with no window left"
-        else
-            set outcome to outcome & "; left Terminal running with window count " & (count of windows)
-        end if
     end tell
+    set windowsWithTabs to countWindowsWithTabs()
+    if windowsWithTabs is 0 then
+        tell application "Terminal" to quit
+        set outcome to outcome & "; quit Terminal with no window left"
+    else
+        set outcome to outcome & "; left Terminal running with window count " & windowsWithTabs
+    end if
     return outcome
 end run
 EOF
