@@ -29,24 +29,19 @@ Compatibility targets: macOS and Ubuntu (`script/post_install.sh` branches on `$
   - `./update.sh` is a symlink to the same script and detects the invocation name to run `script/update.sh` (`git pull`, plus `brew upgrade` on macOS) instead of the install.
   - Inside an installed shell, the alias `dotstar` changes into `~/.dot-star`, where `./update.sh` runs the update.
 - Lint (matches CI in `.github/workflows/lint.yml`): `pre-commit run --all-files`. The hooks (see `.pre-commit-config.yaml`):
-  - `bat` aliases test suite (`tools/bat/.aliases_pretty_print_test.sh`)
   - `black` over Python
   - style rule checks (`script/check_style_rules.py`): style rules no formatter covers, plus their test suite; every rule checks every line, so clear a new rule's backlog before adding it
   - commit identity test suite (`tools/version_control/check_commit_identity_is_real_test.sh`); the check itself blocks a test identity (`test` in the name, an `example.com` email) in every repo through the global `pre-commit` hook `script/post_install.sh` sets
   - doc pointers check (`script/check_doc_pointers_resolve.sh`): every on-demand doc a tracked markdown file points at exists
-  - `git` aliases test suites (`tools/version_control/.aliases_*_test.sh`)
-  - `git` background rebase of listed repos test suite (`tools/version_control/.rebase_listed_repos_in_background_test.sh`)
-  - hook test suites (`script/run_tests_for_changed_files.sh`): runs each Claude Code hook's `*_test` file when a commit touches that hook, its test files or a file the hook names, so a new hook's suite needs no entry of its own
-  - install check test suite (`tools/bash/.install_check_test.sh`)
+  - `git` aliases commit diff test suite (`tools/version_control/.aliases_commit_diff_test.sh`), for the scripts `.aliases.sh` calls that the suite never names
   - `pyright` for the one rule `ty` lacks: reject bare generics (`dict`, `list`) that strict Pylance flags
   - `remind_style_guide` hook test suite
-  - `render_word_diff_by_line_pairs` test suite
   - `ruff-check` over Python
   - settings test suite
   - `shfmt` over shell files
+  - tests for changed files (`script/run_tests_for_changed_files.sh`): runs every `*_test.sh` and `*_test.py` a commit's changed files touch, so a new suite needs no entry of its own; a suite keeps its own entry only for a dependency it never names (`settings`, `remind_style_guide`, `git` aliases commit diff)
   - test hooks clear git env check (`script/check_test_hooks_clear_git_env.py`): every test suite entry starts with the wrapper below and its `files:` pattern matches the wrapper, plus its test suite
   - `ty` for Python type checking
-  - `wrap_colored_lines` test suite
   - `zizmor` for GitHub Actions security
 - Run every pre-commit test suite entry through `script/run_test_without_outer_git_env.sh`, which clears the `GIT_*` variables a commit hook inherits and hides the machine's own git config, so a suite sees the bare git CI runs.
 - Python version: `.python-version` at the repository root is the single source. CI reads it via `actions/setup-python`, and `ty` picks it up through `uv`; `[tool.ty.environment]` in `pyproject.toml` would be overridden by `uv`, so don't set the version there.
