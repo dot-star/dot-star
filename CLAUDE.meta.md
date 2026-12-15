@@ -31,16 +31,12 @@
 -
   -
   -
-  -
   - Checking every line keeps a hit from sitting unseen in a file nobody edits, and needs no staged diff or commit range, so CI and a manual `--all-files` run check the same thing a commit does. Clearing a new rule's backlog first keeps turning it on from blocking unrelated commits.
-  -
   - A test that writes to the real repo's config instead of its scratch repo leaves every later session committing as the test.
   -
   -
   -
-  -
-  -
-  -
+  - One entry replaces an entry per hook, which every new hook had to remember to add; most hook suites never got one. Matching a file the hook or its test names as a word picks up shared includes (`claude_session_dir.inc.sh`) and imported modules (`terminal_tty.py`).
   -
   -
   -
@@ -49,7 +45,6 @@
   -
   -
   - Matching the wrapper in `files:` makes a wrapper edit rerun every suite it runs; without it, a wrapper change that breaks a suite passes every commit and only fails in CI.
-  -
   -
   -
   -

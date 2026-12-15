@@ -135,79 +135,26 @@ repos:
         entry: bash script/check_lua_undefined_constants.sh
         files: \.lua$
 
+      - id: hook-tests
+        name: hook tests
+        language: system
+        entry: bash script/run_test_without_outer_git_env.sh bash script/run_hook_tests_for_changed_files.sh
+        files: |
+          (?x)(
+            ^ai/files/Users/user/\.claude/hooks/
+            |^script/run_hook_tests_for_changed_files\.sh$
+            |^script/run_test_without_outer_git_env\.sh$
+          )
+        pass_filenames: true
+        require_serial: true
+
       - id: remind-style-guide-tests
         name: remind style guide tests
         language: system
         entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/remind_style_guide_test.sh
         files: |
           (?x)(
-            ^ai/(contexts/|files/Users/user/\.claude/(hooks/remind_style_guide|styles/))
-            |^script/run_test_without_outer_git_env\.sh$
-          )
-        pass_filenames: false
-
-      - id: check-bracket-prefix-tests
-        name: check bracket prefix tests
-        language: system
-        entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/check_bracket_prefix_test.sh
-        files: |
-          (?x)(
-            ^ai/files/Users/user/\.claude/hooks/check_bracket_prefix
-            |^script/run_test_without_outer_git_env\.sh$
-          )
-        pass_filenames: false
-
-      - id: block-trimmed-background-output-tests
-        name: block trimmed background output tests
-        language: system
-        entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/block_trimmed_background_output_test.sh
-        files: |
-          (?x)(
-            ^ai/files/Users/user/\.claude/hooks/block_trimmed_background_output
-            |^script/run_test_without_outer_git_env\.sh$
-          )
-        pass_filenames: false
-
-      - id: load-claude-md-supplementals-on-prompt-tests
-        name: load CLAUDE.md supplementals on prompt tests
-        language: system
-        entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/load_claude_md_supplementals_on_prompt_test.sh
-        files: |
-          (?x)(
-            ^ai/files/Users/user/\.claude/hooks/load_claude_md_supplementals(\.inc\.sh|_on_prompt)
-            |^script/run_test_without_outer_git_env\.sh$
-          )
-        pass_filenames: false
-
-      - id: remind-when-personal-context-edited-to-bank-it-tests
-        name: remind when personal context edited to bank it tests
-        language: system
-        entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/remind_when_personal_context_edited_to_bank_it_test.sh
-        files: |
-          (?x)(
-            ^ai/files/Users/user/\.claude/hooks/(remind_when_personal_context_edited_to_bank_it|claude_session_dir\.inc\.sh)
-            |^script/run_test_without_outer_git_env\.sh$
-          )
-        pass_filenames: false
-
-      - id: warn-when-personal-context-untracked-tests
-        name: warn when personal context untracked tests
-        language: system
-        entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/warn_when_personal_context_untracked_test.sh
-        files: |
-          (?x)(
-            ^ai/files/Users/user/\.claude/hooks/warn_when_personal_context_untracked
-            |^script/run_test_without_outer_git_env\.sh$
-          )
-        pass_filenames: false
-
-      - id: terminal-tty-tests
-        name: terminal tty tests
-        language: system
-        entry: bash script/run_test_without_outer_git_env.sh python3 ai/files/Users/user/.claude/hooks/terminal_tty_test.py
-        files: |
-          (?x)(
-            ^ai/files/Users/user/\.claude/hooks/terminal_tty
+            ^ai/(contexts/|files/Users/user/\.claude/styles/)
             |^script/run_test_without_outer_git_env\.sh$
           )
         pass_filenames: false
