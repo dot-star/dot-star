@@ -115,6 +115,16 @@ class AlignMenuParensTest(unittest.TestCase):
             ),
         )
 
+    def test_leaves_bullets_alone(self) -> None:
+        """Ensure align_menu_parens keeps an indented bullet's spacing when its marker isn't an emoji."""
+        text = as_text(
+            rows=[
+                "  - foo   (bar)",
+                "  • baz   (qux)",
+            ],
+        )
+        self.assertEqual(align_menu_parens(text=text), text)
+
     def test_script_aligns_stdin(self) -> None:
         """Ensure the script prints stdin back with its menu aligned."""
         result = subprocess.run(

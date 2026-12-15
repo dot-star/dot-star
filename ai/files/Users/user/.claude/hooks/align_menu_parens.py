@@ -27,7 +27,10 @@ from check_output_style_rules import TREE_GLYPHS
 from check_output_style_rules import display_width
 
 # Match an indented row naming its job in one plain word (`⚡ now`), with or without a parenthetical.
-LABEL_ROW_RE = re.compile(r"^(?P<lead>\s+\S+ )(?P<word>[a-z]+)(?P<pad> *)(?P<tail>\(.*)?$")
+LABEL_ROW_RE = re.compile(r"^(?P<lead>\s+(?P<glyph>\S+) )(?P<word>[a-z]+)(?P<pad> *)(?P<tail>\(.*)?$")
+
+# Name the cells an emoji takes; a bullet marker (`-`, `•`) takes fewer, so a list item never reads as a label row.
+EMOJI_CELLS = 2
 
 
 def parse_row(line: str) -> tuple[str, str, str] | None:
@@ -43,11 +46,13 @@ def parse_row(line: str) -> tuple[str, str, str] | None:
         return head, option.group("pad"), option.group("tail")
 
     label = LABEL_ROW_RE.match(line)
-    if label:
-        head = line[: label.start("pad")]
-        return head, label.group("pad"), label.group("tail") or ""
+    if label is None:
+        return None
+    elif display_width(text=label.group("glyph")) != EMOJI_CELLS:
+        return None
 
-    return None
+    head = line[: label.start("pad")]
+    return head, label.group("pad"), label.group("tail") or ""
 
 
 def rendered_width(head: str) -> int:
