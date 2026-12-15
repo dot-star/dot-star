@@ -11,7 +11,11 @@ HOOK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/record_committed_repo_for_cl
 SANDBOX="$(cd "$(mktemp -d)" && pwd -P)"
 for repo in first second; do
     git init --quiet "${SANDBOX}/${repo}"
-    git -C "${SANDBOX}/${repo}" commit \
+    git \
+        -C "${SANDBOX}/${repo}" \
+        -c user.name="test" \
+        -c user.email="test@example.com" \
+        commit \
         --allow-empty \
         --quiet \
         --message "initial"

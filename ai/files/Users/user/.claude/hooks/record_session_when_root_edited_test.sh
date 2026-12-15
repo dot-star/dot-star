@@ -13,7 +13,11 @@ HOOK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/record_session_when_root_edi
 SANDBOX="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf -- "${SANDBOX}"' EXIT
 git init --quiet "${SANDBOX}/repo"
-git -C "${SANDBOX}/repo" commit \
+git \
+    -C "${SANDBOX}/repo" \
+    -c user.name="test" \
+    -c user.email="test@example.com" \
+    commit \
     --allow-empty \
     --quiet \
     --message "initial"

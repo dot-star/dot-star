@@ -12,7 +12,11 @@ HOOK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/record_worktree_for_statusli
 # Build a throwaway repo with two linked worktrees.
 SANDBOX="$(cd "$(mktemp -d)" && pwd -P)"
 git init --quiet "${SANDBOX}/repo"
-git -C "${SANDBOX}/repo" commit \
+git \
+    -C "${SANDBOX}/repo" \
+    -c user.name="test" \
+    -c user.email="test@example.com" \
+    commit \
     --allow-empty \
     --quiet \
     --message "initial"
