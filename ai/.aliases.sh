@@ -697,48 +697,82 @@ claude_run() {
 }
 
 open_status_tab() {
-    # Open a Ghostty tab in the front window at <dir>, typing the status alias
-    # into its shell. Report failure, so the caller can fall back; other
-    # emulators lack the scripting to open a tab.
+    # Open a Ghostty tab at <dir> in the window holding <tty>, typing the status
+    # alias into its shell. Target the tty, since focus may sit on another window
+    # by close time. Report failure, so the caller can fall back.
     local dir="$1"
+    local session_tty="$2"
+    local session_window_id
 
     if [[ "${TERM_PROGRAM}" != "ghostty" ]]; then
         return 1
     fi
 
-    osascript - "${dir}" >/dev/null <<'EOF'
+    session_window_id="$(
+        osascript - "${dir}" "${session_tty}" <<'EOF'
 on run argv
     tell application "Ghostty"
-        set surfaceConfig to new surface configuration
-        set initial working directory of surfaceConfig to item 1 of argv
-        set initial input of surfaceConfig to "s" & linefeed
-        new tab in front window with configuration surfaceConfig
+        repeat with candidateWindow in windows
+            repeat with candidateTab in tabs of candidateWindow
+                repeat with candidateTerminal in terminals of candidateTab
+                    if tty of candidateTerminal is item 2 of argv then
+                        set surfaceConfig to new surface configuration
+                        set initial working directory of surfaceConfig to item 1 of argv
+                        set initial input of surfaceConfig to "s" & linefeed
+                        new tab in (contents of candidateWindow) with configuration surfaceConfig
+                        return id of candidateWindow
+                    end if
+                end repeat
+            end repeat
+        end repeat
     end tell
+    return ""
 end run
 EOF
+    )"
+    if [[ -z "${session_window_id}" ]]; then
+        return 1
+    fi
 }
 
 open_status_split() {
-    # Split a Ghostty pane below the focused one at <dir>, typing the status
-    # alias into its shell and evening out the panes as Cmd+Shift+D does. Report
-    # failure, so the caller can fall back; other emulators lack the scripting.
+    # Split a Ghostty pane at <dir> below the terminal holding <tty>, typing the
+    # status alias into its shell. Target the tty, since focus may sit on another
+    # window by close time. Report failure, so the caller can fall back.
     local dir="$1"
+    local session_tty="$2"
+    local session_window_id
 
     if [[ "${TERM_PROGRAM}" != "ghostty" ]]; then
         return 1
     fi
 
-    osascript - "${dir}" >/dev/null <<'EOF'
+    session_window_id="$(
+        osascript - "${dir}" "${session_tty}" <<'EOF'
 on run argv
     tell application "Ghostty"
-        set surfaceConfig to new surface configuration
-        set initial working directory of surfaceConfig to item 1 of argv
-        set initial input of surfaceConfig to "s" & linefeed
-        set statusTerminal to split (focused terminal of selected tab of front window) direction down with configuration surfaceConfig
-        perform action "equalize_splits" on statusTerminal
+        repeat with candidateWindow in windows
+            repeat with candidateTab in tabs of candidateWindow
+                repeat with candidateTerminal in terminals of candidateTab
+                    if tty of candidateTerminal is item 2 of argv then
+                        set surfaceConfig to new surface configuration
+                        set initial working directory of surfaceConfig to item 1 of argv
+                        set initial input of surfaceConfig to "s" & linefeed
+                        set statusTerminal to split (contents of candidateTerminal) direction down with configuration surfaceConfig
+                        perform action "equalize_splits" on statusTerminal
+                        return id of candidateWindow
+                    end if
+                end repeat
+            end repeat
+        end repeat
     end tell
+    return ""
 end run
 EOF
+    )"
+    if [[ -z "${session_window_id}" ]]; then
+        return 1
+    fi
 }
 
 show_unpushed_repo_statuses() {
@@ -749,6 +783,9 @@ show_unpushed_repo_statuses() {
     local first_repo="${repos%%$'\n'*}"
     local extra_repo_count="$(($(grep --count . <<<"${repos}") - 1))"
     local open_status="open_status_tab"
+    local session_tty
+
+    session_tty="$(tty)"
 
     # Split a lone extra repo below; give two or more a tab each, since stacked panes get too short to read.
     if [[ "${extra_repo_count}" -eq 1 ]]; then
@@ -764,7 +801,7 @@ show_unpushed_repo_statuses() {
             continue
         elif [[ "${repo}" == "${first_repo}" ]]; then
             continue
-        elif "${open_status}" "${repo}"; then
+        elif "${open_status}" "${repo}" "${session_tty}"; then
             continue
         fi
 
