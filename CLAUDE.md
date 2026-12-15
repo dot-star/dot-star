@@ -31,6 +31,7 @@ Compatibility targets: macOS and Ubuntu (`script/post_install.sh` branches on `$
 - Lint (matches CI in `.github/workflows/lint.yml`): `pre-commit run --all-files`. The hooks (see `.pre-commit-config.yaml`):
   - `bat` aliases test suite (`tools/bat/.aliases_pretty_print_test.sh`)
   - `black` over Python
+  - `block_trimmed_background_output` hook test suite
   - style rule checks (`script/check_style_rules.py`): style rules no formatter covers, plus their test suite; every rule checks every line, so clear a new rule's backlog before adding it
   - `check_bracket_prefix` hook test suite
   - commit identity test suite (`tools/version_control/check_commit_identity_is_real_test.sh`); the check itself blocks a test identity (`test` in the name, an `example.com` email) in every repo through the global `pre-commit` hook `script/post_install.sh` sets
