@@ -119,6 +119,7 @@
   -
   -
 - Hammerspoon is already installed and bootstrapped by this repo, so a hotkey or automation there costs one Lua file. Left off the list, an answer reaches for heavier options (a third-party app, a Shortcuts workflow, a launchd job) and skips the one already in place.
+- `reload_on_config_change.lua` reloads on save and the hook reloads again and reads the console, staying silent on a clean load. A hand-run `hs -c 'hs.reload()'` on top of those adds a third reload and always exits 69, since the reload tears down the message port the call is waiting on; read as a failure, that exit sends the session chasing a reload that already worked. Both reloaders watch only the main checkout: the watcher follows the folder Hammerspoon loaded its modules from (`~/.dot-star`, a symlink to the main checkout) and the hook acts only on files under that same real path, so a save in a worktree reloads nothing.
 
 ## Shell commands
 
