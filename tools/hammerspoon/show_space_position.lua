@@ -929,12 +929,13 @@ local function appendDotsBottomEdge(
     }
 end
 
--- Outline the band the `count` dots run along, the whole canvas and each dot's slot, while `pillVisible`, inside the tinted canvas, so the boxes show how far the labels hang past the dots.
+-- Outline the band the `count` dots run along, the whole canvas and each dot's slot, its `dropped` ones hung lower, while `pillVisible`, inside the tinted canvas, so the boxes show how far the labels hang past the dots.
 local function appendDotsOutline(
     elements,
     pillVisible,
     count,
     growth,
+    dropped,
     rowLayout
 )
     if not pillVisible then
@@ -978,8 +979,28 @@ local function appendDotsOutline(
         strokeWidth = 1,
         frame = pageDotsBandFrame(count, rowLayout),
     }
+    -- Inset each slot box, so it closes on all four sides rather than vanishing into the band's edges and its neighbors' sides.
+    local slotInset = 1
+    local bandTop = BAND.shadeFrame(1, rowLayout).y
     for slot = 1, count do
         local center = pageDotCenter(slot, rowLayout)
+        local frame
+        if isEnabled('vertical_dots') then
+            frame = {
+                x = center.x - DOT_SIZE / 2,
+                y = center.y - DOT_SIZE / 2,
+                w = DOT_SIZE,
+                h = DOT_SIZE,
+            }
+        else
+            -- Trace the slot's click zone, which its focus and hover frames run around, down into its tab where it's dropped.
+            frame = {
+                x = center.x - (DOT_SIZE + DOT_GAP) / 2,
+                y = bandTop,
+                w = DOT_SIZE + DOT_GAP,
+                h = BAND.slotHeight(dropped, slot, rowLayout),
+            }
+        end
         elements[#elements + 1] = {
             type = 'rectangle',
             action = 'stroke',
@@ -987,10 +1008,10 @@ local function appendDotsOutline(
             strokeColor = { white = 1, alpha = 0.6 },
             strokeWidth = 0.5,
             frame = {
-                x = center.x - DOT_SIZE / 2,
-                y = center.y - DOT_SIZE / 2,
-                w = DOT_SIZE,
-                h = DOT_SIZE,
+                x = frame.x + slotInset,
+                y = frame.y + slotInset,
+                w = frame.w - 2 * slotInset,
+                h = frame.h - 2 * slotInset,
             },
         }
     end
@@ -1109,7 +1130,7 @@ local function layoutPageDots(
     local elements = { pageDotsPill(pillVisible) }
     appendDotsBand(elements, count, {}, rowLayout)
     appendDotsBottomEdge(elements, pillVisible, count, {}, rowLayout)
-    appendDotsOutline(elements, pillVisible, count, 0, rowLayout)
+    appendDotsOutline(elements, pillVisible, count, 0, {}, rowLayout)
     -- Draw the dots fully opaque, so they hold up against glare.
     local opaque = { red = color.red, green = color.green, blue = color.blue, alpha = 1 }
     for position = 1, count do
@@ -2197,7 +2218,7 @@ local function layoutSessionDots(
     local elements = { pageDotsPill(pillVisible) }
     appendDotsBand(elements, #spaces + 1, dropped, rowLayout)
     appendDotsBottomEdge(elements, pillVisible, #spaces + 1, dropped, rowLayout)
-    appendDotsOutline(elements, pillVisible, #spaces + 1, growth, rowLayout)
+    appendDotsOutline(elements, pillVisible, #spaces + 1, growth, dropped, rowLayout)
     for _, element in ipairs(sessionLineage.elements(parentOf, rowLayout)) do
         elements[#elements + 1] = element
     end
