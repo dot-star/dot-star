@@ -834,6 +834,21 @@ function BAND.lowersWholeBand(
     return true
 end
 
+-- Return how far down from the band's top the slot at `slot` runs, past the band into its tab where `dropped` hangs it lower.
+function BAND.slotHeight(
+    dropped,
+    slot,
+    rowLayout
+)
+    local bandHeight = BAND.shadeFrame(1, rowLayout).h
+    if BAND.lowersWholeBand(dropped, rowLayout) then
+        return bandHeight + LINEAGE.DROP
+    elseif BAND.isDropped(dropped, slot) then
+        return bandHeight + LINEAGE.DROP
+    end
+    return bandHeight
+end
+
 -- Back the band the `count` dots run along, the focus marker's strip under it and a tab under each run of `dropped` slots, in black whether or not `pillVisible`, so they read the same against whatever sits behind them.
 local function appendDotsBand(
     elements,
@@ -2774,12 +2789,7 @@ local function canvasDotFrameElement(
 )
     local size = canvas:frame()
     local band = BAND.shadeFrame(1, rowLayout)
-    local rowHeight = band.h
-    if BAND.lowersWholeBand(dropped, rowLayout) then
-        rowHeight = rowHeight + LINEAGE.DROP
-    elseif BAND.isDropped(dropped, slot) then
-        rowHeight = rowHeight + LINEAGE.DROP
-    end
+    local rowHeight = BAND.slotHeight(dropped, slot, rowLayout)
     local element = dotFrameElement(pageDotCenter(slot, rowLayout), color, band.y, rowHeight)
     -- Trim an end slot's frame to the canvas, so the stroke stays inside the clickable row like a CSS border; the stroke straddles its line, so inset by half of it.
     local inset = DOT_FRAME.WIDTH / 2
