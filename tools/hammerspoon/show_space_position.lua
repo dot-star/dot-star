@@ -68,7 +68,7 @@ SETTINGS.DEFAULT_STYLES = {
     objective_bubble_outline = 'double',
     page_dots_side = 'left',
     pending_style = 'pulse',
-    ready_fade = 'rank',
+    ready_fade = 'rank_shallow',
     swipe_hint_style = 'double',
 }
 SETTINGS.STYLE_CHOICES = {
