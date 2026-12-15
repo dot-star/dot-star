@@ -550,7 +550,15 @@ end
 local function focusedPosition()
     local focused = hs.spaces.focusedSpace()
     local screen = hs.screen.find(hs.spaces.spaceDisplay(focused)) or hs.screen.mainScreen()
-    local spaces = hs.spaces.spacesForScreen(screen) or {}
+    -- Skip a screen still attaching, which has no UUID yet and makes `spacesForScreen` raise; the redraw once screens settle reads it.
+    local uuid = nil
+    if screen ~= nil then
+        uuid = screen:getUUID()
+    end
+    local spaces = {}
+    if uuid ~= nil then
+        spaces = hs.spaces.spacesForScreen(uuid) or {}
+    end
     for index, space in ipairs(spaces) do
         if space == focused then
             return index, #spaces, screen, focused, spaces
