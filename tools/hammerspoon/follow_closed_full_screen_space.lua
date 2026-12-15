@@ -177,14 +177,18 @@ local function focusMovedOn(label, closingWindowId)
     return 'focused window ' .. tostring(window:id()) .. ' no longer matches closing session window ' .. closingWindowId .. '; skipped'
 end
 
--- Count the tabs in `bundleId`'s front window by asking the app itself, falling back to `window`'s accessibility tab group for an app that can't answer.
+-- Count `window`'s tabs by asking the app about its front window, trusting the answer only when that window's title is `window`'s.
 -- Ask the app first: Ghostty exposes no accessibility tab group, so `tabCount()` reads 0 for every Ghostty window.
 local function tabCountOf(window, bundleId)
-    local ok, count = hs.osascript.applescript('tell application id "' .. bundleId .. '" to count tabs of front window')
-    if ok and type(count) == 'number' then
-        return count
+    local ok, answer = hs.osascript.applescript('tell application id "' .. bundleId .. '" to return {name of front window, count tabs of front window}')
+    if not ok or type(answer) ~= 'table' then
+        log('tab count: ' .. bundleId .. ' could not answer; using the accessibility tab count')
+        return window:tabCount()
+    elseif answer[1] ~= window:title() then
+        log('tab count: front window ' .. string.format('%q', tostring(answer[1])) .. ' is not window ' .. tostring(window:id()) .. ' ' .. string.format('%q', window:title() or '') .. '; using the accessibility tab count')
+        return window:tabCount()
     end
-    return window:tabCount()
+    return answer[2]
 end
 
 -- Return the focused Space, the Space to follow it to, the target's ready window (nil when it has none) and how the target was picked; a skip returns nil for each and why.
