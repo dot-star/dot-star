@@ -18,9 +18,9 @@
     "stop": false
   },
   {
-    "expected": "block",
-    "msg": "Known false positive: a quoted example like \"Is the ID X or Y?\" will trigger.",
-    "name": "illustrative example with quoted question",
+    "expected": "pass",
+    "msg": "A quoted example like \"Is the ID X or Y?\" stays clear.",
+    "name": "quoted example question is literal speech, not an ask",
     "stop": false
   },
   {
@@ -215,6 +215,30 @@
     "expected": "pass",
     "msg": "Should I keep this or\ndrop it?",
     "name": "question split over two lines with or ending the first",
+    "stop": false
+  },
+  {
+    "expected": "pass",
+    "msg": "| Row | Text |\n|---:|---|\n| 1 | \"Foo or bar?\" |",
+    "name": "table row quoting a question",
+    "stop": false
+  },
+  {
+    "expected": "pass",
+    "msg": "The check reads \"or\" and \"?\" as an ask.",
+    "name": "words or and ? named in quotes",
+    "stop": false
+  },
+  {
+    "expected": "pass",
+    "msg": "The sample reads “foo or bar?” here.",
+    "name": "curly-quoted question is literal speech",
+    "stop": false
+  },
+  {
+    "expected": "block",
+    "msg": "Should I name it \"foo\" or \"bar\"?",
+    "name": "real ask with quoted options still flags",
     "stop": false
   }
 ]

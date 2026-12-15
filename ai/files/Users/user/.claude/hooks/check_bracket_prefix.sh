@@ -76,6 +76,11 @@ violations=()
 # Match an inline-code span with the prose on either side of it, for stripping spans one at a time.
 code_span_re='^([^`]*)`[^`]*`(.*)$'
 
+# Match a double-quoted span, straight or curly, the same way. Quoted words are
+# someone's literal speech (a sample phrase, a cited message), never an ask.
+straight_quote_re='^([^"]*)"[^"]*"(.*)$'
+curly_quote_re='^(.*)“[^”]*”(.*)$'
+
 # Flag uncovered alternative questions in one blank-line-delimited paragraph.
 # Judge brackets per paragraph, not per line: the stem sits above its options,
 # so one `[x]remainder` token clears the whole paragraph.
@@ -99,6 +104,14 @@ check_paragraph() {
         # plain prose with no live question.
         stripped="${line}"
         while [[ "${stripped}" =~ ${code_span_re} ]]; do
+            stripped="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+        done
+
+        # Strip quoted spans too, so a quoted phrase like "X or Y?" carries no live question.
+        while [[ "${stripped}" =~ ${straight_quote_re} ]]; do
+            stripped="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+        done
+        while [[ "${stripped}" =~ ${curly_quote_re} ]]; do
             stripped="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
         done
 
