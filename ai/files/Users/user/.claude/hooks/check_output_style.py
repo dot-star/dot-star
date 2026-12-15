@@ -29,11 +29,11 @@ from pathlib import Path
 from typing import Any
 
 from align_menu_parens import align_menu_parens
-from align_menu_parens import group_menu_lines
 from check_output_style_rules import RULE_MODES
 from check_output_style_rules import Hit
 from check_output_style_rules import build_reason
 from check_output_style_rules import find_hits
+from check_output_style_rules import group_menu_lines
 from check_output_style_rules import is_print_mode
 from check_output_style_rules import split_by_mode
 from check_output_style_rules import strip_fences
