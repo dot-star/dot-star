@@ -100,9 +100,21 @@ elseif window:isFullScreen() then
 end
 local moved = ''
 if (window:tabCount() or 0) > 1 then
+    local original_id = window:id()
     moved = 'moved tab out of ' .. describe(window) .. '; '
     window:application():selectMenuItem({'Window', 'Move Tab to New Window'})
-    window = hs.window.focusedWindow()
+
+    -- Wait for the new window to take focus, so the minimize never lands on the window keeping the sibling tabs.
+    for _ = 1, 20 do
+        window = hs.window.focusedWindow()
+        if window ~= nil and window:id() ~= original_id then
+            break
+        end
+        hs.timer.usleep(50000)
+    end
+    if window ~= nil and window:id() == original_id then
+        return moved .. 'skipped: focus stayed on ' .. describe(window) .. ', which keeps the other tabs'
+    end
 end
 if window == nil then
     return moved .. 'skipped: no focused window after the move'
