@@ -600,6 +600,7 @@
   - A step an earlier turn already ran costs the reader nothing, yet "a step skipped" in the 🔴 line reads as matching it; a calm marker of its own keeps an already-banked commit from flashing a bright red alarm.
   -
   - A gap names a risk, not a failure: 🔴 would cry wolf over code that works today, and 🟡 already means caution in pass/fail checklists, so borrowing it for a sentence blurs the two scales. The bug emoji says what the gap lets through.
+  - A caveat on a pick is the sentence the user most needs to see before replying, yet none of the other categories fit it: 🔄 changes nothing about the decision, 🐛 names a missing check and 🔴 claims harm. The hook is the catch, so the reader spots the tradeoff at a glance.
   - 🔴 read too harsh for a finished commit waiting to land: it signals damage where nothing is wrong. An hourglass says "waiting on you" without alarm, and it matches the ⏳ already labeling the unstaged later commits of a series menu.
   - Narrowed from "a step skipped" to a needed step left undone: a step skipped because it already happened is the 💾 case above, and a red alert over it trains the reader to ignore 🔴.
   - Traffic lights read well as a weight scale over a list, but red at the top made a design point for unwritten code look like something already broken. Orange keeps the scale and still ranks above yellow without the alarm.
