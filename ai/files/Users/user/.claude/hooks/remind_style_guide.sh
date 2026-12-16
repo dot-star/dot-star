@@ -9,13 +9,15 @@ set -u
 
 file_path=""
 tool_name=""
+session_id=""
 {
     IFS= read -r -d '' file_path
     IFS= read -r -d '' tool_name
+    IFS= read -r -d '' session_id
 } < <(
     command jq \
         --raw-output0 \
-        '.tool_input.file_path // "", .tool_name // ""'
+        '.tool_input.file_path // "", .tool_name // "", .session_id // ""'
 )
 if [ -z "${file_path}" ]; then
     exit 0
@@ -24,6 +26,7 @@ fi
 guides=()
 context_docs=()
 trim_reminder=""
+is_code_edit="false"
 
 # Point at the language-agnostic code rules on any edit that isn't prose.
 case "${file_path}" in
@@ -33,8 +36,46 @@ case "${file_path}" in
     ;;
 *)
     context_docs+=("code-style.md")
+    is_code_edit="true"
     ;;
 esac
+
+code_style_doc="${HOME}/.dot-star/ai/contexts/code-style.md"
+code_style_read_marker="/tmp/claude/style_guide_reads/${session_id}"
+
+needs_code_style_read() {
+    if [ "${is_code_edit}" != "true" ]; then
+        return 1
+    elif [ -z "${session_id}" ]; then
+        return 1
+    elif [[ "${session_id}" == *"/"* ]]; then
+        return 1
+    elif [[ "${file_path##*/}" != *"."* ]]; then
+        # Skip extensionless state files other hooks read (objective, prune marks).
+        return 1
+    elif [ -e "${code_style_read_marker}" ]; then
+        return 1
+    elif [ ! -r "${code_style_doc}" ]; then
+        return 1
+    fi
+    return 0
+}
+
+# Block the session's first code edit once, inlining code-style.md: a bare pointer gets skipped.
+# Write the marker first so a failed write never blocks every edit.
+if needs_code_style_read &&
+    mkdir -p "${code_style_read_marker%/*}" &&
+    touch "${code_style_read_marker}"; then
+    block_reason="Redo this edit to ${file_path} once you've applied the code rules below."
+    block_reason+=$'\n'"Only this session's first code edit is blocked; later edits go through."
+    block_reason+=$'\n\n'"$(cat "${code_style_doc}")"
+    command jq \
+        --null-input \
+        --compact-output \
+        --arg reason "${block_reason}" \
+        '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $reason}}'
+    exit 0
+fi
 
 # Point at the banking rules on a todo file, where banked entries get written.
 case "${file_path}" in
