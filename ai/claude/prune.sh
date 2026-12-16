@@ -12,7 +12,8 @@
 # running (e.g. a server run from its scratchpad) is killed and logged to
 # ~/.claude/prune.log.
 # A state dir under /tmp/claude goes once no transcript or live registry entry
-# names its session and nothing in it has changed for a few days.
+# names its session and nothing in it has changed for a few days, unless a git
+# repo in it holds commits no remote has.
 
 set -euo pipefail
 
@@ -197,6 +198,49 @@ was_recently_changed() {
     [[ -n "$(find "${dir}" -mtime "-${state_dir_grace_days}" -print -quit)" ]]
 }
 
+# True if the repo has a remote and holds a branch commit none of its remotes
+# has. Keep an unreadable repo too: a half-deleted clone may still be recoverable.
+has_unpushed_commits() {
+    local repo="${1}"
+    local remotes
+    local unpushed
+
+    if ! remotes="$(git -C "${repo}" remote 2>/dev/null)"; then
+        return 0
+    elif [[ -z "${remotes}" ]]; then
+        # Skip a repo with no remote, a scratch repo with nowhere to push.
+        return 1
+    elif ! unpushed="$(
+        git -C "${repo}" log \
+            --branches \
+            --not \
+            --remotes \
+            --max-count=1 \
+            --format="%H" \
+            2>/dev/null
+    )"; then
+        return 0
+    fi
+
+    [[ -n "${unpushed}" ]]
+}
+
+# True if any git repo in the dir holds unpushed commits, logging the first one found.
+holds_unpushed_commits() {
+    local dir="${1}"
+    local git_entry
+    local repo
+
+    while IFS= read -r -d '' git_entry; do
+        repo="$(dirname "${git_entry}")"
+        if has_unpushed_commits "${repo}"; then
+            printf '%s Keeping state dir %s: unpushed work in %s\n' "$(date '+%Y-%m-%dT%H:%M:%S')" "${dir}" "${repo}" >>"${log_file}"
+            return 0
+        fi
+    done < <(find "${dir}" -name ".git" -prune -print0)
+    return 1
+}
+
 # Remove each session-scoped state dir whose session is gone. The state lives
 # outside /tmp, so no OS sweep clears it; a plain /exit never marks it for prune.
 remove_orphan_state_dirs() {
@@ -210,6 +254,8 @@ remove_orphan_state_dirs() {
         elif is_known_session "${short_id}"; then
             continue
         elif was_recently_changed "${dir}"; then
+            continue
+        elif holds_unpushed_commits "${dir}"; then
             continue
         fi
 
