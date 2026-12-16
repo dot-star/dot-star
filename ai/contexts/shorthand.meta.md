@@ -109,6 +109,7 @@ Generated from this file, so the index can't drift from it; one parse per sessio
 - A channel rule (texting, hosting, recruiting) lives in a personal context doc that loads on mention rather than through a `CLAUDE_*.md` sibling, so naming only the always-loaded files sent its hardening to the wrong place; targeting whichever doc holds the rule also makes a separate personal-doc token unnecessary.
 - A correction I had to make myself is the signal; the token points back at it so the miss gets diagnosed and its rule tightened instead of answered with a clarifying question. A comment after the token points the review straight at the miss, so it needn't dig the correction out of recent turns, and the fork hook hands both over together. The quoted turns spare a fork the slow dig through a transcript that runs to a megabyte; the correction sits in the last turn or two, so three turns cover it with one to spare.
 -
+- One token answers a patch-or-cause question after a proposed fix. "Fix the cause" ties it to "Fix at the source" in the always-loaded `CLAUDE.md`, which "durable" alone might lose to "Prefer robust over brittle".
 - A whitelist edit plus its test run is mechanical and never needs a decision mid-way, so it shouldn't block the conversation it interrupted.
   -
   -
