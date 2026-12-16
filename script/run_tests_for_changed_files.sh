@@ -10,9 +10,9 @@
 #     subject itself, its test, its test cases)
 #   - the suite or its subject names it as a word: its file name (a sourced
 #     script, a test cases file), or for a Python file its bare module name
-# A change to this script or to the git-env wrapper selects every suite.
+# A change to this script or to the test wrapper selects every suite.
 #
-# Run it through script/run_test_without_outer_git_env.sh, which clears the
+# Run it through script/run_test_like_ci.sh, which clears the
 # git variables a commit hook inherits.
 #
 # Usage:
@@ -24,7 +24,7 @@
 set -euo pipefail
 
 runner_path="script/run_tests_for_changed_files.sh"
-wrapper_path="script/run_test_without_outer_git_env.sh"
+wrapper_path="script/run_test_like_ci.sh"
 
 # Print the folder holding the given path, "." for a bare file name. String
 # operations rather than dirname keep the per-suite loops free of forks.

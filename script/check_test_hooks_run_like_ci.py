@@ -3,7 +3,7 @@
 Fails when a pre-commit hook runs a test suite without clearing git's hook variables.
 
 A commit hook inherits `GIT_DIR` and friends, so a suite's scratch `git init`
-can reach the real repo and turn it bare. `script/run_test_without_outer_git_env.sh`
+can reach the real repo and turn it bare. `script/run_test_like_ci.sh`
 clears them, so every hook whose entry runs a `*_test` file or `unittest` has
 to start with it.
 
@@ -11,17 +11,17 @@ Every such hook's `files:` pattern has to match the wrapper too, so a commit
 that edits the wrapper reruns each suite it runs.
 
     Usage:
-        python3 script/check_test_hooks_clear_git_env.py [<config>]
+        python3 script/check_test_hooks_run_like_ci.py [<config>]
 
     Example:
-        python3 script/check_test_hooks_clear_git_env.py .pre-commit-config.yaml
+        python3 script/check_test_hooks_run_like_ci.py .pre-commit-config.yaml
 """
 
 import re
 import sys
 from typing import Any
 
-WRAPPER = "bash script/run_test_without_outer_git_env.sh"
+WRAPPER = "bash script/run_test_like_ci.sh"
 WRAPPER_PATH = WRAPPER.split()[1]
 TEST_ENTRY_PATTERN = re.compile(r"_test\.(py|sh)\b|\bunittest\b")
 

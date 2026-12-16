@@ -4,26 +4,26 @@ repos:
       - id: settings-tests
         name: settings tests
         language: system
-        entry: bash script/run_test_without_outer_git_env.sh python3 ai/files/Users/user/.claude/settings_test.py
+        entry: bash script/run_test_like_ci.sh python3 ai/files/Users/user/.claude/settings_test.py
         # Trigger on every hook file: the suite checks settings against the whole folder,
         # which the changed-file runner can't see by name.
         files: |
           (?x)(
             ^ai/files/Users/user/\.claude/hooks/
-            |^script/run_test_without_outer_git_env\.sh$
+            |^script/run_test_like_ci\.sh$
           )
         pass_filenames: false
 
       - id: git-aliases-commit-diff-tests
         name: git aliases commit diff tests
         language: system
-        entry: bash script/run_test_without_outer_git_env.sh bash tools/version_control/.aliases_commit_diff_test.sh
+        entry: bash script/run_test_like_ci.sh bash tools/version_control/.aliases_commit_diff_test.sh
         # Trigger on the scripts .aliases.sh calls, which the suite never names, so the
         # changed-file runner can't see them.
         files: |
           (?x)(
             ^tools/version_control/(render_word_diff_by_line_pairs|wrap_colored_lines)\.py$
-            |^script/run_test_without_outer_git_env\.sh$
+            |^script/run_test_like_ci\.sh$
           )
         pass_filenames: false
 
@@ -43,29 +43,29 @@ repos:
       - id: changed-file-tests
         name: tests for changed files
         language: system
-        entry: bash script/run_test_without_outer_git_env.sh bash script/run_tests_for_changed_files.sh
+        entry: bash script/run_test_like_ci.sh bash script/run_tests_for_changed_files.sh
         pass_filenames: true
         require_serial: true
 
       - id: remind-style-guide-tests
         name: remind style guide tests
         language: system
-        entry: bash script/run_test_without_outer_git_env.sh bash ai/files/Users/user/.claude/hooks/remind_style_guide_test.sh
+        entry: bash script/run_test_like_ci.sh bash ai/files/Users/user/.claude/hooks/remind_style_guide_test.sh
         # Trigger on every style guide and context doc, which the suite reads as folders,
         # so the changed-file runner can't see them by name.
         files: |
           (?x)(
             ^ai/(contexts/|files/Users/user/\.claude/styles/)
-            |^script/run_test_without_outer_git_env\.sh$
+            |^script/run_test_like_ci\.sh$
           )
         pass_filenames: false
 
-      - id: check-test-hooks-clear-git-env
-        name: test hooks clear git env
+      - id: check-test-hooks-run-like-ci
+        name: test hooks run like CI
         language: python
         additional_dependencies: ["pyyaml==6.0.3"]
-        entry: python script/check_test_hooks_clear_git_env.py
-        files: ^(\.pre-commit-config\.yaml|script/check_test_hooks_clear_git_env\.py)$
+        entry: python script/check_test_hooks_run_like_ci.py
+        files: ^(\.pre-commit-config\.yaml|script/check_test_hooks_run_like_ci\.py)$
         pass_filenames: false
 
       - id: shfmt

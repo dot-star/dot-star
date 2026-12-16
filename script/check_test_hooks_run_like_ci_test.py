@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Tests for check_test_hooks_clear_git_env: which pre-commit hooks must start with the wrapper."""
+"""Tests for check_test_hooks_run_like_ci: which pre-commit hooks must start with the wrapper."""
 
 import unittest
 from typing import Any
 
-from check_test_hooks_clear_git_env import find_test_hooks_skipping_wrapper_edits
-from check_test_hooks_clear_git_env import find_unwrapped_test_hooks
+from check_test_hooks_run_like_ci import find_test_hooks_skipping_wrapper_edits
+from check_test_hooks_run_like_ci import find_unwrapped_test_hooks
 
 
 def local_config(entries: dict[str, str]) -> dict[str, Any]:
@@ -52,17 +52,13 @@ class FindUnwrappedTestHooksTest(unittest.TestCase):
 
     def test_passes_wrapped_suite(self) -> None:
         """Ensure find_unwrapped_test_hooks passes a suite when its entry starts with the wrapper."""
-        config = local_config(
-            entries={"foo-tests": "bash script/run_test_without_outer_git_env.sh bash tools/foo_test.sh"}
-        )
+        config = local_config(entries={"foo-tests": "bash script/run_test_like_ci.sh bash tools/foo_test.sh"})
 
         self.assertEqual(find_unwrapped_test_hooks(config=config), [])
 
     def test_flags_wrapper_named_later_in_entry(self) -> None:
         """Ensure find_unwrapped_test_hooks flags a suite when the wrapper runs after it instead of first."""
-        config = local_config(
-            entries={"foo-tests": "bash tools/foo_test.sh bash script/run_test_without_outer_git_env.sh"}
-        )
+        config = local_config(entries={"foo-tests": "bash tools/foo_test.sh bash script/run_test_like_ci.sh"})
 
         self.assertEqual(find_unwrapped_test_hooks(config=config), ["foo-tests"])
 
@@ -95,7 +91,7 @@ class FindTestHooksSkippingWrapperEditsTest(unittest.TestCase):
         """Ensure find_test_hooks_skipping_wrapper_edits flags a wrapped hook when its files pattern misses the wrapper."""
         hook = {
             "id": "foo-tests",
-            "entry": "bash script/run_test_without_outer_git_env.sh bash tools/foo_test.sh",
+            "entry": "bash script/run_test_like_ci.sh bash tools/foo_test.sh",
             "files": "^tools/foo",
         }
         config = {
@@ -112,8 +108,8 @@ class FindTestHooksSkippingWrapperEditsTest(unittest.TestCase):
         """Ensure find_test_hooks_skipping_wrapper_edits passes a wrapped hook when its files pattern matches the wrapper."""
         hook = {
             "id": "foo-tests",
-            "entry": "bash script/run_test_without_outer_git_env.sh bash tools/foo_test.sh",
-            "files": "(?x)(\n  ^tools/foo\n  |^script/run_test_without_outer_git_env\\.sh$\n)\n",
+            "entry": "bash script/run_test_like_ci.sh bash tools/foo_test.sh",
+            "files": "(?x)(\n  ^tools/foo\n  |^script/run_test_like_ci\\.sh$\n)\n",
         }
         config = {
             "repos": [
@@ -127,9 +123,7 @@ class FindTestHooksSkippingWrapperEditsTest(unittest.TestCase):
 
     def test_passes_wrapped_hook_without_files(self) -> None:
         """Ensure find_test_hooks_skipping_wrapper_edits passes a wrapped hook when it has no files pattern."""
-        config = local_config(
-            entries={"foo-tests": "bash script/run_test_without_outer_git_env.sh bash tools/foo_test.sh"}
-        )
+        config = local_config(entries={"foo-tests": "bash script/run_test_like_ci.sh bash tools/foo_test.sh"})
 
         self.assertEqual(find_test_hooks_skipping_wrapper_edits(config=config), [])
 

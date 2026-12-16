@@ -6,7 +6,7 @@
 #
 # Hide the machine's own git config too, so a suite sees the bare git CI runs.
 #
-# Usage: script/run_test_without_outer_git_env.sh <command> [<arg> ...]
+# Usage: script/run_test_like_ci.sh <command> [<arg> ...]
 
 set -euo pipefail
 

@@ -40,10 +40,10 @@ Compatibility targets: macOS and Ubuntu (`script/post_install.sh` branches on `$
   - settings test suite
   - `shfmt` over shell files
   - tests for changed files (`script/run_tests_for_changed_files.sh`): runs every `*_test.sh` and `*_test.py` a commit's changed files touch, so a new suite needs no entry of its own; a suite keeps its own entry only for a dependency it never names (`settings`, `remind_style_guide`, `git` aliases commit diff)
-  - test hooks clear git env check (`script/check_test_hooks_clear_git_env.py`): every test suite entry starts with the wrapper below and its `files:` pattern matches the wrapper, plus its test suite
+  - test hooks run like CI check (`script/check_test_hooks_run_like_ci.py`): every test suite entry starts with the wrapper below and its `files:` pattern matches the wrapper, plus its test suite
   - `ty` for Python type checking
   - `zizmor` for GitHub Actions security
-- Run every pre-commit test suite entry through `script/run_test_without_outer_git_env.sh`, which clears the `GIT_*` variables a commit hook inherits and hides the machine's own git config, so a suite sees the bare git CI runs.
+- Run every pre-commit test suite entry through `script/run_test_like_ci.sh`, which clears the `GIT_*` variables a commit hook inherits and hides the machine's own git config, so a suite sees the bare git CI runs.
 - Python version: `.python-version` at the repository root is the single source. CI reads it via `actions/setup-python`, and `ty` picks it up through `uv`; `[tool.ty.environment]` in `pyproject.toml` would be overridden by `uv`, so don't set the version there.
 - Run the self-contained automated tests, one per script: `find . -name '*_test.sh' -o -name '*_test.py'` lists them, `bash <path>` or `python <path>` runs one.
 - Reload the shell environment after editing without re-installing: `source ~/.dot-star/bootstrap/.bash_profile`.

@@ -192,8 +192,8 @@ class RunTestsForChangedFilesTest(unittest.TestCase):
         self.assertEqual(self.suites_run(), {"alpha", "aliases_diff", "beta", "gamma", "render"})
 
     def test_selects_every_suite_when_wrapper_changes(self) -> None:
-        """Ensure the runner runs every suite when the git-env wrapper changes."""
-        result = self.run_runner(changed_files=["script/run_test_without_outer_git_env.sh"], flags=[])
+        """Ensure the runner runs every suite when the test wrapper changes."""
+        result = self.run_runner(changed_files=["script/run_test_like_ci.sh"], flags=[])
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.suites_run(), {"alpha", "aliases_diff", "beta", "gamma", "render"})
