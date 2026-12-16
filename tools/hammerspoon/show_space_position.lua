@@ -31,6 +31,7 @@
 -- Pick the session dots' decision style, pending style, focus marker, lineage style and ready fade the same way; each style persists too.
 -- Set how long you must be idle before follow_ready switches Spaces the same way, with follow_idle_seconds.
 -- Hold Option alone with the pointer on the dots to lift them to the screen's middle until you let go, so a click reaches the window they cover.
+-- Option+click a session's dot to bring its parent and forks on the same Space forward with it, minimized ones included, the clicked session's window on top.
 -- Re-place the bars after a display change or a wake, which move the screens without switching Spaces.
 -- Redraw a beat after each Space change too, so bars of a full-screen Space that just closed get deleted.
 
@@ -2659,26 +2660,89 @@ local function shouldFollow(space, now)
     return true
 end
 
+-- Return the ring key of the session `key`'s lineage starts from, following parents up past every fork of a fork.
+function sessionLineage.rootOf(key)
+    local root = key
+    local seen = {}
+    while sessionLineage.parents[root] ~= nil do
+        if seen[root] then
+            -- Stop on a cycle, which stale parent files could leave.
+            break
+        end
+        seen[root] = true
+        root = sessionLineage.parents[root]
+    end
+    return root
+end
+
+-- Return the ring keys of every session in `key`'s lineage: the session it started from and all its forks, `key` included.
+function sessionLineage.familyOf(key)
+    local root = sessionLineage.rootOf(key)
+    local family = { root }
+    for member in pairs(sessionLineage.parents) do
+        if member == root then
+            -- Skip the root, already listed, which only a cycle puts among the forks.
+        elseif sessionLineage.rootOf(member) == root then
+            family[#family + 1] = member
+        end
+    end
+    return family
+end
+
+-- Bring forward the window of every other session in `key`'s lineage on `window`'s Space, unminimizing any that are minimized, then focus `window` so it lands on top.
+-- Leave a relative on another Space alone, since focusing it would switch Spaces away from `window`.
+function WINDOW_DOT.raiseLineage(
+    key,
+    window
+)
+    local windowSpace = WINDOW_DOT.spaceOf(key)
+    for _, member in ipairs(sessionLineage.familyOf(key)) do
+        local memberWindow = nil
+        if sessionWindows[member] ~= nil then
+            memberWindow = rememberedWindows.find(sessionWindows[member])
+        end
+        if member == key then
+            -- Skip the clicked session, focused last so it lands on top.
+        elseif memberWindow == nil then
+            -- Skip a relative whose window is gone or out of reach.
+        elseif WINDOW_DOT.spaceOf(member) ~= windowSpace then
+            -- Skip a relative on another Space.
+        else
+            if memberWindow:isMinimized() then
+                memberWindow:unminimize()
+            end
+            memberWindow:focus()
+        end
+    end
+    window:focus()
+end
+
 -- Switch to `space`, a Space or a window ring's key, by focusing its session's window, falling back to the Space it stands for when it has no session or that window isn't reachable from here.
+-- Raise the rest of that session's lineage with it when `withLineage`.
 local function focusSpace(
     space,
-    windowId
+    windowId,
+    withLineage
 )
     local window = nil
     if windowId ~= nil then
         window = rememberedWindows.find(windowId)
     end
     local fallback = WINDOW_DOT.spaceOf(space)
-    if window then
+    if window == nil then
+        if fallback ~= nil then
+            hs.spaces.gotoSpace(fallback)
+        end
+    elseif withLineage then
+        WINDOW_DOT.raiseLineage(space, window)
+    else
         window:focus()
-    elseif fallback ~= nil then
-        hs.spaces.gotoSpace(fallback)
     end
 end
 
 local function followTo(space, windowId, now)
     lastFollowAt = now
-    focusSpace(space, windowId)
+    focusSpace(space, windowId, false)
 end
 
 -- Follow the newest session that turned ready while you were busy, once you've been idle long enough to arm.
@@ -3600,7 +3664,10 @@ local function handlePageDotsMouse(
         local space = pair.dotSpaces[slot]
         -- Clear the frame first, since leaving the Space can skip the exit event and strand it for your return.
         hoverPageDot(pair, nil)
-        focusSpace(space, sessionWindows[space])
+
+        -- Raise the clicked session's parent and forks with it on Option, the way Option+click raises an app's windows from the Dock.
+        local withLineage = hs.eventtap.checkKeyboardModifiers().alt == true
+        focusSpace(space, sessionWindows[space], withLineage)
     end
 end
 
