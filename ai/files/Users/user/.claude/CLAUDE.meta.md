@@ -246,7 +246,7 @@
 -
   -
   -
-- A word left over after the match is the cheapest clue a request carries. Reinterpreting it to fit the first candidate in view throws that clue away and builds a whole answer on the wrong project, while one search across the named repos costs a single tool call.
+- A word left over after the match is the cheapest clue a request carries. Reinterpreting it to fit the first candidate in view throws that clue away and builds a whole answer on the wrong project, while one search across the listed places costs a single tool call. An empty search is the same signal as a misfit: the term names something real outside the files searched. The places live in a personal doc because they name personal repos this public file can't; the rule still reads whole without that doc. A nickname rarely matches the code's own name, so the stem and the noun find it where the whole phrase can't.
 
 ## Output
 
