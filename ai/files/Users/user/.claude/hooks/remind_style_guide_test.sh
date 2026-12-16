@@ -103,6 +103,7 @@ run_case Write /repo/new.md file-naming-style.md
 echo ""
 echo "== Reminder asks for a trim on docs loaded into context =="
 run_case Edit /repo/CLAUDE.md "trim it"
+run_case Edit /home/.claude/CLAUDE.user.md "trim it"
 run_case Edit /home/.claude/CLAUDE_extra.md "trim it"
 run_case Edit /repo/ai/contexts/shorthand.md "trim it"
 run_case Edit /home/.claude/projects/repo/memory/feedback_foo.md "trim it"

@@ -43,7 +43,7 @@ esac
 
 # Ask for a trim pass on docs loaded into context, where every word costs every session.
 case "${file_path}" in
-CLAUDE.md | */CLAUDE.md | */CLAUDE_*.md | */ai/contexts/*.md | */.claude/projects/*/memory/*.md | */skills/*/SKILL.md)
+CLAUDE.md | */CLAUDE.md | */CLAUDE.user.md | */CLAUDE_*.md | */ai/contexts/*.md | */.claude/projects/*/memory/*.md | */skills/*/SKILL.md)
     trim_reminder="After this edit lands, re-read what it added to ${file_path} and trim it: cut every word whose loss keeps the meaning. Keep a reason or edge case only when a reader with the instruction alone would break or misapply it."
     ;;
 esac

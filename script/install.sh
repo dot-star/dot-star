@@ -208,7 +208,10 @@ bt_push "claude config + dirs"
 # Install Claude Code settings.
 mkdir -p "${HOME}/.claude"
 ensure_symlink "${DOT_STAR}/ai/files/Users/user/.claude/settings.json" "${HOME}/.claude/settings.json"
-ensure_symlink "${DOT_STAR}/ai/files/Users/user/.claude/CLAUDE.md" "${HOME}/.claude/CLAUDE.md"
+
+# Name the repo copy anything but CLAUDE.md, the name Claude Code loads as nested memory.
+# Avoid a second load whenever Claude reads a file beside the repo copy.
+ensure_symlink "${DOT_STAR}/ai/files/Users/user/.claude/CLAUDE.user.md" "${HOME}/.claude/CLAUDE.md"
 
 # Symlink each CLAUDE_*.md supplemental into ~/.claude/ so the
 # load_claude_md_supplementals.sh SessionStart hook picks it up. Unlike

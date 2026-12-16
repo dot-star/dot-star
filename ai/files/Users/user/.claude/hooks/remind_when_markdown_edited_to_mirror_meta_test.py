@@ -174,13 +174,15 @@ class PairPathsTest(unittest.TestCase):
     def test_pairs_doc_with_meta(self) -> None:
         """Ensure pair_paths returns the meta beside the doc when the doc was edited."""
         self.assertEqual(
-            pair_paths("/home/.claude/CLAUDE.md"), ("/home/.claude/CLAUDE.md", "/home/.claude/CLAUDE.meta.md")
+            pair_paths("/home/.claude/CLAUDE.user.md"),
+            ("/home/.claude/CLAUDE.user.md", "/home/.claude/CLAUDE.user.meta.md"),
         )
 
     def test_pairs_meta_with_doc(self) -> None:
         """Ensure pair_paths returns the same pair when the meta was edited."""
         self.assertEqual(
-            pair_paths("/home/.claude/CLAUDE.meta.md"), ("/home/.claude/CLAUDE.md", "/home/.claude/CLAUDE.meta.md")
+            pair_paths("/home/.claude/CLAUDE.user.meta.md"),
+            ("/home/.claude/CLAUDE.user.md", "/home/.claude/CLAUDE.user.meta.md"),
         )
 
     def test_skips_non_markdown(self) -> None:
@@ -190,7 +192,7 @@ class PairPathsTest(unittest.TestCase):
     def test_pairs_instruction_docs(self) -> None:
         """Ensure pair_paths returns a pair for each instruction doc location."""
         for path in (
-            "/home/.claude/CLAUDE.md",
+            "/home/.claude/CLAUDE.user.md",
             "/home/.claude/CLAUDE_foo.md",
             "/home/.claude/skills/foo/SKILL.md",
             "/home/.claude/styles/shell-style.md",
@@ -202,6 +204,7 @@ class PairPathsTest(unittest.TestCase):
     def test_skips_other_markdown(self) -> None:
         """Ensure pair_paths returns None for markdown outside the instruction docs."""
         for path in (
+            "/home/.claude/CLAUDE.md",
             "/home/.claude/agents/foo.md",
             "/home/.claude/commands/commit.md",
             "/home/.claude/plans/some-plan.md",

@@ -52,7 +52,7 @@ CREDIT_PATTERNS = (
 # Match only the instruction docs the rule covers, so another repo's markdown and
 # a directory that loads every `.md` it holds (`commands/`, `agents/`) never get a companion.
 INSTRUCTION_DOC_PATTERNS = (
-    "*/.claude/CLAUDE.md",
+    "*/.claude/CLAUDE.user.md",
     "*/.claude/CLAUDE_*.md",
     "*/.claude/skills/*/SKILL.md",
     "*/.claude/styles/*.md",
@@ -65,7 +65,7 @@ def is_instruction_doc(path: str) -> bool:
     Returns whether a markdown file is one of the instruction docs the rule covers.
 
     :param path: Absolute path of the markdown file (e.g. `/repo/ai/contexts/code-style.md`).
-    :return: True for the user-global `CLAUDE.md`, `CLAUDE_*.md` supplementals,
+    :return: True for the user-global `CLAUDE.user.md`, `CLAUDE_*.md` supplementals,
         skills, style guides and context docs.
     """
     for pattern in INSTRUCTION_DOC_PATTERNS:

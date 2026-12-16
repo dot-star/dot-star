@@ -7,7 +7,7 @@
 
 
 -
--
+- The repo copy can't be named `CLAUDE.md`: Claude Code loads any `CLAUDE.md` it finds beside a file it reads as nested memory, so every read under `ai/files/Users/user/.claude/` would load the global memory a second time. `~/.claude/CLAUDE.md` keeps the name Claude Code looks for.
 
 
 
