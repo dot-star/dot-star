@@ -373,6 +373,7 @@ mkdir -p "${HOME}/.hammerspoon"
 setup_bootstrap "${HOME}/.hammerspoon/init.lua" "package.path = os.getenv('HOME') .. '/.dot-star/tools/hammerspoon/?.lua;' .. package.path
 -- Open the port the hs command-line client talks to ahead of the modules, so one that errors on load can't keep the Claude window hooks from running Lua through it.
 require('hs.ipc')
+require('mirror_console_only_to_asking_cli_clients')
 -- Start the reload watcher ahead of the modules too, so saving the fix for one that errors on load still reloads.
 require('reload_on_config_change')
 require('add_application_open_hotkeys')
