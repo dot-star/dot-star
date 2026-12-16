@@ -6,6 +6,9 @@
 #
 # Hide the machine's own git config too, so a suite sees the bare git CI runs.
 #
+# Point HOME at an empty folder too, so a suite that reads the machine's own
+# dotfiles fails here instead of passing locally and failing on the runner.
+#
 # Usage: script/run_test_like_ci.sh <command> [<arg> ...]
 
 set -euo pipefail
@@ -24,4 +27,8 @@ export GIT_CONFIG_COUNT=1
 export GIT_CONFIG_KEY_0="user.useConfigOnly"
 export GIT_CONFIG_VALUE_0="true"
 
-exec "$@"
+empty_home="$(mktemp -d)"
+trap 'rm -rf "${empty_home}"' EXIT
+export HOME="${empty_home}"
+
+"$@"

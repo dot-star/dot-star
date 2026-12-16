@@ -43,7 +43,7 @@
   - Matching the wrapper in `files:` makes a wrapper edit rerun every suite it runs; without it, a wrapper change that breaks a suite passes every commit and only fails in CI.
   -
   -
-- A suite's scratch `git -C <dir> init` follows an inherited `GIT_DIR` to the real repo and can flip it to bare, which breaks every command in the main checkout. A suite that leans on the machine's global identity passes locally and fails on the runner, which has none.
+- A suite's scratch `git -C <dir> init` follows an inherited `GIT_DIR` to the real repo and can flip it to bare, which breaks every command in the main checkout. A suite that leans on the machine's global identity passes locally and fails on the runner, which has none. A suite that reads the machine's own dotfiles (`~/.dot-star`, `~/.claude`) fails the same way, since the runner has neither.
 -
 -
 -

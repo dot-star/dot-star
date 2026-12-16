@@ -43,7 +43,7 @@ Compatibility targets: macOS and Ubuntu (`script/post_install.sh` branches on `$
   - test hooks run like CI check (`script/check_test_hooks_run_like_ci.py`): every test suite entry starts with the wrapper below and its `files:` pattern matches the wrapper, plus its test suite
   - `ty` for Python type checking
   - `zizmor` for GitHub Actions security
-- Run every pre-commit test suite entry through `script/run_test_like_ci.sh`, which clears the `GIT_*` variables a commit hook inherits and hides the machine's own git config, so a suite sees the bare git CI runs.
+- Run every pre-commit test suite entry through `script/run_test_like_ci.sh`, which clears the `GIT_*` variables a commit hook inherits, hides the machine's own git config and points `HOME` at an empty folder, so a suite sees the bare machine CI runs.
 - Python version: `.python-version` at the repository root is the single source. CI reads it via `actions/setup-python`, and `ty` picks it up through `uv`; `[tool.ty.environment]` in `pyproject.toml` would be overridden by `uv`, so don't set the version there.
 - Run the self-contained automated tests, one per script: `find . -name '*_test.sh' -o -name '*_test.py'` lists them, `bash <path>` or `python <path>` runs one.
 - Reload the shell environment after editing without re-installing: `source ~/.dot-star/bootstrap/.bash_profile`.
