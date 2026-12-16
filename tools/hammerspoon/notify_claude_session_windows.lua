@@ -6,6 +6,9 @@ local claudeSessionNotifications = {}
 
 local TAG_PREFIX = 'claude-session:'
 
+-- Withdraw a notice nobody acted on: long enough to outlast a meeting or lunch away from the desk, short enough that a session abandoned today is gone by tomorrow.
+local WITHDRAW_AFTER_SECONDS = 4 * 60 * 60
+
 -- Focus the window, falling back to activating its app when the window is gone or sits in a background tab.
 function claudeSessionNotifications.raise(windowId, bundleId)
     local window = rememberedWindows.find(windowId)
@@ -52,7 +55,7 @@ function claudeSessionNotifications.withdraw(windowId, bundleId)
     return 'notification withdrawn for window ' .. windowId
 end
 
--- Replace the window's notification with a new one that stays in Notification Center until clicked.
+-- Replace the window's notification with a new one that stays in Notification Center until clicked, the next prompt or the backstop.
 function claudeSessionNotifications.post(windowId, bundleId, title, message)
     local tag = tagFor(windowId, bundleId)
     claudeSessionNotifications.withdraw(windowId, bundleId)
@@ -60,8 +63,8 @@ function claudeSessionNotifications.post(windowId, bundleId, title, message)
     hs.notify.new(tag, {
         title = title,
         informativeText = message,
-        -- Keep it until clicked; hs.notify withdraws it after 5 seconds by default.
-        withdrawAfter = 0,
+        -- Outlast hs.notify's 5-second default, which withdraws it before you look.
+        withdrawAfter = WITHDRAW_AFTER_SECONDS,
     }):send()
     return 'notification dispatched for window ' .. windowId .. '; if invisible, allow Hammerspoon in System Settings > Notifications'
 end
