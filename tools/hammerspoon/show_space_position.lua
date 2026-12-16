@@ -4,7 +4,7 @@
 --   Add a thin band along the bottom edge of every full-screen Space in that Space's strip color (bottom_bar, needs edge_bars).
 --   Add a matching band along the top edge of every full-screen Space (top_bar, needs edge_bars).
 --   Paint each Space's bars the next color in a cycle rather than one shared color (cycle_colors, needs edge_bars).
---   Add a row of dots in the title bar's upper-right corner of every full-screen Space, the focused Space filled; click a dot to jump to its Space (page_dots, needs edge_bars).
+--   Add a row of dots in the title bar's upper-right corner of every full-screen Space, the focused Space filled; click a dot to jump to its Space; also called paginated dots or Space dots (page_dots, needs edge_bars).
 --   Show the dots on a desktop too, centered in the menu bar, centered along the bottom edge or placed as on a full-screen Space, left of the clock in the corner (desktop_dots, needs page_dots).
 --   Move the dots on a full-screen Space to the title bar's upper-left corner or centered along the bottom edge, leaving the upper right to the clock (page_dots_side, needs page_dots).
 --   Size the centered desktop dots small, shrunk to fit the menu bar, or full, the size a full-screen Space shows (desktop_dots_size, needs desktop_dots).
