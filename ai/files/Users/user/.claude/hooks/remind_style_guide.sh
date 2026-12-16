@@ -7,17 +7,19 @@
 
 set -u
 
-# Slurp stdin once; a second `jq` reading the pipe would get an empty payload.
-input=$(cat)
-
-file_path=$(printf '%s' "${input}" |
-    command jq --raw-output '.tool_input.file_path // empty')
+file_path=""
+tool_name=""
+{
+    IFS= read -r -d '' file_path
+    IFS= read -r -d '' tool_name
+} < <(
+    command jq \
+        --raw-output0 \
+        '.tool_input.file_path // "", .tool_name // ""'
+)
 if [ -z "${file_path}" ]; then
     exit 0
 fi
-
-tool_name=$(printf '%s' "${input}" |
-    command jq --raw-output '.tool_name // empty')
 
 guides=()
 context_docs=()
