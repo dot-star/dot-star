@@ -40,7 +40,9 @@ case "${file_path}" in
     ;;
 esac
 
-code_style_doc="${HOME}/.dot-star/ai/contexts/code-style.md"
+# Resolve the doc beside this checkout's hook, so a test run reads the copy it ships with.
+hook_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+code_style_doc="${hook_dir}/../../../../../contexts/code-style.md"
 code_style_read_marker="/tmp/claude/style_guide_reads/${session_id}"
 
 needs_code_style_read() {
