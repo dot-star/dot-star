@@ -8,7 +8,10 @@
   -
   -
   -
--
+- A loop puts each step on its own line; a comprehension packs them into one expression the reader has to unpack, and a conditional one hides its branch. No exception clause: "when the loop makes the intent obvious" let any comprehension pass, since every writer finds their own one-liner obvious.
+  - One loop states the iteration once and keeps each item's work for every collection side by side.
+  -
+  -
 -
 -
   -

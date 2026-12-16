@@ -8,7 +8,10 @@ Loaded on demand: the Writing style section of `~/.claude/CLAUDE.md` points here
   - Fail: `if record is not None and record.owner not in (None, caller): return None` then `return record`
   - Pass: `if record is None:` / `return None`, `elif record.owner is None:` / `return record`, `elif record.owner == caller:` / `return record`, then a bare `return None` for the rest
   - Write the chain on the first draft, never as a follow-up split after review; a condition that needs a comment to say which cases it covers is the tell.
-- Prefer the most explicit form when it reads more plainly: an explicit `for` loop with an inner `if` and early `return` beats a compact `any(... for ...)` / comprehension when the loop makes the intent obvious. Readability over conciseness.
+- Write an explicit `for` loop, never a comprehension or a compact `any(... for ...)` / `all(... for ...)`: append inside the loop and branch with an inner `if` and early `return`.
+  - Fill every collection that walks the same input in one loop, rather than one comprehension per collection.
+  - Fail: `labels = {key: ("" if key in blank_keys else value) for key, value in rows.items()}`
+  - Pass: `labels = {}`, then `for key, value in rows.items():`, then `if key in blank_keys:` / `labels[key] = ""`, `else:` / `labels[key] = value`
 - Prefer spelling out the cases over a regex group when they're few and known: `deploy`, `deployed`, `deploying`, not `deploy(ed|ing)?`. A group or alternation packs several cases into one expression that's harder to read, diff, and reason about; reach for it only when the alternatives are open-ended or too many to enumerate.
 - Make every concrete subclass state its own answer for a base-class hook; never let one inherit a silent no-op default. A subclass that never addresses the hook otherwise behaves as if it had chosen the default, with nothing marking the omission.
   - Raise `NotImplementedError` (or the language's equivalent) in the base, so a missing override fails loudly at the call site instead of quietly doing nothing.
