@@ -13,6 +13,8 @@
 
 
 
+Whoever picks the task up months later redoes the counts and the plan against the code as it stands then, so a banked copy only goes stale and buries the idea under detail. An entry built from an earlier, fuller turn also overrides the user's own trim.
+
 
 
 
