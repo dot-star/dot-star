@@ -1,11 +1,12 @@
----
-name: trust-audit
-description: Re-run the trust-pyramid audit of the Claude Code setup over only what changed since the last run, ranking each new or edited prose rule (CLAUDE.md, supplementals, context docs, style guides, skills, memories) by whether a hook, lint, test, script or config entry could check it instead. Writes the table to a file, flags memories that duplicate a doc or came from a finished thread as prune candidates, then asks which items to build. TRIGGER when the user invokes `/trust-audit` or asks to re-audit, refresh or diff the trust audit. SKIP when the user wants a single memory promoted (that is `codify`) or asks about one rule.
----
-
 # Trust audit
 
-Trust a check over a sentence: a rule a machine can verify belongs in a hook, lint, test, script or config entry, and the prose behind it goes once the check lands. Judgment and tone stay prose. This skill repeats the audit over only what moved since its last run, so each pass costs the size of the diff rather than the size of the setup.
+<!-- claude-mention:
+    trust[- ]audit
+-->
+
+Loaded on demand: the `claude-mention` marker above injects this path when a prompt asks to run, re-run, refresh or diff the trust audit. Leave a single memory to promote to the `codify` skill and a question about one rule to a plain answer.
+
+Trust a check over a sentence: a rule a machine can verify belongs in a hook, lint, test, script or config entry, and the prose behind it goes once the check lands. Judgment and tone stay prose. This doc repeats the audit over only what moved since its last run, so each pass costs the size of the diff rather than the size of the setup.
 
 ## Ground rules
 

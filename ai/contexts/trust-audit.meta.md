@@ -1,9 +1,10 @@
-
-
-
-
-
 #
+
+
+Matches both the plain phrase and the old `/trust-audit` slash-command spelling.
+
+
+A mention pointer replaces the skill trigger, so the audit costs nothing in sessions that never run it.
 
 The principle leads so a reader knows why a rule moves before reading how; the diff-only pass keeps a re-run cheap enough to do often.
 
