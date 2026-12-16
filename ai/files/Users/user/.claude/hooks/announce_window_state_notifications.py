@@ -23,7 +23,9 @@ def withdraw_notification(session: Session) -> None:
 
     Skips the Hammerspoon call unless a notification was posted, since the
     state changes on every turn. An `osascript` notification can't be
-    withdrawn, so a Terminal.app session never records one.
+    withdrawn, so a Terminal.app session never records one. A withdraw
+    Hammerspoon never answered keeps its marker, so the next state change
+    retries it.
 
     :param session: Claude session whose notification to withdraw.
     """
@@ -32,10 +34,10 @@ def withdraw_notification(session: Session) -> None:
     if not marker.exists():
         return
 
-    marker.unlink(missing_ok=True)
     window = recorded_window(session=session)
 
     if window is None:
+        marker.unlink(missing_ok=True)
         return
 
     outcome = run_hammerspoon(
@@ -46,8 +48,11 @@ def withdraw_notification(session: Session) -> None:
         session=session,
     )
 
-    if outcome:
-        log(outcome)
+    if outcome is None:
+        return
+
+    marker.unlink(missing_ok=True)
+    log(outcome)
 
 
 def post_osascript_notification(
