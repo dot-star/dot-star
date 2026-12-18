@@ -22,7 +22,8 @@ fi
 
 source "${SCRIPT_DIR}/claude_session_dir.inc.sh"
 
-session_id="12345678-90ab-cdef-1234-567890abcdef"
+# Key the session id on this run's process ID, so a suite running alongside can't delete its session dir.
+session_id="fo$(printf '%05d' "$(($$ % 100000))")-0000-0000-0000-000000000000"
 
 # Create the session dir the hook saves fork tasks in, so a fork case gets as far as the terminal check.
 session_dir=$(claude_session_dir "${session_id}")

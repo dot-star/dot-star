@@ -81,8 +81,9 @@ git -C "${repo}" worktree add \
     -b "worktree-feature" \
     "${worktree}"
 
-first_session="12345678-90ab-cdef-1234-567890abcdef"
-second_session="23456789-0abc-def1-2345-67890abcdef1"
+# Key the session ids on this run's process ID, so cleanup can't delete a session dir another suite is using.
+first_session="la$(printf '%05d' "$(($$ % 100000))")-0000-0000-0000-000000000000"
+second_session="lb$(printf '%05d' "$(($$ % 100000))")-0000-0000-0000-000000000000"
 first_dir=$(claude_session_dir "${first_session}")
 second_dir=$(claude_session_dir "${second_session}")
 session_dirs+=("${first_dir}" "${second_dir}")
