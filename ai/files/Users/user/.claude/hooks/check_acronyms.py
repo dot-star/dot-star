@@ -50,6 +50,7 @@ WHITELIST = {
     "CPU",
     "CSS",
     "CSV",
+    "CVE",
     "CWS",
     "DM",
     "DNS",
