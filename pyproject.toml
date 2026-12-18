@@ -86,15 +86,9 @@ extend-ignore = [
 # Give each imported name its own line, so adding or dropping one touches one line.
 force-single-line = true
 
-[tool.pyright]
-# Leave type checking to ty; run pyright only for the rules ty lacks.
-typeCheckingMode = "off"
+[tool.ty.rules]
 # Reject a bare `dict` or `list`, which strict Pylance reads as `dict[Unknown, Unknown]`.
-reportMissingTypeArgument = "error"
-# Skip the worktree checkouts, which each hold a full copy of the tree.
-exclude = [
-    ".claude",
-]
+missing-type-argument = "error"
 
 [tool.ty.src]
 # Skip the worktree checkouts, which each hold a full copy of the tree.

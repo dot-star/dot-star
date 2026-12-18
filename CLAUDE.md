@@ -34,14 +34,13 @@ Compatibility targets: macOS and Ubuntu (`script/post_install.sh` branches on `$
   - commit identity test suite (`tools/version_control/check_commit_identity_is_real_test.sh`); the check itself blocks a test identity (`test` in the name, an `example.com` email) in every repo through the global `pre-commit` hook `script/post_install.sh` sets
   - doc pointers check (`script/check_doc_pointers_resolve.sh`): every on-demand doc a tracked markdown file points at exists
   - `git` aliases commit diff test suite (`tools/version_control/.aliases_commit_diff_test.sh`), for the scripts `.aliases.sh` calls that the suite never names
-  - `pyright` for the one rule `ty` lacks: reject bare generics (`dict`, `list`) that strict Pylance flags
   - `remind_style_guide` hook test suite
   - `ruff-check` over Python
   - settings test suite
   - `shfmt` over shell files
   - tests for changed files (`script/run_tests_for_changed_files.sh`): runs every `*_test.sh` and `*_test.py` a commit's changed files touch, so a new suite needs no entry of its own; a suite keeps its own entry only for a dependency it never names (`settings`, `remind_style_guide`, `git` aliases commit diff)
   - test hooks run like CI check (`script/check_test_hooks_run_like_ci.py`): every test suite entry starts with the wrapper below and its `files:` pattern matches the wrapper, plus its test suite
-  - `ty` for Python type checking
+  - `ty` for Python type checking, bare generics (`dict`, `list`) included
   - `zizmor` for GitHub Actions security
 - Run every pre-commit test suite entry through `script/run_test_like_ci.sh`, which clears the `GIT_*` variables a commit hook inherits, hides the machine's own git config and points `HOME` at an empty folder, so a suite sees the bare machine CI runs.
 - Python version: `.python-version` at the repository root is the single source. CI reads it via `actions/setup-python`, and `ty` picks it up through `uv`; `[tool.ty.environment]` in `pyproject.toml` would be overridden by `uv`, so don't set the version there.

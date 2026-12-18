@@ -38,7 +38,6 @@
   -
   -
   -
-  -
   - One entry replaces an entry per suite, which every new suite had to remember to add; about half never got one. A changed file selects a suite when it sits in the suite's folder named for its subject, or when the suite or its subject names it (its file name, or a Python module's bare name), which picks up shared includes and imports in any folder.
   - Matching the wrapper in `files:` makes a wrapper edit rerun every suite it runs; without it, a wrapper change that breaks a suite passes every commit and only fails in CI.
   -
