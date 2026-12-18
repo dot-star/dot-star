@@ -19,6 +19,8 @@ Match a heading case-insensitively (`# todo`, `## TODO`, `## Todo`) and append t
 - Give the reader enough context to recognize the task: the file, what "it" refers to.
 - Leave out the counts, methods or research worked out along the way.
 - Keep only evidence the reader can't gather again: a one-time observation (the date a storm was missed), never a measurement they can rerun.
+- Keep a decision already made, as the decision alone: a path ruled out, a comparison settled by eye, a fix switched off and why.
+- Keep the condition that makes the task done, or worth doing at all.
 - Apply this when banking a new entry; trimming an existing one is its own change.
 
 **Keep the head line short and put the detail beneath it**, so each change touches one short line in the diff. The head line names the task and carries any checkbox; context, steps and findings go on indented lines below it, ahead of the labels (see the example below). Give a rechecked fact (a version, a disk reading, a `seen` date) its own line.
