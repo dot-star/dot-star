@@ -274,8 +274,12 @@ def reset_background_osc(tty: str) -> None:
     write_osc(tty, "\033]111\a", "reset background")
 
 
-def on_session_start(event: dict) -> None:
-    """Derive this session's color, save the tab's current look, and apply it."""
+def on_session_start(event: dict[str, Any]) -> None:
+    """
+    Derive this session's color, save the tab's current look, and apply it.
+
+    :param event: SessionStart hook payload, parsed JSON of any shape (e.g. {"session_id": "..."}).
+    """
     modes = selected_modes()
 
     if not modes:
@@ -336,8 +340,12 @@ def on_session_start(event: dict) -> None:
     log(f"SessionStart: {state}")
 
 
-def on_session_end(event: dict) -> None:
-    """Put back the tab's look saved at SessionStart."""
+def on_session_end(event: dict[str, Any]) -> None:
+    """
+    Put back the tab's look saved at SessionStart.
+
+    :param event: SessionEnd hook payload, parsed JSON of any shape (e.g. {"reason": "exit"}).
+    """
     path = state_file(event.get("session_id", ""))
 
     if path is None or not path.exists():
@@ -367,7 +375,7 @@ def main() -> None:
     event_name = sys.argv[1] if len(sys.argv) > 1 else ""
 
     try:
-        event = json.load(sys.stdin)
+        event: dict[str, Any] = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
         event = {}
 

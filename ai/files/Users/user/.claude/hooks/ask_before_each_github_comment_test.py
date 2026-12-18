@@ -24,7 +24,7 @@ class DecideTest(unittest.TestCase):
     def decide_output(
         self,
         command: str,
-    ) -> dict:
+    ) -> dict[str, dict[str, str]]:
         """
         Returns the decision for a command, failing the test when there is none.
 

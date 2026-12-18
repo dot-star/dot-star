@@ -303,7 +303,7 @@ def describe_post(tokens: list[str]) -> str | None:
 def build_decision(
     decision: str,
     reason: str,
-) -> dict:
+) -> dict[str, dict[str, str]]:
     """
     Builds the hook output carrying a permission decision.
 
@@ -320,7 +320,7 @@ def build_decision(
     }
 
 
-def decide(command: str) -> dict | None:
+def decide(command: str) -> dict[str, dict[str, str]] | None:
     """
     Decides how a Bash command that may post GitHub comments gets approved.
 

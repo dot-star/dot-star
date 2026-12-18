@@ -73,7 +73,7 @@ def find_hidden_character(command: str) -> tuple[int, str] | None:
 def build_deny(
     index: int,
     character: str,
-) -> dict:
+) -> dict[str, dict[str, str]]:
     """
     Builds the deny decision naming the offending character and where it sits.
 

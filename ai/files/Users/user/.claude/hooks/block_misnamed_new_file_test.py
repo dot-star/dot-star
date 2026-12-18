@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from typing import Any
 
 from block_misnamed_new_file import find_name_problems
 from block_misnamed_new_file import leads_with_test
@@ -20,8 +21,13 @@ from block_misnamed_new_file import suggest_name
 HOOK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "block_misnamed_new_file.py")
 
 
-def run_hook(payload: dict) -> str:
-    """Run the hook with a payload on stdin and return what it prints."""
+def run_hook(payload: dict[str, Any]) -> str:
+    """
+    Run the hook with a payload on stdin and return what it prints.
+
+    :param payload: Hook payload, any JSON the hook reads from stdin (e.g. {"tool_name": "Write"}).
+    :return: Text the hook printed to stdout.
+    """
     result = subprocess.run(
         [sys.executable, HOOK_PATH],
         input=json.dumps(payload),
