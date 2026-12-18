@@ -13,7 +13,11 @@ Match a heading case-insensitively (`# todo`, `## TODO`, `## Todo`) and append t
 
 **What each entry carries:** one entry per loose end, shaped like the entries already in that section (bullet marker, sentence vs. fragment), leading with an action verb per the TODO rule in Writing style. Spell out the context the chat message carried implicitly (`file_path:line_number`, what's wrong, what "it" refers to), since the reader picking this up months later has none of this session.
 
-**Bank the idea, never the plan:** a todo holds the idea and the details belong to whoever picks it up. Keep the entry at the level of the point being banked (the latest wording the conversation settled on, when it got trimmed). Context means what the reader needs to recognize the task (the file, what "it" refers to), never the counts, methods or research worked out along the way.
+**Bank the idea, never the plan:** a todo holds the idea and the details belong to whoever picks it up.
+
+- Keep the entry at the level of the point being banked: the latest wording the conversation settled on, when it got trimmed.
+- Give the reader enough context to recognize the task: the file, what "it" refers to.
+- Leave out the counts, methods or research worked out along the way.
 
 **Keep the head line short and put the detail beneath it**, so each change touches one short line in the diff. The head line names the task and carries any checkbox; context, steps and findings go on indented lines below it, ahead of the labels (see the example below). Give a rechecked fact (a version, a disk reading, a `seen` date) its own line.
 
