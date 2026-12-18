@@ -108,7 +108,8 @@ stop_was_blocked() {
 close_session() {
     # Wait out the parallel Stop hooks, then keep the session and its mark when
     # one blocked this stop, so the close lands on the stop that ends the turn.
-    sleep 1
+    # Let the test suite shorten the wait through EXIT_SESSION_CLOSE_DELAY_SECONDS.
+    sleep "${EXIT_SESSION_CLOSE_DELAY_SECONDS:-1}"
     if stop_was_blocked; then
         return 0
     fi

@@ -20,6 +20,10 @@ OPEN_TURN="/tmp/claude/open_turns/${SESSION_ID}"
 LAST_MESSAGE="Pick a subject: 1. Fix foo ✓"
 export CLAUDE_RUN_CLOSE_REQUESTED_MARKER="${SANDBOX}/close_requested"
 
+# Skip the hook's wait for sibling Stop hooks, so the stand-in claude only
+# has to outlive the kill itself. Each case writes any block before it runs.
+export EXIT_SESSION_CLOSE_DELAY_SECONDS=0
+
 # Stub the Space hop under a sandboxed HOME, so a run records any hop instead
 # of moving the real screen.
 HOP_RECORD="${SANDBOX}/hopped"
@@ -106,7 +110,7 @@ assert_exit() {
 
     # Silence bash's "Terminated" notice for the signaled case.
     {
-        "${FAKE_CLAUDE}" -c 'bash "$1" <<<"$2"; sleep 3' _ "${HOOK}" "${input}"
+        "${FAKE_CLAUDE}" -c 'bash "$1" <<<"$2"; sleep 1' _ "${HOOK}" "${input}"
     } 2>/dev/null
     local status=$?
 
@@ -267,7 +271,7 @@ assert_ship_check() {
     local output
     output="$(
         GH_STUB_REQUIRES_PR="${requires_pr}" \
-            "${FAKE_CLAUDE}" -c 'bash "$1" <<<"$2"; sleep 3' _ "${HOOK}" "${input}" 2>/dev/null
+            "${FAKE_CLAUDE}" -c 'bash "$1" <<<"$2"; sleep 1' _ "${HOOK}" "${input}" 2>/dev/null
     )"
     local status=$?
 
