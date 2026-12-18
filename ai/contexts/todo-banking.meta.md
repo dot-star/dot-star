@@ -18,6 +18,8 @@ Whoever picks the task up months later redoes the counts and the plan against th
 - An entry built from an earlier, fuller turn overrides the user's own trim.
 - 
 - 
+- A one-time observation is the one detail no later reader can rerun, so dropping it loses it for good.
+- A rewrite of existing entries deletes detail stored nowhere else, so it needs its own review rather than riding along with a new bank.
 
 
 
