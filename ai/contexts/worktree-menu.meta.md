@@ -40,6 +40,7 @@
        - The `[cu]` rule sat only in the drafts section and the series example, so a menu that passed every other sub-check here still shipped without it; the user then had to know the token existed to type it.
        - Menu drafts are written straight into chat, so the style guide's `Write`/`Edit` reminder hook never fires for them and its rules went unread; the diff-carried value is the cut that slipped through (a retention number and the setting's own name landed in drafts while the diff already showed both). It slipped again while the check was a question, answered from memory without opening the guide; the read is now the step and the digit scan tests the draft itself.
     8.
+       - The staging rule carries the hook run, but only this list gets run against the menu in hand.
     9.
        -
          -
@@ -78,6 +79,8 @@
 
 
   -
+  - A hook that blocks the commit after the user picked a subject costs a round trip and the fix changes a file the user already reviewed under that subject; running the hooks first moves the failure ahead of the menu, where fixing it costs nothing. A YAML parse once passed as the only check on a new workflow file and the repo's zizmor hook then blocked the picked commit with six findings. A repo doc had listed one formatter as the only hook while the config ran linters, a type checker and a workflow audit too, so the summary read as the whole set.
+    - Per the report-the-surprise principle, a clean pass stays silent; a rewrite changes the file the user is about to commit, so it gets named.
   -
   -
   -

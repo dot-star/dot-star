@@ -40,6 +40,7 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
        - The 💾 commit row's last row is **`[cu]`**, and each stand-in ends in `or [pu]`, per the `[cu]` rule below.
        - Read `~/.claude/styles/commit-message-style.md` this turn before drafting, never from memory, then scan each draft for a digit or a literal value the diff already shows; cut every hit.
     8. Is the change the drafts describe staged? Every `[cN]` tree needs its paths in the index before the menu renders, per the staging rule below; a menu with drafts over an unstaged change sends the user back to asking for the staging before they can judge the subjects.
+       - Did the repo's commit hooks pass over those paths, per the staging rule below?
     9. Would a behavior-preserving restructure of a touched line shrink this diff? Read the staged diff's deleted lines: a long paragraph replaced by a copy of itself with one clause changed is the tell, since the reviewer sees a rewrite where the intent is one sentence.
        - **Split first, unasked:** catch it before editing when the plan already shows one clause changing inside a dense paragraph.
          - Caught only at the menu, set the change aside, restore the file, apply just the restructure (bullets, or an extracted helper) and stage it, then reapply the change on top in the working tree before rendering.
@@ -78,6 +79,8 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
   **Stage the change before rendering its drafts.** A subject is judged against the diff it describes, so the diff has to be one command away while the drafts are on screen: once the paths are in the index, a bare `d` in another terminal shows `git diff --cached` (`rc_diff` prefers the staged diff when one exists) and `s` lists the staged files, which is exactly what the picked draft would commit.
 
   - Whenever a menu carries a `[cN]` tree, run `git add -- <path> [<path> ...]` over the paths this session edited first, under the same explicit-path and `git status --porcelain` checks the staging rule in Shell commands sets.
+  - Run the repo's commit hooks over those paths before rendering: `pre-commit run --files <path> [<path> ...]` wherever a `.pre-commit-config.yaml` sits at the repo root. Read the hook list from that config, never from a doc's summary of it.
+    - Fix what a hook flags, restage and rerun until it passes; name a hook in the staged line only when it still fails or rewrote a file.
   - Say so in a line above the menu (`🟢 Staged 2 files (+13 -9)`) so the user knows `d` is live.
   - Carry the staged line counts in that line, summed from `git diff --cached --numstat`, so the user knows how big a diff the drafts describe before opening it.
   - Re-run the staging on every menu, since edits made after an earlier staging land unstaged.
