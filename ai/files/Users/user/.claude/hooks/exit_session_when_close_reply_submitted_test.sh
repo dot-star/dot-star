@@ -146,8 +146,9 @@ assert_close() {
         '{session_id: $sid, prompt: $prompt, cwd: $cwd, transcript_path: $transcript, hook_event_name: "UserPromptSubmit"}')"
 
     # Silence bash's "Terminated" notice for the signaled case.
+    # Trail a `true` so bash runs the hook as its child instead of exec'ing into it.
     {
-        "${FAKE_CLAUDE}" -c 'bash "$1" <<<"$2" >/dev/null; sleep 3' _ "${HOOK}" "${input}"
+        "${FAKE_CLAUDE}" -c 'bash "$1" <<<"$2" >/dev/null; true' _ "${HOOK}" "${input}"
     } 2>/dev/null
     local status=$?
 
