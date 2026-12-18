@@ -16,6 +16,7 @@ from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 RUNNER_NAME = "run_tests_for_changed_files.sh"
+WRAPPER_NAME = "run_test_like_ci.sh"
 HOOKS_DIR = "ai/files/Users/user/.claude/hooks"
 TOOLS_DIR = "tools/version_control"
 
@@ -64,6 +65,7 @@ class RunTestsForChangedFilesTest(unittest.TestCase):
         )
         (self.sandbox / "script").mkdir()
         shutil.copy(SCRIPT_DIR / RUNNER_NAME, self.sandbox / "script" / RUNNER_NAME)
+        shutil.copy(SCRIPT_DIR / WRAPPER_NAME, self.sandbox / "script" / WRAPPER_NAME)
         self.hooks = self.sandbox / HOOKS_DIR
         self.hooks.mkdir(parents=True)
         self.tools = self.sandbox / TOOLS_DIR
@@ -204,6 +206,41 @@ class RunTestsForChangedFilesTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.suites_run(), set())
+
+    def test_prints_each_suite_output_whole_in_suite_order(self) -> None:
+        """Ensure the runner prints each suite's output unbroken, in suite order, when a slow suite runs first."""
+        self.write_hook(
+            name="alpha_test.sh",
+            content="#!/usr/bin/env bash\necho 'alpha start'\nsleep 0.5\necho 'alpha end'\n",
+        )
+        self.write_hook(name="gamma_test.sh", content="#!/usr/bin/env bash\necho 'gamma done'\n")
+
+        result = self.run_runner(changed_files=[f"script/{RUNNER_NAME}"], flags=[])
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        alpha_report = f"== {HOOKS_DIR}/alpha_test.sh ==\nalpha start\nalpha end\n"
+        gamma_report = f"== {HOOKS_DIR}/gamma_test.sh ==\ngamma done\n"
+        self.assertIn(alpha_report, result.stdout)
+        self.assertIn(gamma_report, result.stdout)
+        self.assertLess(result.stdout.index(alpha_report), result.stdout.index(gamma_report))
+
+    def test_runs_suite_with_sigint_live(self) -> None:
+        """Ensure the runner starts a suite with SIGINT live, so a suite can test Ctrl+C handling."""
+        self.write_hook(
+            name="alpha_test.sh",
+            content=(
+                "#!/usr/bin/env bash\n"
+                "bash -c 'kill -INT $$'\n"
+                "if [[ $? -eq 130 ]]; then\n"
+                '    touch "${MARKER_DIR}/alpha"\n'
+                "fi\n"
+            ),
+        )
+
+        result = self.run_runner(changed_files=[f"{HOOKS_DIR}/alpha.sh"], flags=[])
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.suites_run(), {"alpha"})
 
     def test_fails_and_names_failing_suite(self) -> None:
         """Ensure the runner exits 1 and names the suite when a selected suite fails."""

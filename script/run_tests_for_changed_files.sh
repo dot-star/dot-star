@@ -12,8 +12,8 @@
 #     script, a test cases file), or for a Python file its bare module name
 # A change to this script or to the test wrapper selects every suite.
 #
-# Run it through script/run_test_like_ci.sh, which clears the
-# git variables a commit hook inherits.
+# Run each suite through script/run_test_like_ci.sh, which clears the git
+# variables a commit hook inherits and gives the suite its own empty HOME.
 #
 # Usage:
 #     script/run_tests_for_changed_files.sh <changed_file> [<changed_file> ...]
@@ -90,11 +90,13 @@ changed_files=("$@")
 changed_dirs=()
 changed_names=()
 failed_suites=()
+selected_suites=()
+log_dir="$(mktemp -d)"
 
 # Split each changed file into folder and name once, and collect the words a
 # suite names it by, so one grep per suite checks them all.
 changed_words_file="$(mktemp)"
-trap 'rm -f -- "${changed_words_file}"' EXIT
+trap 'rm -rf -- "${changed_words_file}" "${log_dir}"' EXIT
 for changed_file in "${changed_files[@]}"; do
     changed_name="${changed_file##*/}"
     changed_dirs+=("$(folder_of "${changed_file}")")
@@ -119,16 +121,7 @@ while IFS= read -r -d '' test_file; do
         continue
     fi
 
-    if [[ "${test_file}" == *".py" ]]; then
-        interpreter="python3"
-    else
-        interpreter="bash"
-    fi
-
-    echo "== ${test_file} =="
-    if ! "${interpreter}" "${test_file}" </dev/null; then
-        failed_suites+=("${test_file}")
-    fi
+    selected_suites+=("${test_file}")
 done < <(
     git ls-files \
         -z \
@@ -140,6 +133,54 @@ done < <(
         "*_test.py" |
         sort --zero-terminated --unique
 )
+
+# Run the suite at the given index and path, logging its output and exit
+# status to their own files. Always succeed, so xargs keeps starting suites.
+run_suite() {
+    local index="$1"
+    local test_file="$2"
+    local interpreter
+    local suite_status
+
+    if [[ "${test_file}" == *".py" ]]; then
+        interpreter="python3"
+    else
+        interpreter="bash"
+    fi
+
+    if bash "${wrapper_path}" "${interpreter}" "${test_file}" </dev/null >"${log_dir}/${index}.log" 2>&1; then
+        suite_status=0
+    else
+        suite_status=$?
+    fi
+    echo "${suite_status}" >"${log_dir}/${index}.status"
+}
+export -f run_suite
+export wrapper_path
+export log_dir
+
+# Run up to one suite per CPU at once through xargs rather than `&` jobs,
+# which bash starts with SIGINT ignored, so a suite that tests Ctrl+C sees it.
+max_jobs="$(getconf _NPROCESSORS_ONLN)"
+for ((index = 0; index < ${#selected_suites[@]}; index++)); do
+    printf '%s\0%s\0' "${index}" "${selected_suites[index]}"
+done |
+    xargs \
+        -0 \
+        -n 2 \
+        -r \
+        -P "${max_jobs}" \
+        bash -c 'run_suite "$1" "$2"' "_"
+
+# Print each suite's log whole, in suite order, so the report reads the same
+# however the runs interleaved.
+for ((index = 0; index < ${#selected_suites[@]}; index++)); do
+    echo "== ${selected_suites[index]} =="
+    cat -- "${log_dir}/${index}.log"
+    if [[ "$(<"${log_dir}/${index}.status")" != "0" ]]; then
+        failed_suites+=("${selected_suites[index]}")
+    fi
+done
 
 if [[ "${#failed_suites[@]}" -gt 0 ]]; then
     echo ""
