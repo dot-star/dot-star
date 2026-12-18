@@ -43,6 +43,9 @@ jobs:
         with:
           path: ~/.cache/pre-commit
           key: "pre-commit|${{ runner.os }}|${{ hashFiles('.pre-commit-config.yaml') }}"
+          # Fall back to the last config's environments, so a version bump rebuilds only the hooks it touched.
+          restore-keys: |
+            pre-commit|${{ runner.os }}|
 
       - name: Run pre-commit
         run: |
