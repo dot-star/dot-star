@@ -226,12 +226,29 @@ mkdir -p "${lock_home}"
 lock="${lock_home}/.dot-star-install.lock"
 fake_install="${work}/fake_install.sh"
 awk '/^# Hold a lock for the whole run/,/^trap .*EXIT$/' "${INSTALL}" >"${fake_install}"
+printf 'touch -- "%s/ready.$$"\n' "${work}" >>"${fake_install}"
 echo 'sleep 2' >>"${fake_install}"
+
+# Wait until the run with the given process ID holds the lock and its exit
+# trap, however loaded the machine. Give up after a while, letting the checks
+# that follow fail rather than hang.
+wait_for_lock_holder() {
+    local pid="$1"
+    local attempt
+
+    for ((attempt = 0; attempt < 200; attempt++)); do
+        if [[ -e "${work}/ready.${pid}" ]]; then
+            return 0
+        fi
+
+        sleep 0.05
+    done
+}
 
 # Skip a second run while the first holds the lock.
 HOME="${lock_home}" bash "${fake_install}" 2>/dev/null &
 first=$!
-sleep 0.5
+wait_for_lock_holder "${first}"
 HOME="${lock_home}" bash "${fake_install}" 2>/dev/null
 check "skips while another run holds the lock" "$?" "1"
 wait "${first}"
@@ -241,7 +258,7 @@ check "releases the lock on a clean exit" "$(readlink "${lock}")" ""
 set -m
 HOME="${lock_home}" bash "${fake_install}" &
 first=$!
-sleep 0.5
+wait_for_lock_holder "${first}"
 kill -INT -- "-${first}"
 wait "${first}" 2>/dev/null
 check "exits as interrupted on Ctrl+C" "$?" "130"
@@ -277,7 +294,7 @@ race_install="${work}/race_install.sh"
 # Keep the lock holder's marker when a second run loses the lock and exits.
 XDG_STATE_HOME="${state_home}" HOME="${lock_home}" bash "${race_install}" 2>/dev/null &
 first=$!
-sleep 0.5
+wait_for_lock_holder "${first}"
 XDG_STATE_HOME="${state_home}" HOME="${lock_home}" bash "${race_install}" 2>/dev/null
 check "keeps the lock holder's marker when a second run loses the lock" "$(cat "${race_marker}" 2>/dev/null)" "${first}"
 wait "${first}"
