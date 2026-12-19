@@ -98,7 +98,7 @@
   - `nw` or `nwt` ("no worktree") anywhere in a user message waives that default: edit in the main checkout. The waiver covers that work and its follow-ups; a later unrelated request re-defaults to a worktree.
   - Treat a dot-star Hammerspoon edit (`tools/hammerspoon/`) as `nw` unless the main checkout's `git status --porcelain` shows pending edits.
   - Branch from whichever of the local default branch and a freshly fetched `origin/<default>` is newer: lands and promotes stay local, so `origin/<default>` lags until the next push.
-    - `fast_forward_new_worktree_to_local_default.sh` does this for an `EnterWorktree` worktree, moving it onto the local branch when that branch already contains origin's.
+    - `fast_forward_new_worktree_to_local_default.sh` (a `PostToolUse` hook, so never run by hand) does this for an `EnterWorktree` worktree, moving it onto the local branch when that branch already contains origin's.
     - A subagent's `isolation: "worktree"` still starts from `origin/<default>`.
     - Fetch again before `gh pr create` and rebase if `origin/<default>` moved.
 - When working directly in the main checkout (worktree skipped), commit on the default branch; don't auto-create a feature branch first. Overrides the harness default of branching before committing on the default branch. Branch only when the user asks, or a PR needs one to push.
