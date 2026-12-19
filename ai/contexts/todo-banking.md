@@ -16,11 +16,11 @@ Match a heading case-insensitively (`# todo`, `## TODO`, `## Todo`) and append t
 **Bank the idea, never the plan:** a todo holds the idea and the details belong to whoever picks it up.
 
 - Keep the entry at the level of the point being banked: the latest wording the conversation settled on, when it got trimmed.
-- Give the reader enough context to recognize the task: the file, what "it" refers to.
-- Leave out the counts, methods or research worked out along the way.
+- Give the reader enough context to recognize the task: the file, what "it" refers to, what's wrong (a diagnosed cause included).
+- Leave out the plan worked out along the way: counts, methods, a fix or technique found, a guess at the cause.
 - Keep only evidence the reader can't gather again: a one-time observation (the date a storm was missed), never a measurement they can rerun.
-- Keep a decision already made, as the decision alone: a path ruled out, a comparison settled by eye, a fix switched off and why.
-- Keep the condition that makes the task done, or worth doing at all.
+- Keep a decision already made, with its reason in one clause: a path ruled out, a comparison settled by eye, a fix switched off.
+- Keep the condition that makes the task done, or worth doing at all: a cost that decides it, a step whose skip breaks something.
 - Apply this when banking a new entry; trimming an existing one is its own change.
 
 **Keep the head line short and put the detail beneath it**, so each change touches one short line in the diff. The head line names the task and carries any checkbox; context, steps and findings go on indented lines below it, ahead of the labels (see the example below). Give a rechecked fact (a version, a disk reading, a `seen` date) its own line.

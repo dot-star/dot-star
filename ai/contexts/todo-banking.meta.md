@@ -17,10 +17,10 @@ Whoever picks the task up months later redoes the counts and the plan against th
 
 - An entry built from an earlier, fuller turn overrides the user's own trim.
 - 
-- 
+- A found fix reads as an order and gets applied without a look at the code as it stands; a guess steers the reader before they look.
 - A one-time observation is the one detail no later reader can rerun, so dropping it loses it for good.
-- Rerunning a comparison recovers its data but not the call made on it, so a todo stripped of the call reads as still open and the work gets done twice.
-- The done condition is part of the idea rather than the plan: without it the reader can't tell when to stop, or whether to start.
+- Rerunning a comparison recovers its data but not the call made on it, so a todo stripped of the call reads as still open and the work gets done twice. A call without its reason invites a retry of the ruled-out path.
+- The done condition is part of the idea rather than the plan: without it the reader can't tell when to stop, or whether to start. A step whose skip breaks something belongs to done, not to method.
 - A rewrite of existing entries deletes detail stored nowhere else, so it needs its own review rather than riding along with a new bank.
 
 
