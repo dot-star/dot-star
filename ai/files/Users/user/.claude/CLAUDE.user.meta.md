@@ -36,6 +36,10 @@
   -
   -
   -
+- A sentence only works when the model remembers it; a check fires every time, so a rule both carry is enforced by the check and costs context through the sentence.
+  - Prose a check fully covers is pure load-time cost, and it drifts from the check the first time one changes without the other.
+  - A narrow hook is a floor, not the rule: deleting the broader prose would shrink the rule to what the hook happens to match.
+  - Tone and judgment calls have no mechanical test, so they can only live as prose.
 -
   -
 -

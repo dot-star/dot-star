@@ -36,6 +36,10 @@
   - Patch only as a stopgap when the real fix can't land now, marked with a `TODO: Replace ...` naming the cause and the fix.
   - Prefer a tool's machine-readable interface (`--porcelain`, `--format`, `--json`, `-z`); output built for people changes shape without notice.
   - Treat the cause fix as in scope even past the failing line; the scope rule bars unrelated cleanup, not the fix.
+- Trust a check over a sentence: move a rule a machine can verify into a hook, lint, test, script or config entry.
+  - Delete the prose once the check covers all of it.
+  - Keep the prose where it reaches past what the check verifies, naming the check as its backstop.
+  - Keep judgment and tone as prose, since no check can verify them.
 - Keep every environment (dev, staging, nightly, prod) on one code path. Branch on the environment only where environments genuinely differ (minifying, a secret, what a label reads) and share everything else, so each one runs the code prod runs and a mismatch can't hide until the deploy.
   - Rethink an existing environment branch before extending it. A value computed for one environment reads as "the others have none", when moving it out of the branch is often the fix; building a fallback for the rest deepens the split.
 - Don't nag over nothing. A warning, badge, or alert fires only when the state it reports actually costs the reader something; detectable but harmless stays silent.
