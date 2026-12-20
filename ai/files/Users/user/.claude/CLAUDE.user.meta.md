@@ -170,6 +170,7 @@
 ## Writing style
 
 -
+  - Conditionals are what make a file code, whatever its extension: a workflow `if:` reads like an `if` statement. A flat config stays out of this line but not out of code-style.md, whose config-list rules bind it anyway.
   -
   -
 -

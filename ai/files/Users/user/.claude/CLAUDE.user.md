@@ -170,6 +170,7 @@
 ## Writing style
 
 - Read `~/.dot-star/ai/contexts/code-style.md` before writing, editing or reviewing code, whether in a file, a Bash heredoc or a snippet in chat.
+  - Count any file that branches as code (a CI workflow, a Makefile).
   - Apply it from that file, never from memory.
   - It holds the language-agnostic code rules (branching, comments, multi-line strings, config lists), loaded on demand so sessions that never touch code skip its cost.
 - Lead every imperative line with a word that reads as a verb at a glance, not merely one that is a valid verb.
