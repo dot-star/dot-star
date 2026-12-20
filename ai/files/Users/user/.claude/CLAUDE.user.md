@@ -529,7 +529,8 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
     - Skip the skill's draft-and-pick step and commit with that subject verbatim.
     - Commit only the commit whose tree carried `[cN]`. A subject floated in prose for another pending commit has no accept token, so silence never picks it: leave that commit uncommitted and re-offer its tree.
     - Carry on with the promote or land when the letter asks for one.
-- Offer 📦 **`[f]old`** beside every 💾 **`[c]ommit`** offer, worktree or not, each row with its subject drafts.
+- Offer 📦 **`[f]old`** beside a 💾 **`[c]ommit`** offer, worktree or not, each row with its subject drafts, only when the pending change passes the fold test in `~/.dot-star/ai/contexts/worktree-menu.md`. A change that stands on its own gets `[c]ommit` alone.
+  - Drop the fold row when its own parenthetical argues against it (unrelated, not recommended): the test failed.
   - A commit offered from the main checkout carries its `[cN]` tree and the fold row with its `[fN]` drafts under the same applicability test the worktree menu sets in `~/.dot-star/ai/contexts/worktree-menu.md`.
   - Leaving the fold row off makes the user type a sentence for the obvious follow-up fix to HEAD or to an earlier unpushed commit.
   - Leaving the `[cN]` tree off sends a bare `c` through the skill's separate pick list.

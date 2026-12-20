@@ -529,7 +529,8 @@
     -
     -
     -
--
+- Opening on the condition keeps fold from reading as a fixed companion of commit: a `beside every` wording made the row automatic, so the reflex hunted for a target instead of testing whether the change had one.
+  - A row whose caveat argues against it shows the test already ran and failed; offering it anyway hands the user an option they should never pick.
   -
   -
   -
