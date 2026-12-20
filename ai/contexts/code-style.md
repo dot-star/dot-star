@@ -8,6 +8,9 @@ Loaded on demand: the Writing style section of `~/.claude/CLAUDE.md` points here
   - Fail: `if record is not None and record.owner not in (None, caller): return None` then `return record`
   - Pass: `if record is None:` / `return None`, `elif record.owner is None:` / `return record`, `elif record.owner == caller:` / `return record`, then a bare `return None` for the rest
   - Write the chain on the first draft, never as a follow-up split after review; a condition that needs a comment to say which cases it covers is the tell.
+  - Branch a workflow the same way: one step per case, each with its own `if:`, never one step whose `if:` joins the cases with `||`.
+    - Fail: one deploy step with `if: inputs.target == 'staging' || inputs.target == 'preview'`
+    - Pass: a staging step with `if: inputs.target == 'staging'`, then a preview step with `if: inputs.target == 'preview'`
 - Write an explicit `for` loop, never a comprehension or a generator expression, whatever consumes it (`any(...)`, `sum(...)`, `"".join(...)`): append inside the loop and branch with an inner `if` and early `return`.
   - Fill every collection that walks the same input in one loop, rather than one comprehension per collection.
   - Fail: `labels = {key: ("" if key in blank_keys else value) for key, value in rows.items()}`
