@@ -10,6 +10,7 @@
       -
       - Moving the last line of a chain hands its `;` to the neighbor, so a one-line move diffs as two rewritten lines.
       - Moving tokens into an entry of their own is the prose form of extracting a helper; with only code examples above it, a doc edit reads as exempt and lands as one rewritten entry.
+      - A one-line bullet listing its items inline (`X or Y`) is neither dense nor two entries, so the triggers above let it through: adding a third item rewrote the whole bullet. The items also shared one claim that turned false for the newcomer, which only surfaced on review. One item per line makes the addition one added line and lets each item carry its own details.
     - A diff-size trigger alone misses the outgrown name: renaming a function the feature now routes a new case through shrinks nothing, so it passes as polish and lands after the feature, which then ships under a name that already lies.
     -
     - When the change supplies the reason for a restructure, the restructure feels like part of the change and skips the split; the test is what the restructure does on its own, never why it's there.
@@ -175,7 +176,10 @@
 -
 - The rule names the principle rather than another case: the existing splits each covered one kind of code, so a date embedded in a context doc's paragraph had nothing to catch it. A reviewer reading a refresh then sees a whole paragraph rewritten and has to hunt for the one value that moved.
   - These values change because the world outside the file changed, not because the writer rethought the sentence, so they move on a different schedule than the prose holding them.
+  - A list grows when the code grows, not when the outside world changes, so the date and version examples above didn't read as covering it. Its schedule is still its own, separate from the sentence holding it.
   - The one-line-per-paragraph rule above makes each paragraph a single diff unit, which is what turns an embedded value into a full-paragraph rewrite.
+  -
+  -
   -
   -
   - The earlier rules stay as the mechanics for their surfaces; this line ties them to one idea so a new surface inherits it.

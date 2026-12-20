@@ -10,6 +10,7 @@
       - Extract a helper.
       - End a string concatenation in `+ ""` before moving its last line.
       - Split one doc entry into two before rewording either one.
+      - Break an inline list into one item per line before adding an item to it.
     - The change would leave a name or comment narrower than what the code now does (a `saveDraft` that now also publishes).
     - Folded together, the change reads as a rewrite of every touched line; split, the refactor is verifiably a no-op and the change shows only its intent.
     - Count a restructure the change motivates as the refactor, never as part of the change: when it alone leaves behavior and a doc's meaning unchanged, it lands first.
@@ -175,9 +176,12 @@
 - Match the file's existing line-wrapping convention; don't hard-wrap prose or markdown to a column. If the surrounding bullets/paragraphs each run one line, keep yours on one line too. Only wrap where the existing lines already wrap. For a new file with no convention to match, default to no wrapping: one line per paragraph and per bullet.
 - Give every value that changes on its own schedule its own line, in prose as much as in code: git diffs by line, so a refresh then changes that one line instead of rewriting the sentence around it.
   - Watch for a value read off something outside the file: a date checked, a count, a version, a status.
+  - Watch for a list that grows (the file formats a tool supports, the regions a service runs in): written inline, each new item rewrites the whole sentence, so give every item its own sub-bullet.
   - Expect the miss in a one-line paragraph, since the whole paragraph is one diff unit.
   - Fail: `Copied from the release notes on Mon, Mar 2. The notes also list every fix.`
   - Pass: `Copied from the release notes. The notes also list every fix.`, then `- **Last read:** Mon, Mar 2` on its own line.
+  - Fail: `Exports to the clipboard, a file or a printer.`
+  - Pass: `Exports to:`, then `- The clipboard`, `- A file` and `- A printer`, each on its own line.
   - Command flags, config lists and function parameters split one per line for this same reason (Shell commands above, `code-style.md`).
 - Word every change positively: name the good state it makes true, never the failure it prevents or the cost it accepts. Binds commit subjects, PR titles and PR bodies.
   - Fail: `Stop timeout from failing the upload`
