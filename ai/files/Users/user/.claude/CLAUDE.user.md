@@ -169,7 +169,9 @@
 
 ## Writing style
 
-- Read `~/.dot-star/ai/contexts/code-style.md` before writing, editing or reviewing code, whether in a file, a Bash heredoc or a snippet in chat; apply it from that file, never from memory. It holds the language-agnostic code rules (branching, comments, multi-line strings, config lists), loaded on demand so sessions that never touch code skip its cost.
+- Read `~/.dot-star/ai/contexts/code-style.md` before writing, editing or reviewing code, whether in a file, a Bash heredoc or a snippet in chat.
+  - Apply it from that file, never from memory.
+  - It holds the language-agnostic code rules (branching, comments, multi-line strings, config lists), loaded on demand so sessions that never touch code skip its cost.
 - Lead every imperative line with a word that reads as a verb at a glance, not merely one that is a valid verb.
   - **Where it binds:** TODOs in code comments (`// TODO:`, `# TODO:`) and task-list entries (`todo.md`, `TODO`, `tasks.md`, README task sections), commit subjects and PR titles.
   - **Good leaders** are unambiguous: `Add`, `Show`, `Fix`, `Render`, `Plot`, `Wire`, `Move`, `Replace`, `Remove`, `Rename`, `Drop`.
