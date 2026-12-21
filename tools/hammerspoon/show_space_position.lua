@@ -383,31 +383,13 @@ showSpacePosition = {}
 local edgeBarsBySpace = {}
 local edgeBarPairsCreated = 0
 local settleTimer = nil
--- Map each Space id to its most urgent session state; nil until the first read, so a reload doesn't ping every ready dot.
-local sessionStates = nil
--- Map each Space id to when its dot turned ready, to ripple its one ping.
-local pingStartedAt = {}
--- Map each Space id to when its dot took on the state it shows, for the age under it; a busy session's rewrite of the same word leaves it alone.
-local stateSince = {}
 local stateAgeTimer = nil
 local frameTimer = nil
 -- Remember when follow_ready last switched Spaces, so a second session turning ready in the same idle stretch leaves you on the first.
 local lastFollowAt = nil
--- Map each Space id to when its session turned ready while follow_ready wasn't armed, so arming later still takes you there.
-local missedReadyAt = {}
--- Map each Space id to when its session's ready was first read, so the dot shows it only once it has settled.
-local readySince = {}
 local readyRedrawTimer = nil
 -- Redraw every Space's session dots; assigned once the drawing functions below exist.
 local redrawSessionDots
--- Map each Space id to the window of its most urgent session, from the last read.
-local sessionWindows = {}
--- Map each Space id to the id of its most urgent session, from the last read.
-local sessionIds = {}
--- Hold the last read's states before ready-settling, with their windows and change times, so the follow-order badges rank what hopOrder ranks without re-reading the folder per Space.
-local sessionReading = nil
--- Map each Space id to when you were last on it, so the green checks can be ranked by how fresh each is in your head.
-local lastSeenAt = {}
 local currentSpace = nil
 -- Map each screen to the Space showing on it, read once per render since each read copies every display's Space list.
 local onScreenSpaces = {}
@@ -415,8 +397,39 @@ local catchUpTimer = nil
 local countdownTimer = nil
 -- Remember what every row was last placed from, so a state write that changes nothing on any row skips placing them all again.
 local placedSessionKey = nil
--- Map each forked session's Space to a Space of the session it forked from, from the last read; its functions follow the drawing helpers below.
-local sessionLineage = { parents = {} }
+-- Group the lineage helpers in one table, keeping the chunk under Lua's limit of 200 locals; its functions follow the drawing helpers below.
+local sessionLineage = {}
+
+-- Return an empty record of what's known about each ring's session, keyed by Space id or window key.
+-- Keep every per-ring session table here, so a sample row swaps the whole record for its own and never draws a live session's state; show_space_position_test.py fails on one kept outside.
+local function newSessionRecord()
+    return {
+        -- Map each ring to its most urgent session state; nil until the first read, so a reload doesn't ping every ready dot.
+        states = nil,
+        -- Map each ring to when its dot turned ready, to ripple its one ping.
+        pingStartedAt = {},
+        -- Map each ring to when its dot took on the state it shows, for the age under it; a busy session's rewrite of the same word leaves it alone.
+        stateSince = {},
+        -- Map each ring to when its session turned ready while follow_ready wasn't armed, so arming later still takes you there.
+        missedReadyAt = {},
+        -- Map each ring to when its session's ready was first read, so the dot shows it only once it has settled.
+        readySince = {},
+        -- Map each ring to the window of its most urgent session, from the last read.
+        windows = {},
+        -- Map each ring to the id of its most urgent session, from the last read.
+        ids = {},
+        -- Hold the last read's states before ready-settling, with their windows and change times, so the follow-order badges rank what hopOrder ranks without re-reading the folder per Space.
+        reading = nil,
+        -- Map each ring to when you were last on it, so the green checks can be ranked by how fresh each is in your head.
+        lastSeenAt = {},
+        -- Map each forked session's ring to a ring of the session it forked from, from the last read.
+        parents = {},
+        -- Map each minimized window's ring key to true, from the last placement.
+        minimized = {},
+    }
+end
+
+local sessionRecord = newSessionRecord()
 -- Group the rings of sessions in ordinary windows in one table, keeping the chunk under Lua's limit of 200 locals.
 -- Key each such ring by its window rather than its desktop, so every session there gets a ring of its own; a Space id is a number, so a string key never collides with one.
 local WINDOW_DOT = {
@@ -438,8 +451,6 @@ local WINDOW_DOT = {
     PIP_RADIUS = 2,
     -- Clear the ring's stroke by a hair, so each pip reads as hanging under its ring rather than touching it.
     PIP_GAP = 1,
-    -- Map each minimized window's ring key to true, from the last placement.
-    minimized = {},
 }
 
 function WINDOW_DOT.keyOf(windowId)
@@ -463,10 +474,10 @@ end
 function WINDOW_DOT.spaceOf(key)
     if not WINDOW_DOT.isKey(key) then
         return key
-    elseif sessionReading == nil then
+    elseif sessionRecord.reading == nil then
         return nil
     end
-    return sessionReading.spaceOf[key]
+    return sessionRecord.reading.spaceOf[key]
 end
 
 -- Map each setting name to a box holding its saved value, since each read crosses into the defaults store and the frame timer asks for several per frame.
@@ -1517,10 +1528,10 @@ local function focusedElements(
 end
 
 local function sessionStateOf(space)
-    if sessionStates == nil then
+    if sessionRecord.states == nil then
         return 'none'
     end
-    return sessionStates[space] or 'none'
+    return sessionRecord.states[space] or 'none'
 end
 
 -- Return how long the Space's dot has held its state at `seconds`, spelled compactly, and the seconds until that text next changes; nil for a dot with no session state to age, or in a column, which has no line for it.
@@ -1529,7 +1540,7 @@ local function stateAgeLabelOf(
     space,
     seconds
 )
-    local since = stateSince[space]
+    local since = sessionRecord.stateSince[space]
     local state = sessionStateOf(space)
     if since == nil then
         return nil, nil
@@ -1559,7 +1570,7 @@ end
 
 -- Return how far the Space's ready ping has rippled, from 0 to 1, or nil once it's done.
 local function pingProgressOf(space, seconds)
-    local startedAt = pingStartedAt[space]
+    local startedAt = sessionRecord.pingStartedAt[space]
     if startedAt == nil then
         return nil
     elseif seconds - startedAt >= SESSION_DOT.PING_SECONDS then
@@ -1572,7 +1583,7 @@ end
 function SESSION_DOT.readyRankOf(since)
     local greens = 0
     local newer = 0
-    for other, otherSince in pairs(readySince) do
+    for other, otherSince in pairs(sessionRecord.readySince) do
         if sessionStateOf(other) ~= 'ready' then
             -- Skip a ready still settling, which draws no green ring yet.
         elseif otherSince > since then
@@ -1599,7 +1610,7 @@ end
 
 -- Return the alpha for the Space's green ring in the ready_fade style, from full for the session that turned ready last down to a floor for older ones.
 local function readyAlphaOf(space)
-    local since = readySince[space]
+    local since = sessionRecord.readySince[space]
     if since == nil then
         return 1
     end
@@ -1729,7 +1740,7 @@ end
 -- Return whether the Space's session waits on you, so it counts toward the need rank.
 function SESSION_DOT.waitsOnYou(space)
     local state = sessionStateOf(space)
-    if stateSince[space] == nil then
+    if sessionRecord.stateSince[space] == nil then
         return false
     elseif state == 'decision' then
         return true
@@ -1757,8 +1768,8 @@ function SESSION_DOT.needOrderOf(spaces)
         local bDecides = sessionStateOf(b) == 'decision'
         if aDecides ~= bDecides then
             return aDecides
-        elseif stateSince[a] ~= stateSince[b] then
-            return stateSince[a] < stateSince[b]
+        elseif sessionRecord.stateSince[a] ~= sessionRecord.stateSince[b] then
+            return sessionRecord.stateSince[a] < sessionRecord.stateSince[b]
         end
         -- Break a tie by key, so two sessions that turned ready together never swap ranks between redraws.
         return tostring(a) < tostring(b)
@@ -1848,7 +1859,7 @@ function sessionLineage.ofRow(spaces)
         positionOf[space] = position
     end
     for position, space in ipairs(spaces) do
-        local parentPosition = positionOf[sessionLineage.parents[space]]
+        local parentPosition = positionOf[sessionRecord.parents[space]]
         if parentPosition == nil then
             -- Skip a session that wasn't forked, or whose parent sits on the home Space, another screen or no Space at all.
         elseif parentPosition == position then
@@ -2176,10 +2187,10 @@ end
 
 -- Return the window behind a window ring's key, or nil when it's gone or out of reach.
 function WINDOW_DOT.windowOf(key)
-    if sessionReading == nil then
+    if sessionRecord.reading == nil then
         return nil
     end
-    local windowId = sessionReading.windows[key]
+    local windowId = sessionRecord.reading.windows[key]
     if windowId == nil then
         return nil
     end
@@ -2191,10 +2202,10 @@ function WINDOW_DOT.minimizedKeys()
     local minimized = {}
     if not isEnabled('window_marks') then
         return minimized
-    elseif sessionReading == nil then
+    elseif sessionRecord.reading == nil then
         return minimized
     end
-    for key in pairs(sessionReading.windows) do
+    for key in pairs(sessionRecord.reading.windows) do
         if WINDOW_DOT.isKey(key) then
             local window = WINDOW_DOT.windowOf(key)
             if window == nil then
@@ -2242,7 +2253,7 @@ function WINDOW_DOT.cyclePositions(
     for position, key in ipairs(spaces) do
         if not WINDOW_DOT.isKey(key) then
             -- Skip a full-screen Space's ring.
-        elseif WINDOW_DOT.minimized[key] then
+        elseif sessionRecord.minimized[key] then
             -- Skip a minimized window, which Cmd+` passes over.
         elseif WINDOW_DOT.spaceOf(key) ~= rowSpace then
             -- Skip a window on another desktop.
@@ -2263,7 +2274,7 @@ function WINDOW_DOT.sinkIfMinimized(
     key,
     center
 )
-    if not WINDOW_DOT.minimized[key] then
+    if not sessionRecord.minimized[key] then
         return elements
     end
     local scale = WINDOW_DOT.MINIMIZED_SCALE
@@ -2302,7 +2313,7 @@ end
 function WINDOW_DOT.groupOf(key)
     if not WINDOW_DOT.isKey(key) then
         return 'space'
-    elseif WINDOW_DOT.minimized[key] then
+    elseif sessionRecord.minimized[key] then
         return 'minimized'
     end
     return 'window'
@@ -2494,7 +2505,7 @@ local function sessionDotsKey(
             readyAlphaOf(space),
             tostring(stateAgeLabelOf(space, seconds)),
             tostring(parentOf[position]),
-            tostring(WINDOW_DOT.minimized[space] == true),
+            tostring(sessionRecord.minimized[space] == true),
         }, ':')
     end
     return table.concat(parts, ' ')
@@ -2672,13 +2683,13 @@ end
 function sessionLineage.rootOf(key)
     local root = key
     local seen = {}
-    while sessionLineage.parents[root] ~= nil do
+    while sessionRecord.parents[root] ~= nil do
         if seen[root] then
             -- Stop on a cycle, which stale parent files could leave.
             break
         end
         seen[root] = true
-        root = sessionLineage.parents[root]
+        root = sessionRecord.parents[root]
     end
     return root
 end
@@ -2687,7 +2698,7 @@ end
 function sessionLineage.familyOf(key)
     local root = sessionLineage.rootOf(key)
     local family = { root }
-    for member in pairs(sessionLineage.parents) do
+    for member in pairs(sessionRecord.parents) do
         if member == root then
             -- Skip the root, already listed, which only a cycle puts among the forks.
         elseif sessionLineage.rootOf(member) == root then
@@ -2706,8 +2717,8 @@ function WINDOW_DOT.raiseLineage(
     local windowSpace = WINDOW_DOT.spaceOf(key)
     for _, member in ipairs(sessionLineage.familyOf(key)) do
         local memberWindow = nil
-        if sessionWindows[member] ~= nil then
-            memberWindow = rememberedWindows.find(sessionWindows[member])
+        if sessionRecord.windows[member] ~= nil then
+            memberWindow = rememberedWindows.find(sessionRecord.windows[member])
         end
         if member == key then
             -- Skip the clicked session, focused last so it lands on top.
@@ -2760,14 +2771,14 @@ local function followMissedReady()
         return
     end
     local newest = nil
-    for space, readyAt in pairs(missedReadyAt) do
-        if newest == nil or readyAt > missedReadyAt[newest] then
+    for space, readyAt in pairs(sessionRecord.missedReadyAt) do
+        if newest == nil or readyAt > sessionRecord.missedReadyAt[newest] then
             newest = space
         end
     end
     if newest ~= nil then
-        missedReadyAt[newest] = nil
-        followTo(newest, sessionWindows[newest], now)
+        sessionRecord.missedReadyAt[newest] = nil
+        followTo(newest, sessionRecord.windows[newest], now)
     end
 end
 
@@ -2782,7 +2793,7 @@ end
 local function updateCatchUpTimer()
     if not isEnabled('follow_ready') then
         stopCatchUp()
-    elseif next(missedReadyAt) == nil then
+    elseif next(sessionRecord.missedReadyAt) == nil then
         stopCatchUp()
     elseif catchUpTimer == nil then
         catchUpTimer = hs.timer.doEvery(1, function()
@@ -2794,11 +2805,11 @@ end
 
 -- Return what a Space shows while its ready settles: a turn's orbit keeps spinning, anything else waits as pending.
 local function heldReadyState(space)
-    if sessionStates == nil then
+    if sessionRecord.states == nil then
         return 'pending'
-    elseif sessionStates[space] == 'busy' then
+    elseif sessionRecord.states[space] == 'busy' then
         return 'busy'
-    elseif sessionStates[space] == 'decision' then
+    elseif sessionRecord.states[space] == 'decision' then
         return 'busy'
     end
     return 'pending'
@@ -2812,29 +2823,29 @@ local function settleReadyStates(
 )
     for space, state in pairs(states) do
         if state ~= 'ready' then
-            readySince[space] = nil
-        elseif readySince[space] == nil and sessionStates == nil then
+            sessionRecord.readySince[space] = nil
+        elseif sessionRecord.readySince[space] == nil and sessionRecord.states == nil then
             -- Start the clock at the state file's write, so an old check skips its ping but a fresh one still waits.
             -- Round the whole-second write time up; count a file gone mid-read as fresh.
             if changedAt[space] == nil then
-                readySince[space] = now
+                sessionRecord.readySince[space] = now
             else
-                readySince[space] = changedAt[space] + 1
+                sessionRecord.readySince[space] = changedAt[space] + 1
             end
-            if now - readySince[space] < SESSION_DOT.READY_SETTLE_SECONDS then
+            if now - sessionRecord.readySince[space] < SESSION_DOT.READY_SETTLE_SECONDS then
                 states[space] = heldReadyState(space)
             end
-        elseif readySince[space] == nil then
-            readySince[space] = now
+        elseif sessionRecord.readySince[space] == nil then
+            sessionRecord.readySince[space] = now
             states[space] = heldReadyState(space)
-        elseif now - readySince[space] < SESSION_DOT.READY_SETTLE_SECONDS then
+        elseif now - sessionRecord.readySince[space] < SESSION_DOT.READY_SETTLE_SECONDS then
             states[space] = heldReadyState(space)
         end
     end
     -- Forget the Spaces whose session went away.
-    for space in pairs(readySince) do
+    for space in pairs(sessionRecord.readySince) do
         if states[space] == nil then
-            readySince[space] = nil
+            sessionRecord.readySince[space] = nil
         end
     end
 end
@@ -2846,7 +2857,7 @@ local function scheduleReadyRedraw(now)
         readyRedrawTimer = nil
     end
     local soonest = nil
-    for _, since in pairs(readySince) do
+    for _, since in pairs(sessionRecord.readySince) do
         for _, delay in ipairs({ SESSION_DOT.READY_SETTLE_SECONDS, SESSION_DOT.READY_FRESH_SECONDS }) do
             local remaining = since + delay - now
             if remaining <= 0 then
@@ -2873,50 +2884,50 @@ local function refreshSessionStates()
     for space, state in pairs(states) do
         rawStates[space] = state
     end
-    sessionReading = { states = rawStates, windows = windows, changedAt = changedAt, spaceOf = spaceOf }
+    sessionRecord.reading = { states = rawStates, windows = windows, changedAt = changedAt, spaceOf = spaceOf }
     local now = hs.timer.secondsSinceEpoch()
     settleReadyStates(states, changedAt, now)
-    if sessionStates ~= nil then
+    if sessionRecord.states ~= nil then
         for space, state in pairs(states) do
-            if state == 'ready' and sessionStates[space] ~= 'ready' then
-                pingStartedAt[space] = now
+            if state == 'ready' and sessionRecord.states[space] ~= 'ready' then
+                sessionRecord.pingStartedAt[space] = now
                 if shouldFollow(space, now) then
                     followTo(space, windows[space], now)
                 elseif WINDOW_DOT.spaceOf(space) ~= hs.spaces.focusedSpace() then
-                    missedReadyAt[space] = now
+                    sessionRecord.missedReadyAt[space] = now
                 end
             end
         end
     end
     -- Forget a missed ready once its session moves on.
-    for space in pairs(missedReadyAt) do
+    for space in pairs(sessionRecord.missedReadyAt) do
         if states[space] ~= 'ready' then
-            missedReadyAt[space] = nil
+            sessionRecord.missedReadyAt[space] = nil
         end
     end
     -- Start a Space's state clock when its drawn state changes; start the first read's at the state file's write, the best guess a reload has.
     for space, state in pairs(states) do
-        if sessionStates == nil then
-            stateSince[space] = changedAt[space] or now
-        elseif sessionStates[space] == state then
+        if sessionRecord.states == nil then
+            sessionRecord.stateSince[space] = changedAt[space] or now
+        elseif sessionRecord.states[space] == state then
             -- Keep the clock of a state that held.
         elseif state == 'ready' then
             -- Count a ready from when it was first read, not from when it settled.
-            stateSince[space] = readySince[space]
+            sessionRecord.stateSince[space] = sessionRecord.readySince[space]
         else
-            stateSince[space] = now
+            sessionRecord.stateSince[space] = now
         end
     end
     -- Forget the Spaces whose session went away.
-    for space in pairs(stateSince) do
+    for space in pairs(sessionRecord.stateSince) do
         if states[space] == nil then
-            stateSince[space] = nil
+            sessionRecord.stateSince[space] = nil
         end
     end
-    sessionStates = states
-    sessionWindows = windows
-    sessionIds = ids
-    sessionLineage.parents = sessionLineage.read()
+    sessionRecord.states = states
+    sessionRecord.windows = windows
+    sessionRecord.ids = ids
+    sessionRecord.parents = sessionLineage.read()
     updateCatchUpTimer()
     scheduleReadyRedraw(now)
 end
@@ -3093,12 +3104,12 @@ end
 -- Return the ring keys a screen's `screenSpaces` row shows, in row order: each session in an ordinary window on one of them, oldest window first, then each Space.
 local function sessionRingKeys(screenSpaces)
     local spaces = {}
-    if sessionReading ~= nil then
+    if sessionRecord.reading ~= nil then
         local onScreen = {}
         for _, space in ipairs(screenSpaces) do
             onScreen[space] = true
         end
-        for key, space in pairs(sessionReading.spaceOf) do
+        for key, space in pairs(sessionRecord.reading.spaceOf) do
             if not WINDOW_DOT.isKey(key) then
                 -- Skip a full-screen Space, which gets its ring below.
             elseif onScreen[space] then
@@ -3108,12 +3119,12 @@ local function sessionRingKeys(screenSpaces)
         -- Group the minimized windows after the rest, so a minimize or restore shifts its ring across the divider between them.
         -- Order each group by window id, which grows with each new window, so a ring keeps its place as others come and go.
         table.sort(spaces, function(a, b)
-            local aMinimized = WINDOW_DOT.minimized[a] == true
-            local bMinimized = WINDOW_DOT.minimized[b] == true
+            local aMinimized = sessionRecord.minimized[a] == true
+            local bMinimized = sessionRecord.minimized[b] == true
             if aMinimized ~= bMinimized then
                 return bMinimized
             end
-            return sessionReading.windows[a] < sessionReading.windows[b]
+            return sessionRecord.reading.windows[a] < sessionRecord.reading.windows[b]
         end)
     end
 
@@ -3136,7 +3147,7 @@ local function followOrderOf(spaces, closing)
         return order
     end
     -- Rank the refresh's read rather than a fresh one per Space; fall back to reading when no refresh has run yet.
-    local reading = sessionReading
+    local reading = sessionRecord.reading
     if reading == nil then
         local states, windows, changedAt, spaceOf = readSessionStates()
         reading = { states = states, windows = windows, changedAt = changedAt, spaceOf = spaceOf }
@@ -3333,7 +3344,7 @@ local function placeEdgeBars(
     local dividerSlots = {}
     if isEnabled('session_state') then
         -- Read which windows are minimized before ordering the rings, which groups them by it.
-        WINDOW_DOT.minimized = WINDOW_DOT.minimizedKeys()
+        sessionRecord.minimized = WINDOW_DOT.minimizedKeys()
         pair.sessionSpaces = sessionRingKeys(screenSpaces)
         dividerSlots = WINDOW_DOT.dividerSlots(pair.sessionSpaces)
         pair.dotSpaces = { screenSpaces[1] }
@@ -3502,7 +3513,7 @@ end
 
 -- Return the first line of the objective the session on `space` wrote for its statusline, or nil when it has none.
 local function objectiveOf(space)
-    local sessionId = sessionIds[space]
+    local sessionId = sessionRecord.ids[space]
     if sessionId == nil then
         return nil
     end
@@ -3675,7 +3686,7 @@ local function handlePageDotsMouse(
 
         -- Raise the clicked session's parent and forks with it on Option, the way Option+click raises an app's windows from the Dock.
         local withLineage = hs.eventtap.checkKeyboardModifiers().alt == true
-        focusSpace(space, sessionWindows[space], withLineage)
+        focusSpace(space, sessionRecord.windows[space], withLineage)
     end
 end
 
@@ -3896,45 +3907,32 @@ function showSpacePosition.newSampleRow(
     }
 end
 
--- Run `draw` with `row`'s `sessions` standing in for the recorded session states and `settings` for the saved settings, putting the real ones back after, even on an error.
+-- Run `draw` with a record of `row`'s `sessions` standing in for the recorded one and `settings` for the saved settings, putting the real ones back after, even on an error.
 -- Rely on Hammerspoon running every timer and watcher on one thread, so no live redraw ever lands mid-swap.
--- Swap in every per-session table the drawing reads, adding any new one here, or a sample row draws with a live session's state.
 local function withSampleSessions(
     row,
     sessions,
     settings,
     draw
 )
-    local saved = {
-        sessionStates = sessionStates,
-        stateSince = stateSince,
-        readySince = readySince,
-        pingStartedAt = pingStartedAt,
-        minimized = WINDOW_DOT.minimized,
-        sampleSettings = sampleSettings,
-    }
-    sessionStates = {}
-    stateSince = {}
-    readySince = {}
-    pingStartedAt = {}
-    WINDOW_DOT.minimized = {}
-    sampleSettings = settings
+    local sample = newSessionRecord()
+    sample.states = {}
     for position, session in ipairs(sessions) do
         local space = row.sessionSpaces[position]
-        sessionStates[space] = session.state
-        stateSince[space] = session.since
-        pingStartedAt[space] = session.pingStartedAt
+        sample.states[space] = session.state
+        sample.stateSince[space] = session.since
+        sample.pingStartedAt[space] = session.pingStartedAt
         if session.state == 'ready' then
-            readySince[space] = session.since
+            sample.readySince[space] = session.since
         end
     end
+    local savedRecord = sessionRecord
+    local savedSettings = sampleSettings
+    sessionRecord = sample
+    sampleSettings = settings
     local drew, problem = pcall(draw)
-    sessionStates = saved.sessionStates
-    stateSince = saved.stateSince
-    readySince = saved.readySince
-    pingStartedAt = saved.pingStartedAt
-    WINDOW_DOT.minimized = saved.minimized
-    sampleSettings = saved.sampleSettings
+    sessionRecord = savedRecord
+    sampleSettings = savedSettings
     if not drew then
         error(problem, 0)
     end
@@ -3977,7 +3975,7 @@ function showSpacePosition.placeSampleRow(
 end
 
 -- Draw `row` one frame on at `seconds`, as the live frame timer draws a row, returning whether any ring still moves.
--- Give each of `sessions` a state, the time it took that state as `since` and, for a ready, the time its ping started as `pingStartedAt`.
+-- Give each of `sessions` a state, the time it took that state as `since` and, for a ready, the time its ping started as `sessionRecord.pingStartedAt`.
 function showSpacePosition.drawSampleRow(
     row,
     sessions,
@@ -4082,9 +4080,9 @@ local function render()
     local index, count, screen, focused, screenSpaces = focusedPosition()
     onScreenSpaces = hs.spaces.activeSpaces()
     -- Forget a missed ready once you've seen its Space, a window ring's included.
-    for space in pairs(missedReadyAt) do
+    for space in pairs(sessionRecord.missedReadyAt) do
         if WINDOW_DOT.spaceOf(space) == focused then
-            missedReadyAt[space] = nil
+            sessionRecord.missedReadyAt[space] = nil
         end
     end
     renderEdgeBars(index, count, screen, focused, screenSpaces)
@@ -4097,16 +4095,16 @@ end
 -- Return a key that changes whenever the last session read would change a row: each Space's drawn state, and what the follow-order letters rank on.
 local function sessionPlacementKey()
     local parts = {}
-    for _, space in ipairs(sortedKeys(sessionReading.states)) do
-        parts[#parts + 1] = space .. ':' .. sessionStateOf(space) .. ':' .. sessionReading.states[space] .. ':' .. tostring(sessionReading.windows[space])
+    for _, space in ipairs(sortedKeys(sessionRecord.reading.states)) do
+        parts[#parts + 1] = space .. ':' .. sessionStateOf(space) .. ':' .. sessionRecord.reading.states[space] .. ':' .. tostring(sessionRecord.reading.windows[space])
         -- Rank a Space never seen since the reload by its state file's write time, which every rewrite of the same word still moves.
-        if lastSeenAt[space] == nil then
-            parts[#parts + 1] = tostring(sessionReading.changedAt[space])
+        if sessionRecord.lastSeenAt[space] == nil then
+            parts[#parts + 1] = tostring(sessionRecord.reading.changedAt[space])
         end
     end
     -- Place every row again when a fork's parent changes, which drops or lifts its ring and grows or shrinks the row.
-    for _, space in ipairs(sortedKeys(sessionLineage.parents)) do
-        parts[#parts + 1] = space .. '<' .. sessionLineage.parents[space]
+    for _, space in ipairs(sortedKeys(sessionRecord.parents)) do
+        parts[#parts + 1] = space .. '<' .. sessionRecord.parents[space]
     end
     return table.concat(parts, ' ')
 end
@@ -4124,7 +4122,7 @@ local function placeEveryEdgeBarSet()
             end
         end
     end
-    if sessionReading ~= nil then
+    if sessionRecord.reading ~= nil then
         placedSessionKey = sessionPlacementKey()
     end
 end
@@ -4356,7 +4354,7 @@ hopOrderFrom = function(reading, spaces, closing)
                 windowId = windows[space],
                 pickedBy = hopPickedBy(state),
                 priority = HOP_STATE_PRIORITY[state],
-                recency = lastSeenAt[space] or changedAt[space] or 0,
+                recency = sessionRecord.lastSeenAt[space] or changedAt[space] or 0,
                 distance = hopDistance(position, closingIndex, #spaces),
             }
         end
@@ -4385,10 +4383,10 @@ end
 local function recordSpaceSeen()
     local now = hs.timer.secondsSinceEpoch()
     if currentSpace ~= nil then
-        lastSeenAt[currentSpace] = now
+        sessionRecord.lastSeenAt[currentSpace] = now
     end
     currentSpace = hs.spaces.focusedSpace()
-    lastSeenAt[currentSpace] = now
+    sessionRecord.lastSeenAt[currentSpace] = now
 end
 
 -- Hold each watcher in the global table so garbage collection can't stop it.
