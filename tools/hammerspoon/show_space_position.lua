@@ -472,8 +472,16 @@ end
 -- Map each setting name to a box holding its saved value, since each read crosses into the defaults store and the frame timer asks for several per frame.
 local settingsCache = {}
 
+-- Map each setting a sample row draws with to the value standing in for the saved one, while withSampleSessions draws it; nil otherwise.
+local sampleSettings = nil
+
 -- Return a setting's saved value, or nil when it was never set.
 local function readSetting(name)
+    if sampleSettings == nil then
+        -- Read the saved value below, as every live draw does.
+    elseif sampleSettings[name] ~= nil then
+        return sampleSettings[name]
+    end
     local box = settingsCache[name]
     if box == nil then
         box = { value = hs.settings.get(SETTINGS.PREFIX .. name) }
@@ -3852,6 +3860,141 @@ local function updateAnimation()
     elseif frameTimer == nil then
         frameTimer = hs.timer.doEvery(1 / SESSION_DOT.FRAMES_PER_SECOND, animateFrame)
     end
+end
+
+-- Share the live frame rate, so a demo row ticks as the live dots do unless it's there to compare another.
+showSpacePosition.FRAMES_PER_SECOND = SESSION_DOT.FRAMES_PER_SECOND
+
+-- Keep show_space_position_demo.lua drawing through these sample row functions, never through a copy of the drawing code, so its looks and benchmarks match the live dots.
+-- Widen them here when the demo needs something a live row draws that they don't reach yet.
+
+-- Build a row of `sessionCount` made-up sessions on the canvases a live row uses, the ring at `focusPosition` marked as the Space you're on.
+function showSpacePosition.newSampleRow(
+    sessionCount,
+    focusPosition
+)
+    local spaces = {}
+
+    -- Label the home triangle and each ring with a Ctrl+number digit, as a live row does.
+    local slotHotkeys = { 1 }
+    for position = 1, sessionCount do
+        -- Key each made-up session below zero, where no real Space id falls.
+        spaces[position] = -position
+        slotHotkeys[position + 1] = position + 1
+    end
+    return {
+        dots = newPageDots(),
+        dotsMotion = newPageDotsMotion(),
+        dotsHover = newPageDotsHover(),
+        sessionIndex = focusPosition,
+        sessionSpaces = spaces,
+        followOrder = {},
+        sessionParentOf = {},
+        rowLayout = { agesAbove = false, dividerSlots = {} },
+        cyclePositions = {},
+        slotHotkeys = slotHotkeys,
+    }
+end
+
+-- Run `draw` with `row`'s `sessions` standing in for the recorded session states and `settings` for the saved settings, putting the real ones back after, even on an error.
+-- Rely on Hammerspoon running every timer and watcher on one thread, so no live redraw ever lands mid-swap.
+-- Swap in every per-session table the drawing reads, adding any new one here, or a sample row draws with a live session's state.
+local function withSampleSessions(
+    row,
+    sessions,
+    settings,
+    draw
+)
+    local saved = {
+        sessionStates = sessionStates,
+        stateSince = stateSince,
+        readySince = readySince,
+        pingStartedAt = pingStartedAt,
+        minimized = WINDOW_DOT.minimized,
+        sampleSettings = sampleSettings,
+    }
+    sessionStates = {}
+    stateSince = {}
+    readySince = {}
+    pingStartedAt = {}
+    WINDOW_DOT.minimized = {}
+    sampleSettings = settings
+    for position, session in ipairs(sessions) do
+        local space = row.sessionSpaces[position]
+        sessionStates[space] = session.state
+        stateSince[space] = session.since
+        pingStartedAt[space] = session.pingStartedAt
+        if session.state == 'ready' then
+            readySince[space] = session.since
+        end
+    end
+    local drew, problem = pcall(draw)
+    sessionStates = saved.sessionStates
+    stateSince = saved.stateSince
+    readySince = saved.readySince
+    pingStartedAt = saved.pingStartedAt
+    WINDOW_DOT.minimized = saved.minimized
+    sampleSettings = saved.sampleSettings
+    if not drew then
+        error(problem, 0)
+    end
+end
+
+-- Return the size `row` draws at with `settings`, so the demo can lay out its panel before placing the rows.
+function showSpacePosition.sampleRowSize(
+    row,
+    settings
+)
+    local size = nil
+    withSampleSessions(row, {}, settings, function()
+        size = pageDotsSize(#row.sessionSpaces + 1, 0, row.rowLayout)
+    end)
+    return size
+end
+
+-- Place `row` with its top left corner at `origin` on the screen and show it, framing the focused ring as a live row does in the frame focus_marker style.
+function showSpacePosition.placeSampleRow(
+    row,
+    sessions,
+    settings,
+    origin
+)
+    withSampleSessions(row, sessions, settings, function()
+        local size = pageDotsSize(#row.sessionSpaces + 1, 0, row.rowLayout)
+        local frame = { x = origin.x, y = origin.y, w = size.w, h = size.h }
+        row.dots:frame(frame)
+        row.dotsMotion:frame(frame)
+        row.dotsHover:frame(frame)
+        local focusSlot = nil
+        if styleOf('focus_marker') == 'frame' then
+            focusSlot = row.sessionIndex + 1
+        end
+        layoutHoverFrame(row.dotsHover, nil, focusSlot, 1, {}, row.rowLayout)
+    end)
+    row.dots:show()
+    row.dotsMotion:show()
+    row.dotsHover:show()
+end
+
+-- Draw `row` one frame on at `seconds`, as the live frame timer draws a row, returning whether any ring still moves.
+-- Give each of `sessions` a state, the time it took that state as `since` and, for a ready, the time its ping started as `pingStartedAt`.
+function showSpacePosition.drawSampleRow(
+    row,
+    sessions,
+    settings,
+    seconds
+)
+    local moving = false
+    withSampleSessions(row, sessions, settings, function()
+        moving = drawSessionDotsFrame(row, isEnabled('page_dots_pill'), seconds)
+    end)
+    return moving
+end
+
+function showSpacePosition.deleteSampleRow(row)
+    row.dots:delete()
+    row.dotsMotion:delete()
+    row.dotsHover:delete()
 end
 
 -- Return what follow_ready would do if a session turned ready now.
