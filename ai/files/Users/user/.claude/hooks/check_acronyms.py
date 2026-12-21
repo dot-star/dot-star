@@ -37,6 +37,7 @@ from pathlib import Path
 # dictionary check below already covers all-caps English words, so list only
 # true acronyms. List a hyphenated compound whole when its parts are niche alone.
 WHITELIST = {
+    "ADP",
     "AM",
     "API",
     "AWS",
