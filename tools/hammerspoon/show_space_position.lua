@@ -3786,14 +3786,23 @@ local function stopAnimating()
     end
 end
 
+-- Redraw a pair's session dots one frame on, returning whether any of them still moves.
+local function drawSessionDotsFrame(
+    pair,
+    pillVisible,
+    seconds
+)
+    drawSessionDots(pair, pillVisible, seconds)
+    return sessionDotsAnimate(pair.sessionSpaces, seconds)
+end
+
 -- Redraw every shown row of session dots one frame on; stop the timer on a still frame once nothing moves, so an idle machine never wakes for it.
 local function animateFrame()
     local seconds = hs.timer.secondsSinceEpoch()
     local pillVisible = isEnabled('page_dots_pill')
     local moving = false
     for _, pair in ipairs(shownSessionPairs()) do
-        drawSessionDots(pair, pillVisible, seconds)
-        if sessionDotsAnimate(pair.sessionSpaces, seconds) then
+        if drawSessionDotsFrame(pair, pillVisible, seconds) then
             moving = true
         end
     end
