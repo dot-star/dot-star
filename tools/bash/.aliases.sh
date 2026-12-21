@@ -335,6 +335,31 @@ alias dirs="list_dirstack"
 #}
 #alias "cd"="pushd"
 
+nearest_existing_parent_directory() {
+    # Print the deepest existing folder above a path, or nothing when the walk only reaches "." or "/".
+    #
+    # Examples:
+    #   $ nearest_existing_parent_directory "tools/bash/missing_script.sh:74"
+    #   tools/bash
+    #
+    #   $ nearest_existing_parent_directory "missing_folder/missing_file"
+    #   (prints nothing)
+
+    local candidate
+    candidate="$(dirname "${1}")"
+    while [[ ! -d "${candidate}" ]]; do
+        candidate="$(dirname "${candidate}")"
+    done
+
+    if [[ "${candidate}" == "." ]]; then
+        return
+    elif [[ "${candidate}" == "/" ]]; then
+        return
+    fi
+
+    echo "${candidate}"
+}
+
 better_cd() {
     # Allow cd-ing to a file's directory when a file path has been specified as the argument to cd.
     if [[ "${#}" -eq 0 ]]; then
@@ -354,6 +379,14 @@ better_cd() {
             # silently leaving the caller in the wrong directory.
             if [[ ! -t 0 ]]; then
                 builtin cd "${directory}"
+                return "${?}"
+            fi
+
+            # Land in the deepest existing folder of a path that runs past one (a `file.py:74` reference, a mistyped leaf).
+            nearest_directory="$(nearest_existing_parent_directory "${directory}")"
+            if [[ -n "${nearest_directory}" ]]; then
+                echo "No such directory \"${directory}\"; went to \"${nearest_directory}\"" >&2
+                builtin cd "${nearest_directory}"
                 return "${?}"
             fi
 
