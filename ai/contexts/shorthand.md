@@ -95,6 +95,13 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
 - `vflow` means "visual flow": render the thing under discussion (a pipeline, control flow, data flow, architecture) as a Graphviz graph. Write the DOT source to the session dir, render it with `dot -Tpng -Gdpi=144`, name the PNG per the review-round rule and reveal it in Finder. Prefer it over `flow` when the graph has cycles, crossing edges or too many nodes for box-drawing glyphs.
 - `tl`, `timeline` mean "render the events under discussion as a timeline table": one row per event, oldest first, each showing the gap from the row above. A channel style doc may specialize the layout.
 - `defend`, `prove` mean "defend/prove the prior reply" (justify each claim or item in it)
+- `bu`, `bu <x>` mean "be brutally honest": critique `<x>` (anything the message names or carries), or the thing under discussion when bare, with nothing softened.
+  - Open on the harshest true verdict, in one line.
+  - Number each weakness, worst first; keep a strength only where it moves the verdict.
+  - Render the fix for the worst weakness.
+  - Never invent a flaw; say so when it holds up.
+  - It's a judgment, so don't edit anything; end on a menu offering the fix.
+  <!-- shorthand-match: \bbu\b -->
 - `w`, `weigh` mean "weigh the options the previous message numbered and pick one":
   - Render the option-comparison grid from the `~/.claude/CLAUDE.md` Output section (one row per criterion, one column per option, each cell led by a signal light), then a `❯` on the pick with the deciding reason.
   - It's a judgment, so don't edit anything.

@@ -95,6 +95,13 @@ Generated from this file, so the index can't drift from it; one parse per sessio
 - Graphviz places the nodes and routes the edges itself, so a graph with cycles or crossings stays readable where hand-placed glyphs tangle. `-Gdpi=144` is the Retina density the Workflow screenshot rule asks for; `dot` defaults to 72, which renders blurry.
 -
 -
+- The opposite pole of `defend`: that one argues for a thing, this one argues against it. Default replies soften critique into balanced pros and cons, so asking for honesty in a full sentence each time is the cost the token removes. The target isn't always the prior reply: it can be anything the message itself names or carries.
+  - A reader skimming for the problem stops at the first line, so the verdict leads.
+  - Strengths listed for balance bury the weaknesses the token asked for; one survives only when it moves the verdict.
+  - A rendered fix turns the critique into a decision instead of a mood. A score would add false precision on top of the ranked list, which already carries the weight.
+  - Brutal honesty asked for invites performed toughness; a made-up flaw is as dishonest as a hidden one.
+  - The ask is for a read, not a rewrite, but the menu keeps the fix one token away.
+
 -
   - The grid is defined once in `CLAUDE.md`, so a grid built without the token takes the same shape; the parenthetical stays because this entry gets injected alone.
   -
