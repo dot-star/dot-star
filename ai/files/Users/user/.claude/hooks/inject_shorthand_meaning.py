@@ -122,7 +122,8 @@ def token_to_pattern(
         if piece == "<N>":
             parts.append(r"\d+")
         elif PLACEHOLDER_PATTERN.fullmatch(piece):
-            parts.append(r".+")
+            # Match across line breaks, so a block pasted after the token counts as its argument.
+            parts.append(r"[\s\S]+")
         else:
             parts.append(r"\s+".join(re.escape(word) for word in piece.split(" ")))
     body = "".join(parts)

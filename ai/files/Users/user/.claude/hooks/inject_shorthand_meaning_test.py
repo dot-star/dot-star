@@ -108,6 +108,16 @@ class BuildContextTest(unittest.TestCase):
             with self.subTest(prompt=prompt):
                 self.assert_injects(prompt, lead)
 
+    def test_injects_the_entry_for_an_argument_spanning_lines(self) -> None:
+        """Ensure build_context injects the pattern entry when the argument runs past a line break, as a pasted block does."""
+        cases = {
+            "exp the loader\nand its cache": "`exp <x>` means",
+            "show me the menu\nand its footer\nand its header": "`show me <x>` means",
+        }
+        for prompt, lead in cases.items():
+            with self.subTest(prompt=prompt):
+                self.assert_injects(prompt, lead)
+
     def test_returns_empty_for_a_question_about_a_token(self) -> None:
         """Ensure build_context returns "" when the prompt opens with a question word."""
         for prompt in ("what is play", "should I pick a vs b", "how does c2 work"):
