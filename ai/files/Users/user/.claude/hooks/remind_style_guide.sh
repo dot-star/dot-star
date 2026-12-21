@@ -35,6 +35,10 @@ case "${file_path}" in
     # Skip prose; CLAUDE.md's Writing style already covers it every session.
     :
     ;;
+*.diff | *.patch)
+    # Skip diffs; their lines are copied from the files they change, never written in a style.
+    :
+    ;;
 *)
     context_docs+=("code-style.md")
     is_code_edit="true"

@@ -143,6 +143,8 @@ test_session_id="12345678-90ab-cdef-1234-567890abcdef"
 test_read_marker="/tmp/claude/style_guide_reads/${test_session_id}"
 rm -f "${test_read_marker}"
 run_session_case "${test_session_id}" "/repo/notes.md" "" '"deny"'
+run_session_case "${test_session_id}" "/tmp/claude/session/rules.patch" "" '"deny"'
+run_session_case "${test_session_id}" "/tmp/claude/session/rules.diff" "" '"deny"'
 run_session_case "${test_session_id}" "/tmp/claude/session/objective" "code-style.md" '"deny"'
 run_session_case "${test_session_id}" "/repo/tool.py" "Write an explicit" ""
 rm -f "${test_read_marker}"
