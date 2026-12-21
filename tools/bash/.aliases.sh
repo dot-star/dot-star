@@ -2248,7 +2248,18 @@ go_to_root() {
         fi
     done
 }
-alias r="go_to_root"
+
+conditional_r() {
+    # Go to the repo root when bare, else copy each file's real path as `rc` does:
+    #   r            # cd to the nearest `.git`
+    #   r foo.sh     # copy "/abs/path/to/foo.sh"
+    if [[ "${#}" -eq 0 ]]; then
+        go_to_root
+    else
+        realpath_copy_to_clipboard "${@}"
+    fi
+}
+alias r="conditional_r"
 alias rv="go_to_root && v."
 
 go_to_main_checkout() {
