@@ -1493,6 +1493,20 @@ def paths_written_by_simple(
         words.extend(written_words(invocation=invocation))
         words.extend(script_written_words(invocation=invocation, simple=simple, parsed=parsed))
 
+    return absolute_paths(words=words, directory=directory)
+
+
+def absolute_paths(
+    words: Iterable[str],
+    directory: PurePosixPath | None,
+) -> set[str]:
+    """
+    Returns the file words that name a literal path, made absolute against a directory.
+
+    :param words: File words (relative or absolute) a command names.
+    :param directory: Directory the command runs in, or None when unknown.
+    :return: Absolute, folded paths; a relative path in an unknown directory is left out.
+    """
     paths: set[str] = set()
     for word in words:
         if not word or not is_literal_path(word=word):
