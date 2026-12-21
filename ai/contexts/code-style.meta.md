@@ -56,6 +56,8 @@
   -
   -
   -
+- The comment rules above say how to write a comment and what to cut, never when one is owed, so a function whose name hides its branches could ship bare. A dispatcher's name names the dispatch, not the jobs; without examples the reader has to read the `if` and then each callee to learn what one call does. The examples fit the cap, since a sample the reader scans doesn't count as prose.
+  - A dispatcher modeled on an uncommented sibling inherited the sibling's silence: copying the local shape gave no prompt to write the header.
 -
 - A multi-line computation nested in a string, argument or test hides the outer line's shape: the reader has to find where it closes to see what the line does. The line-count trigger needs no judgment, so the common case can't be argued away as obvious; the opaque trigger catches one-liners that still need decoding. Clear one-line nesting is exempt because naming it adds a line and no meaning.
 - Single quotes in prose read as apostrophes and blend into the sentence, where double quotes mark the value off at a glance. One quote style across every message also lets a reader (or a grep) find values the same way everywhere.
