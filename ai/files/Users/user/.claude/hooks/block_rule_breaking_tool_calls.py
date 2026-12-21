@@ -7,6 +7,10 @@ tested from strings); this script only reads the payload and, when a rule needs
 session history, the transcript. Bash calls get every rule; Write and Edit calls
 get the temp-path rule only.
 
+A Bash call that writes into a code file also gets the one-time code-style
+block `remind_style_guide.sh` gives a session's first Edit or Write, since that
+hook's matcher never sees a file written through Bash.
+
 The transcript supplies two facts: which paths the session already touched (so
 `git add` of a path it never touched asks first) and the last prompt plus the
 skills run since (so a bare `c` accepting a commit offer goes through the
@@ -21,6 +25,7 @@ Usage:
 import json
 import subprocess
 import sys
+from collections.abc import Iterable
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -30,9 +35,13 @@ from block_rule_breaking_tool_calls_rules import SessionContext
 from block_rule_breaking_tool_calls_rules import ToolCall
 from block_rule_breaking_tool_calls_rules import decide_bash
 from block_rule_breaking_tool_calls_rules import decide_file_write
+from block_rule_breaking_tool_calls_rules import paths_filled_by_command
 from block_rule_breaking_tool_calls_rules import touched_paths_from_tool_calls
 from record_pending_paths_when_commit_all_requested_rules import handed_over_paths_file
 from transcript_entries import entry_prompts
+
+# Run the Edit/Write style hook beside this one, so a Bash write gets the same code-style block.
+STYLE_GUIDE_HOOK = Path(__file__).resolve().parent / "remind_style_guide.sh"
 
 
 def read_transcript(transcript_path: str) -> list[dict[str, Any]] | None:
@@ -293,6 +302,49 @@ def read_handed_over_paths(session_id: str) -> frozenset[str]:
     return frozenset(line for line in text.split("\n") if line)
 
 
+def code_style_block(
+    paths: Iterable[str],
+    session_id: str,
+) -> Decision | None:
+    """
+    Returns the one-time code-style block `remind_style_guide.sh` gives a session's first code edit, for a Bash write.
+
+    Runs that hook as if an Edit targeted each file, so it alone decides what
+    counts as code and keeps the once-per-session marker.
+
+    :param paths: Absolute files the Bash command writes content into.
+    :param session_id: Raw session id from the hook payload.
+    :return: The deny carrying `code-style.md`, or None once the session already got it.
+    """
+    for path in sorted(paths):
+        style_payload = {
+            "session_id": session_id,
+            "tool_input": {"file_path": path},
+            "tool_name": "Edit",
+        }
+        try:
+            result = subprocess.run(
+                [str(STYLE_GUIDE_HOOK)],
+                input=json.dumps(style_payload),
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+
+        try:
+            hook_output = json.loads(result.stdout).get("hookSpecificOutput", {})
+        except (json.JSONDecodeError, AttributeError):
+            continue
+
+        if hook_output.get("permissionDecision") == "deny":
+            return Decision(verdict="deny", reason=str(hook_output.get("permissionDecisionReason", "")))
+
+    return None
+
+
 def build_output(decision: Decision) -> dict[str, Any]:
     """
     Builds the hook output carrying a decision and its reason.
@@ -340,7 +392,18 @@ def decide(payload: dict[str, Any]) -> Decision | None:
 
         # Read the transcript only for the git rules that need history; most calls never touch git.
         needs_transcript = "git" in command
-        return decide_bash(command=command, context=build_context(payload=payload, needs_transcript=needs_transcript))
+        context = build_context(payload=payload, needs_transcript=needs_transcript)
+        decision = decide_bash(command=command, context=context)
+        if decision is not None and decision.verdict == "deny":
+            # Leave the code-style block for a write that runs, since it fires once per session.
+            return decision
+
+        filled_paths = paths_filled_by_command(command=command, cwd=context.cwd)
+        style_block = code_style_block(paths=filled_paths, session_id=context.session_id)
+        if style_block is not None:
+            return style_block
+        else:
+            return decision
     elif tool_name in ("Edit", "MultiEdit", "Write"):
         file_path = tool_input.get("file_path")
         if not isinstance(file_path, str):

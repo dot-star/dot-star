@@ -188,6 +188,23 @@ WRITING_PROGRAMS = frozenset(
     ]
 )
 
+# Count these programs as putting content into every file they write (`sed` and `perl` only in place).
+CONTENT_WRITING_PROGRAMS = frozenset(
+    [
+        "perl",
+        "sed",
+        "tee",
+    ]
+)
+
+# Count these programs as putting content into the last file they name.
+COPYING_PROGRAMS = frozenset(
+    [
+        "cp",
+        "mv",
+    ]
+)
+
 # Read these git subcommands' non-option words as files they write.
 WRITING_GIT_SUBCOMMANDS = frozenset(
     [
@@ -1472,6 +1489,65 @@ def paths_named_by(
                 paths.add(normalize(path=directory / value))
 
     return paths
+
+
+def paths_filled_by_command(
+    command: str,
+    cwd: str,
+) -> frozenset[str]:
+    """
+    Returns every file a Bash command writes content into, made absolute against the cwd it runs in.
+
+    Counts an output redirect, an in-place `sed` or `perl`, `tee`, the
+    destination of `cp` or `mv` and the file literals of an inline script that
+    writes. Leaves out `rm`, `chmod`, `touch` and `git`, which change a file
+    without putting code in it.
+
+    :param command: Command as submitted by the Bash tool call.
+    :param cwd: Directory the command line starts in.
+    :return: Absolute, folded paths.
+    """
+    parsed = parse_command(command=command)
+    if parsed is None:
+        return frozenset()
+
+    paths: set[str] = set()
+    for expanded, directory in walk_commands(parsed=parsed, cwd=cwd):
+        words: list[str] = []
+        for redirect in expanded.redirects:
+            duplicates_descriptor = redirect.operator == ">&" and (redirect.target.isdigit() or redirect.target == "-")
+            if ">" not in redirect.operator:
+                continue
+            elif duplicates_descriptor:
+                continue
+            else:
+                words.append(redirect.target)
+
+        invocation = split_program(simple=expanded)
+        if invocation is not None:
+            words.extend(filled_words(invocation=invocation))
+            words.extend(script_written_words(invocation=invocation, simple=expanded, parsed=parsed))
+
+        paths.update(absolute_paths(words=words, directory=directory))
+
+    return frozenset(paths)
+
+
+def filled_words(invocation: Invocation) -> list[str]:
+    """
+    Returns the words naming files a program writes content into.
+
+    :param invocation: Program and its arguments.
+    :return: File words (relative or absolute), empty for a program that puts no content in a file.
+    """
+    written = written_words(invocation=invocation)
+    if invocation.program in CONTENT_WRITING_PROGRAMS:
+        return written
+    elif invocation.program in COPYING_PROGRAMS:
+        # Keep the destination alone; the source is only read.
+        return written[-1:]
+    else:
+        return []
 
 
 def paths_written_by_simple(

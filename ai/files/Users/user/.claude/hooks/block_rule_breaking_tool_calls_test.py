@@ -24,6 +24,7 @@ from block_rule_breaking_tool_calls_rules import ToolCall
 from block_rule_breaking_tool_calls_rules import decide_bash
 from block_rule_breaking_tool_calls_rules import decide_file_write
 from block_rule_breaking_tool_calls_rules import find_text_problems
+from block_rule_breaking_tool_calls_rules import paths_filled_by_command
 from block_rule_breaking_tool_calls_rules import touched_paths_from_tool_calls
 
 HOOK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "block_rule_breaking_tool_calls.py")
@@ -374,6 +375,43 @@ class TouchedPathsTest(unittest.TestCase):
         """Ensure touched_paths_from_tool_calls resolves a relative path against the cwd of its own call."""
         calls = [ToolCall(name="Bash", tool_input={"command": "touch new.py"}, cwd="/other")]
         self.assertIn("/other/new.py", touched_paths_from_tool_calls(calls=calls))
+
+
+class FilledPathsTest(unittest.TestCase):
+    """Test the `paths_filled_by_command` function."""
+
+    def test_counts_redirects_and_in_place_edits(self) -> None:
+        """Ensure paths_filled_by_command returns a heredoc redirect target and an in-place `sed` file."""
+        command = "cat > check.yaml <<'EOF'\nname: x\nEOF\nsed -i '' 's/a/b/' /other/run.sh"
+        self.assertEqual(
+            paths_filled_by_command(command=command, cwd=REPO),
+            frozenset(
+                [
+                    "/other/run.sh",
+                    "/repo/check.yaml",
+                ]
+            ),
+        )
+
+    def test_counts_copy_destination_alone(self) -> None:
+        """Ensure paths_filled_by_command returns the destination of `cp`, never its source."""
+        self.assertEqual(
+            paths_filled_by_command(command="cp source.py copy.py", cwd=REPO),
+            frozenset(["/repo/copy.py"]),
+        )
+
+    def test_counts_files_an_inline_script_writes(self) -> None:
+        """Ensure paths_filled_by_command returns the file an inline Python script writes."""
+        command = "python3 - <<'EOF'\nopen('tool.py', 'w').write('x')\nEOF"
+        self.assertEqual(
+            paths_filled_by_command(command=command, cwd=REPO),
+            frozenset(["/repo/tool.py"]),
+        )
+
+    def test_skips_commands_that_put_no_content_in_a_file(self) -> None:
+        """Ensure paths_filled_by_command skips `rm`, `chmod`, `git checkout`, a read-only `sed` and `2>&1`."""
+        command = "rm a.py && chmod +x b.sh && git checkout c.py && sed 's/a/b/' d.py && make 2>&1"
+        self.assertEqual(paths_filled_by_command(command=command, cwd=REPO), frozenset())
 
 
 class CommitMessageTest(unittest.TestCase):
@@ -765,6 +803,29 @@ class HookContractTest(unittest.TestCase):
             os.unlink(transcript.name)
 
         self.assertEqual(decision["permissionDecision"], "ask")
+
+    def test_blocks_first_code_write_through_bash_once(self) -> None:
+        """Ensure the hook denies a session's first Bash write into a code file with code-style.md, then lets the next through."""
+        style_session_id = "12345678-90ab-cdef-1234-567890abcdee"
+        style_marker = f"/tmp/claude/style_guide_reads/{style_session_id}"
+        if os.path.exists(style_marker):
+            os.unlink(style_marker)
+
+        payload = {
+            "cwd": REPO,
+            "session_id": style_session_id,
+            "tool_input": {"command": "cat > check.yaml <<'EOF'\nname: x\nEOF"},
+            "tool_name": "Bash",
+        }
+
+        first_decision = json.loads(self.run_hook(payload=payload))["hookSpecificOutput"]
+        self.addCleanup(os.unlink, style_marker)
+        second_output = self.run_hook(payload=payload)
+
+        self.assertEqual(first_decision["permissionDecision"], "deny")
+        self.assertIn("/repo/check.yaml", first_decision["permissionDecisionReason"])
+        self.assertIn("# Code style", first_decision["permissionDecisionReason"])
+        self.assertEqual(second_output, "")
 
     def test_denies_stray_write(self) -> None:
         """Ensure the hook denies a Write to a stray temp path."""

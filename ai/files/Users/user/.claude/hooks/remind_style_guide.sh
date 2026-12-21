@@ -4,6 +4,7 @@
 # context so code lands in the user's style while it is written, not on request.
 # Ask for a trim pass on docs loaded into context.
 # Silent for paths with no matching guide.
+# Keep the payload fields stable: block_rule_breaking_tool_calls.py replays Bash writes through them.
 
 set -u
 
