@@ -224,6 +224,9 @@
 -
 -
 - A speaker label quotes as surely as quote marks do, so a pointer after one reads as the speaker's own words. Repeating the text costs a few words; a pointer costs the reader a jump back up the reply to rebuild the row.
+  - Quote marks promise the speaker's exact words, so a reader repeats or cites the text as theirs. Agents paraphrase while copying and hand retyping drops characters, and the slip surfaces only when someone compares it against the source, often after it has gone out under the person's name.
+  - A visible mark keeps the unchecked quote from passing as checked once it leaves the session that knew its status.
+  - Spot checks measure how reliable the copier was, not whether any particular unchecked quote is right, so the unchecked ones stay open work rather than an accepted risk.
 -
 -
   -
