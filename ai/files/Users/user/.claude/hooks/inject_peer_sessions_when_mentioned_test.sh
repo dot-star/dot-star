@@ -47,9 +47,12 @@ last_section=""
 
 # Feed the hook a prompt that mentions a peer and echo the context it injects.
 injected_context() {
+    local prompt="$1"
+
     command jq \
         --null-input \
-        '{prompt: "go find the other session", session_id: "12345678-90ab-cdef-1234-567890abcdef", cwd: "/tmp"}' |
+        --arg prompt "${prompt}" \
+        '{prompt: $prompt, session_id: "12345678-90ab-cdef-1234-567890abcdef", cwd: "/tmp"}' |
         "${HOOK}" |
         command jq --raw-output '.hookSpecificOutput.additionalContext'
 }
@@ -133,9 +136,17 @@ done < <(
 
 echo ""
 echo "== Should REPORT the fixture registry =="
-context="$(injected_context)"
+context="$(injected_context "go find the other session")"
 check_context "lists a live peer" "- foo-12 (idle) in /tmp/foo" "${context}"
+check_context "lists the peer's id" "  id: abcdef12-3456-7890-abcd-ef1234567890" "${context}"
 check_context "flags a registry file missing its name" "2.json lacks a name or sessionId field" "${context}"
+
+echo ""
+echo "== Should RESOLVE session ids in the prompt =="
+context="$(injected_context "tell abcdef1")"
+check_context "names the session an id prefix points at" "- id abcdef1 is session \"foo-12\"" "${context}"
+context="$(injected_context "tell bcdef12")"
+check_context "reports an id that resolves to no name" "- id bcdef12 didn't resolve: " "${context}"
 
 echo ""
 echo "== Summary: ${passes} passed, ${fails} failed =="

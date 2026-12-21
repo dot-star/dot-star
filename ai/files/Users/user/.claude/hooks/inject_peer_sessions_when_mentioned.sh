@@ -22,12 +22,51 @@ source "${script_dir}/claude_session_dir.inc.sh"
         '.prompt // "", .session_id // ""'
 )
 
-# Return success when the prompt points at a session other than this one.
-mentions_peer_session() {
+# Echo one line per id-shaped prompt token that names a live session, or the resolver's reason when it can't pick one.
+resolve_session_ids_in_prompt() {
     local lowered
+    local token
+    local resolution
+    local exit_code
 
     # Lowercase with tr: macOS ships bash 3.2, which lacks ${var,,}.
     lowered="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+
+    # Read each run of characters an id can hold as one token; BSD tr has no long flags.
+    while IFS= read -r token; do
+        if [[ "${#token}" -lt 7 ]]; then
+            continue
+        fi
+
+        if resolution="$("${script_dir}/resolve_session_id_to_name.sh" "${token}" 2>&1)"; then
+            exit_code=0
+        else
+            exit_code="$?"
+        fi
+
+        # Skip a token no live session carries, since most are commit hashes or plain words.
+        if [[ "${exit_code}" -eq 2 ]]; then
+            continue
+        elif [[ "${exit_code}" -eq 0 ]]; then
+            printf '%s\n' "- id ${token} is session \"${resolution}\""
+        else
+            printf '%s\n' "- id ${token} didn't resolve: ${resolution}"
+        fi
+    done < <(printf '%s\n' "${lowered}" | tr -cs '0-9a-f-' '\n')
+}
+
+# Return success when the prompt points at a session other than this one.
+mentions_peer_session() {
+    local prompt="$1"
+    local session_id_resolutions="$2"
+    local lowered
+
+    if [[ -n "${session_id_resolutions}" ]]; then
+        return 0
+    fi
+
+    # Lowercase with tr: macOS ships bash 3.2, which lacks ${var,,}.
+    lowered="$(printf '%s' "${prompt}" | tr '[:upper:]' '[:lower:]')"
 
     case "${lowered}" in
     *"another session"* | *"other session"* | *"peer session"* | *"another claude"* | *"other claude"*)
@@ -67,7 +106,9 @@ names_live_session() {
     return 1
 }
 
-if ! mentions_peer_session "${prompt}"; then
+session_id_resolutions="$(resolve_session_ids_in_prompt "${prompt}")"
+
+if ! mentions_peer_session "${prompt}" "${session_id_resolutions}"; then
     exit 0
 fi
 
@@ -127,6 +168,7 @@ for registry in "${HOME}/.claude/sessions/"*".json"; do
     done
 
     rows+=$'\n'"- ${name} (${state}) in ${cwd}"
+    rows+=$'\n'"  id: ${session_id}"
     rows+=$'\n'"  objective: ${objective}"
     rows+=$'\n'"  latest prompt: ${latest_prompt}"
     rows+=$'\n'"  transcript: ${transcript}"
@@ -137,6 +179,11 @@ if [[ -z "${rows}" ]]; then
     context+=$'\n- (none besides this one)'
 else
     context+="${rows}"
+fi
+
+if [[ -n "${session_id_resolutions}" ]]; then
+    context+=$'\nSession ids in the prompt:'
+    context+=$'\n'"${session_id_resolutions}"
 fi
 
 if [[ -n "${problems}" ]]; then
