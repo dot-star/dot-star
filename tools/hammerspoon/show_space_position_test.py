@@ -26,6 +26,17 @@ PANEL_ELEMENT_TYPES = {
     "text",
 }
 
+# Let these module-level tables be looked up by a variable outside the session record, since none of them holds a ring's session state.
+NOT_SESSION_STATE_TABLES = {
+    # Hold each Space's canvases, where a sample row brings canvases of its own.
+    "edgeBarsBySpace",
+    # Key the setting reads and the sample row's stand-ins by setting name.
+    "sampleSettings",
+    "settingsCache",
+    # Name the screen_spaces module, whose name the row functions reuse for a parameter holding a screen's Spaces.
+    "screenSpaces",
+}
+
 
 def read(path: Path) -> str:
     """
@@ -103,6 +114,35 @@ def used_members(
     return members
 
 
+def top_level_names(source: str) -> set[str]:
+    """
+    Returns every name a Lua source declares as a top-level local.
+
+    :param source: Lua source to scan.
+    :return: Local names, functions included (e.g. "sessionRecord", "WINDOW_DOT").
+    """
+    names: set[str] = set()
+    for match in re.finditer(r"^local (?:function )?(\w+)", source, flags=re.MULTILINE):
+        names.add(match.group(1))
+    return names
+
+
+def tables_indexed_by_variable(source: str) -> set[str]:
+    """
+    Returns every top-level table, or field of one, a Lua source looks up by a variable, the way a per-ring table is read (e.g. `readySince[space]`).
+
+    :param source: Lua source to scan.
+    :return: Dotted paths to the tables (e.g. "sessionRecord.readySince" for `sessionRecord.readySince[space]`).
+    """
+    top_level = top_level_names(source)
+    paths: set[str] = set()
+    for match in re.finditer(r"(?<![.\w])(\w+(?:\.\w+)*)\[[a-z]\w*\]", source):
+        path = match.group(1)
+        if path.split(".")[0] in top_level:
+            paths.add(path)
+    return paths
+
+
 class DrawsOnlyThroughLiveModuleTest(unittest.TestCase):
     """Test that the demo and the benchmark draw no dots of their own."""
 
@@ -118,6 +158,32 @@ class DrawsOnlyThroughLiveModuleTest(unittest.TestCase):
     def test_benchmark_builds_no_canvas(self) -> None:
         """Ensure show_space_position_benchmark.lua builds no canvas of its own."""
         self.assertNotIn("hs.canvas.new", read(BENCHMARK_PATH))
+
+
+class KeepsSessionStateInRecordTest(unittest.TestCase):
+    """Test that every per-ring session table sits in the session record a sample row swaps whole."""
+
+    def test_live_module_keeps_session_tables_in_record(self) -> None:
+        """Ensure show_space_position.lua looks up no top-level table by a variable outside the session record, its constants and the known exceptions."""
+        outside: set[str] = set()
+        for path in tables_indexed_by_variable(read(LIVE_PATH)):
+            if path.startswith("sessionRecord."):
+                continue
+            elif re.fullmatch(r"[A-Z][A-Z0-9_]*", path.split(".")[-1]):
+                # Skip a constant table, named in capitals down to its last field, which holds no session's state.
+                continue
+            elif path in NOT_SESSION_STATE_TABLES:
+                continue
+            outside.add(path)
+        self.assertEqual(outside, set())
+
+    def test_live_module_reads_session_record(self) -> None:
+        """Ensure tables_indexed_by_variable finds the session record's tables, so the check above isn't vacuous."""
+        self.assertIn("sessionRecord.readySince", tables_indexed_by_variable(read(LIVE_PATH)))
+
+    def test_exceptions_still_exist(self) -> None:
+        """Ensure every name in NOT_SESSION_STATE_TABLES is still looked up by a variable, so a stale exception can't hide a new table of the same name."""
+        self.assertLessEqual(NOT_SESSION_STATE_TABLES, tables_indexed_by_variable(read(LIVE_PATH)))
 
 
 class CopiesNoLiveConstantsTest(unittest.TestCase):
