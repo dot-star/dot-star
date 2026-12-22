@@ -330,6 +330,25 @@ class HookContractTest(unittest.TestCase):
         output = json.loads(self.run_hook(self.payload(cwd=self.repo, file_path=module)))
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
 
+    def test_stays_silent_for_an_ignored_file(self) -> None:
+        """Ensure the hook allows a main checkout Write to a file git ignores."""
+        with open(os.path.join(self.repo, ".gitignore"), "w", encoding="utf-8") as handle:
+            handle.write("/private-*\n")
+
+        self.write_prompts(prompts=["add a file"])
+        payload = self.payload(cwd=self.repo, file_path=os.path.join(self.repo, "private-notes.md"))
+        self.assertEqual(self.run_hook(payload=payload), "")
+
+    def test_asks_for_a_tracked_file_matching_an_ignore_pattern(self) -> None:
+        """Ensure the hook asks before a Write to a tracked file an ignore pattern also matches."""
+        with open(os.path.join(self.repo, ".gitignore"), "w", encoding="utf-8") as handle:
+            handle.write("/a.txt\n")
+
+        self.write_prompts(prompts=["edit a file"])
+        payload = self.payload(cwd=self.repo, file_path=os.path.join(self.repo, "a.txt"))
+        output = json.loads(self.run_hook(payload=payload))
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+
     def test_stays_silent_outside_git(self) -> None:
         """Ensure the hook allows a Write outside any repository."""
         self.write_prompts(["add a file"])

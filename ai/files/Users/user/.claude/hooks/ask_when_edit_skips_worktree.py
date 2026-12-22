@@ -117,6 +117,38 @@ def pending_paths(top_level: str) -> list[str] | None:
     return [os.path.realpath(path) for path in porcelain_paths(result.stdout, top_level=top_level)]
 
 
+def is_ignored(
+    top_level: str,
+    file_path: str,
+) -> bool:
+    """
+    Returns whether git ignores a file, so a worktree never gets a copy of it.
+
+    :param top_level: Root of the checkout holding the file.
+    :param file_path: Absolute, resolved path of the file.
+    :return: True for an ignored file; False for a tracked one, or when git can't say.
+    """
+    try:
+        result = subprocess.run(
+            [
+                "git",
+                "-C",
+                top_level,
+                "check-ignore",
+                "--quiet",
+                "--",
+                file_path,
+            ],
+            capture_output=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+    return result.returncode == 0
+
+
 def main() -> None:
     """Read the hook payload on stdin and print an ask decision when the edit skips the worktree."""
     try:
@@ -165,6 +197,9 @@ def main() -> None:
         main_checkout_dirty=main_checkout_dirty,
     )
     if reason is None:
+        return
+    elif is_ignored(top_level=target.top_level, file_path=resolved_path):
+        # Allow an ignored file, since an edit to a worktree's copy could never land.
         return
 
     json.dump(
