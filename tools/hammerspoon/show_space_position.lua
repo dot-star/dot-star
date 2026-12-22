@@ -16,6 +16,7 @@
 --   Hold the objective bubble still under the row's center, a fixed-width box there, its left edge at the row's start or follow the pointer (objective_bubble_anchor, needs objective_bubble).
 --   Outline the objective bubble with a dark ring and a faint light one inside it, a faint white hairline, a solid white ring, the hover frame's blue, its session's state color or nothing (objective_bubble_outline, needs objective_bubble).
 --   Give each session in an ordinary window on a desktop its own ring after the home triangle, set off from the full-screen Spaces' rings by a divider; click one to focus its window (session_state).
+--   Follow a row's own rings with every other screen's, each screen after a divider and an icon naming it, so a session on one screen shows on every screen's dots (session_state).
 --   Shrink a minimized session window's ring into the bottom of its slot, grouped after the others behind a divider, and on a desktop join the rings Fn+Left/Right cycles through (the front app's windows there, by Cmd+`) with a rail beneath them (window_marks, needs session_state).
 --   Switch to a Space whose session turned ready, once you've been idle a while (follow_ready, needs session_state).
 --   Show a countdown left of the dots to when follow_ready arms, for debugging (follow_countdown, needs follow_ready).
@@ -440,6 +441,10 @@ local WINDOW_DOT = {
     DIVIDER_COLOR = { white = 0.55, alpha = 1 },
     -- Widen the gap at each divider past the gap between dots, so the groups it splits read apart at a glance and no frame reaches the rule.
     DIVIDER_EXTRA_GAP = 20,
+    -- Widen the gap at a screen boundary by a whole slot past its divider, room for the icon naming the screen whose rings follow.
+    SCREEN_EXTRA_GAP = DOT_SIZE + DOT_GAP,
+    -- Stroke the screen icon thinner than a ring, so it reads as a label rather than a session.
+    SCREEN_ICON_STROKE = 2,
     -- Check focus often enough that the frame follows a Cmd+` press without a visible lag.
     FOCUS_POLL_SECONDS = 0.2,
     -- Shrink a minimized window's ring enough to read as tucked away while its state color still shows.
@@ -723,13 +728,13 @@ local function dotsEndPadding()
 end
 
 -- Return the dots canvas's size; a column gives each slot the strip beneath its dot too, so the last dot's focus underline isn't clipped.
--- Grow a row by `growth`, the room anything hung beneath its labels takes, and by the widened gap at each of `rowLayout.dividerSlots`.
+-- Grow a row by `growth`, the room anything hung beneath its labels takes, by the widened gap at each of `rowLayout.dividerSlots` and by the icon's slot at each of `rowLayout.screenSlots`.
 local function pageDotsSize(
     count,
     growth,
     rowLayout
 )
-    local dividersGap = #rowLayout.dividerSlots * WINDOW_DOT.DIVIDER_EXTRA_GAP
+    local dividersGap = #rowLayout.dividerSlots * WINDOW_DOT.DIVIDER_EXTRA_GAP + #rowLayout.screenSlots * WINDOW_DOT.SCREEN_EXTRA_GAP
     if isEnabled('vertical_dots') then
         return { w = TITLE_BAR_HEIGHT, h = count * (DOT_SIZE + DOT_GAP) + 2 * DOTS_PADDING + dividersGap }
     end
@@ -761,6 +766,11 @@ local function pageDotCenter(
     for _, dividerSlot in ipairs(rowLayout.dividerSlots) do
         if slot > dividerSlot then
             along = along + WINDOW_DOT.DIVIDER_EXTRA_GAP
+        end
+    end
+    for _, screenSlot in ipairs(rowLayout.screenSlots) do
+        if slot > screenSlot.slot then
+            along = along + WINDOW_DOT.SCREEN_EXTRA_GAP
         end
     end
     if isEnabled('vertical_dots') then
@@ -2320,15 +2330,87 @@ function WINDOW_DOT.groupOf(key)
 end
 
 -- Return the slot of each ring in the row's `spaces` that ends its group, which a divider follows; none for a row of one group.
-function WINDOW_DOT.dividerSlots(spaces)
+-- End a group at each of `screenSlots` too, where another screen's rings start, even when both sides hold the same kind of ring.
+function WINDOW_DOT.dividerSlots(
+    spaces,
+    screenSlots
+)
+    local startsScreen = {}
+    for _, screenSlot in ipairs(screenSlots) do
+        startsScreen[screenSlot.slot] = true
+    end
     local slots = {}
+    for _, screenSlot in ipairs(screenSlots) do
+        if screenSlot.slot == 1 then
+            -- Split the home triangle from the first other screen's rings when this screen has none of its own.
+            slots[#slots + 1] = 1
+        end
+    end
     for position = 1, #spaces - 1 do
-        if WINDOW_DOT.groupOf(spaces[position]) ~= WINDOW_DOT.groupOf(spaces[position + 1]) then
-            -- Count the home triangle as slot 1.
-            slots[#slots + 1] = position + 1
+        -- Count the home triangle as slot 1.
+        local slot = position + 1
+        if startsScreen[slot] then
+            slots[#slots + 1] = slot
+        elseif WINDOW_DOT.groupOf(spaces[position]) ~= WINDOW_DOT.groupOf(spaces[position + 1]) then
+            slots[#slots + 1] = slot
         end
     end
     return slots
+end
+
+-- Return the screen slot in `rowLayout` whose icon follows `slot`, or nil when another kind of gap or none does.
+function WINDOW_DOT.screenSlotAfter(
+    slot,
+    rowLayout
+)
+    for _, screenSlot in ipairs(rowLayout.screenSlots) do
+        if screenSlot.slot == slot then
+            return screenSlot
+        end
+    end
+    return nil
+end
+
+-- Return the center of the icon slot that opens at `screenSlot`, the whole slot just before the first ring of the screen it names.
+function WINDOW_DOT.screenIconCenter(
+    screenSlot,
+    rowLayout
+)
+    local after = pageDotCenter(screenSlot.slot + 1, rowLayout)
+    if isEnabled('vertical_dots') then
+        return { x = after.x, y = after.y - WINDOW_DOT.SCREEN_EXTRA_GAP }
+    end
+    return { x = after.x - WINDOW_DOT.SCREEN_EXTRA_GAP, y = after.y }
+end
+
+-- Return a laptop or a monitor outline at each of `rowLayout.screenSlots`, naming the screen whose rings follow it.
+function WINDOW_DOT.screenIconElements(rowLayout)
+    local elements = {}
+    local color = WINDOW_DOT.DIVIDER_COLOR
+    local stroke = WINDOW_DOT.SCREEN_ICON_STROKE
+    for _, screenSlot in ipairs(rowLayout.screenSlots) do
+        local center = WINDOW_DOT.screenIconCenter(screenSlot, rowLayout)
+        local display
+        if screenSlot.builtIn then
+            -- Sit a laptop's lid on a base wider than it, the outline a laptop reads as at a glance.
+            display = { x = center.x - 10, y = center.y - 9, w = 20, h = 13 }
+            elements[#elements + 1] = line({ { x = center.x - 14, y = center.y + 6 }, { x = center.x + 14, y = center.y + 6 } }, color, stroke + 1)
+        else
+            -- Stand a monitor on a short neck and foot, the outline a desktop display reads as at a glance.
+            display = { x = center.x - 12, y = center.y - 10, w = 24, h = 15 }
+            elements[#elements + 1] = line({ { x = center.x, y = center.y + 5 }, { x = center.x, y = center.y + 9 } }, color, stroke)
+            elements[#elements + 1] = line({ { x = center.x - 6, y = center.y + 9 }, { x = center.x + 6, y = center.y + 9 } }, color, stroke)
+        end
+        elements[#elements + 1] = {
+            type = 'rectangle',
+            action = 'stroke',
+            strokeColor = color,
+            strokeWidth = stroke,
+            roundedRectRadii = { xRadius = 2, yRadius = 2 },
+            frame = display,
+        }
+    end
+    return elements
 end
 
 -- Return a rule in the middle of each divider's gap in the row `rowLayout` places, its `dropped` slots hung lower.
@@ -2341,6 +2423,11 @@ function WINDOW_DOT.dividerElements(
     for _, slot in ipairs(rowLayout.dividerSlots) do
         local before = pageDotCenter(slot, rowLayout)
         local after = pageDotCenter(slot + 1, rowLayout)
+        local screenSlot = WINDOW_DOT.screenSlotAfter(slot, rowLayout)
+        if screenSlot ~= nil then
+            -- Hold the rule between the last ring and the screen's icon, which takes the slot before the screen's first ring.
+            after = WINDOW_DOT.screenIconCenter(screenSlot, rowLayout)
+        end
         local middle = { x = (before.x + after.x) / 2, y = (before.y + after.y) / 2 }
         local reach = DOT_SIZE / 2 - WINDOW_DOT.DIVIDER_INSET
         local points
@@ -2385,6 +2472,9 @@ local function layoutSessionDots(
         elements[#elements + 1] = element
     end
     for _, element in ipairs(WINDOW_DOT.dividerElements(dropped, rowLayout)) do
+        elements[#elements + 1] = element
+    end
+    for _, element in ipairs(WINDOW_DOT.screenIconElements(rowLayout)) do
         elements[#elements + 1] = element
     end
     for _, element in ipairs(WINDOW_DOT.railElements(cyclePositions, parentOf, rowLayout)) do
@@ -3101,7 +3191,7 @@ local function pruneEdgeBars()
     pinCanvasesToSpaces.pruneClosedSpaces(edgeBarsBySpace, deleteEdgeBarPair)
 end
 
--- Return the ring keys a screen's `screenSpaces` row shows, in row order: each session in an ordinary window on one of them, oldest window first, then each Space.
+-- Return the ring keys of a screen's own `screenSpaces`, in row order: each session in an ordinary window on one of them, oldest window first, then each Space.
 local function sessionRingKeys(screenSpaces)
     local spaces = {}
     if sessionRecord.reading ~= nil then
@@ -3135,6 +3225,44 @@ local function sessionRingKeys(screenSpaces)
         end
     end
     return spaces
+end
+
+-- Append every other screen's own rings to `rings`, the row of the screen holding `rowSpaces`, so a session on one screen shows on every screen's dots.
+-- Return a screen slot where each other screen's rings start, skipping a screen with none, which would leave its icon naming nothing.
+function WINDOW_DOT.appendOtherScreens(
+    rings,
+    rowSpaces
+)
+    local screenSlots = {}
+    local screens = hs.screen.allScreens()
+    -- Order the screens as they sit on the desk, left to right, so every row lists them the same way.
+    table.sort(screens, function(a, b)
+        local aFrame = a:fullFrame()
+        local bFrame = b:fullFrame()
+        if aFrame.x ~= bFrame.x then
+            return aFrame.x < bFrame.x
+        end
+        return aFrame.y < bFrame.y
+    end)
+    for _, screen in ipairs(screens) do
+        local spaces = screenSpaces.of(screen)
+        local keys = sessionRingKeys(spaces)
+        if spaces[1] == rowSpaces[1] then
+            -- Skip the row's own screen, whose rings lead the row.
+        elseif #keys == 0 then
+            -- Skip a screen with no rings.
+        else
+            -- Mark the slot of the last ring so far, counting the home triangle as slot 1, which the screen's divider and icon follow.
+            screenSlots[#screenSlots + 1] = {
+                slot = #rings + 1,
+                builtIn = screen:name():find('Built-in', 1, true) ~= nil,
+            }
+            for _, key in ipairs(keys) do
+                rings[#rings + 1] = key
+            end
+        end
+    end
+    return screenSlots
 end
 
 -- Rank hop targets from a given read; assigned beside hopOrder below, which ranks a fresh one.
@@ -3342,11 +3470,14 @@ local function placeEdgeBars(
     local slotIndex = index
     -- Track the slots the dividers follow, to widen the gap after each; the plain dots have none.
     local dividerSlots = {}
+    -- Track the slots each other screen's icon follows; the plain dots show this screen alone.
+    local screenSlots = {}
     if isEnabled('session_state') then
         -- Read which windows are minimized before ordering the rings, which groups them by it.
         sessionRecord.minimized = WINDOW_DOT.minimizedKeys()
         pair.sessionSpaces = sessionRingKeys(screenSpaces)
-        dividerSlots = WINDOW_DOT.dividerSlots(pair.sessionSpaces)
+        screenSlots = WINDOW_DOT.appendOtherScreens(pair.sessionSpaces, screenSpaces)
+        dividerSlots = WINDOW_DOT.dividerSlots(pair.sessionSpaces, screenSlots)
         pair.dotSpaces = { screenSpaces[1] }
         slotIndex = 1
         local focusedWindowKey = WINDOW_DOT.focusedKey()
@@ -3362,7 +3493,11 @@ local function placeEdgeBars(
     end
 
     -- Gather what places the row's slots in one table, which every layout helper takes as is.
-    pair.rowLayout = { agesAbove = BAND.agesAboveDots(pair), dividerSlots = dividerSlots }
+    pair.rowLayout = {
+        agesAbove = BAND.agesAboveDots(pair),
+        dividerSlots = dividerSlots,
+        screenSlots = screenSlots,
+    }
     -- Label each slot with the Ctrl+N key that reaches its Space; a window ring has none.
     local keys = numberedSpaceKeys.keysFor(screenSpaces)
     pair.slotHotkeys = {}
@@ -3474,9 +3609,16 @@ local function placeEdgeBars(
     end
     -- Redraw the frames when the column toggles, the row resizes or grows for a fork, a different ring drops, the divider moves, or the focus moves, which move a frame's slot center, depth or the end slots' trim.
     local droppedKey = table.concat(dotsDropped, ',')
-    if pair.hoverVertical ~= vertical or pair.hoverCount ~= dotsCount or pair.hoverScale ~= scale or pair.focusSlot ~= focusSlot or pair.hoverGrowth ~= dotsGrowth or pair.hoverDroppedKey ~= droppedKey or pair.hoverAgesAbove ~= pair.rowLayout.agesAbove or pair.hoverDividersKey ~= table.concat(dividerSlots, ',') then
+
+    -- Key the gaps by the screen slots too, since a screen's icon widens the gap at a divider that stays put.
+    local screenSlotNumbers = {}
+    for _, screenSlot in ipairs(screenSlots) do
+        screenSlotNumbers[#screenSlotNumbers + 1] = screenSlot.slot
+    end
+    local gapsKey = table.concat(dividerSlots, ',') .. '|' .. table.concat(screenSlotNumbers, ',')
+    if pair.hoverVertical ~= vertical or pair.hoverCount ~= dotsCount or pair.hoverScale ~= scale or pair.focusSlot ~= focusSlot or pair.hoverGrowth ~= dotsGrowth or pair.hoverDroppedKey ~= droppedKey or pair.hoverAgesAbove ~= pair.rowLayout.agesAbove or pair.hoverDividersKey ~= gapsKey then
         pair.focusSlot = focusSlot
-        pair.hoverDividersKey = table.concat(dividerSlots, ',')
+        pair.hoverDividersKey = gapsKey
         layoutHoverFrame(pair.dotsHover, pair.hoverSlot, pair.focusSlot, scale, dotsDropped, pair.rowLayout)
         pair.hoverVertical = vertical
         pair.hoverCount = dotsCount
@@ -3901,7 +4043,11 @@ function showSpacePosition.newSampleRow(
         sessionSpaces = spaces,
         followOrder = {},
         sessionParentOf = {},
-        rowLayout = { agesAbove = false, dividerSlots = {} },
+        rowLayout = {
+            agesAbove = false,
+            dividerSlots = {},
+            screenSlots = {},
+        },
         cyclePositions = {},
         slotHotkeys = slotHotkeys,
     }
@@ -4184,7 +4330,12 @@ function showSpacePosition.clockRightInset(fullScreen)
         return nil
     end
     -- Measure a lone dot, whose width no divider or age line changes.
-    return pageDotsSize(1, 0, { agesAbove = false, dividerSlots = {} }).w + COUNTDOWN.WIDTH
+    local rowLayout = {
+        agesAbove = false,
+        dividerSlots = {},
+        screenSlots = {},
+    }
+    return pageDotsSize(1, 0, rowLayout).w + COUNTDOWN.WIDTH
 end
 
 -- Turn an experiment on or off, pick a style or set a number, or report every one's current value when called with no name.
