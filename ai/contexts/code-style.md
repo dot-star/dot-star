@@ -15,6 +15,11 @@ Loaded on demand: the Writing style section of `~/.claude/CLAUDE.md` points here
   - Fill every collection that walks the same input in one loop, rather than one comprehension per collection.
   - Fail: `labels = {key: ("" if key in blank_keys else value) for key, value in rows.items()}`
   - Pass: `labels = {}`, then `for key, value in rows.items():`, then `if key in blank_keys:` / `labels[key] = ""`, `else:` / `labels[key] = value`
+- Compare the field that holds a value, never the object's printed form (`str(obj)`, `repr(obj)`, serialized JSON). The printed form also carries memory addresses, timestamps and unrelated ids, so a short value matches by chance.
+  - Fail: `if "12345" in str(event):`
+  - Pass: `if event["tags"].get("tenant_id") == NOISY_TENANT_ID:`
+  - Set a field where the object is created when none holds the value yet; matching a stricter pattern in the printed form only makes the false match rarer.
+  - Search an exception's message only when the library gives no type or code to check.
 - Prefer spelling out the cases over a regex group when they're few and known: `deploy`, `deployed`, `deploying`, not `deploy(ed|ing)?`. A group or alternation packs several cases into one expression that's harder to read, diff, and reason about; reach for it only when the alternatives are open-ended or too many to enumerate.
 - Make every concrete subclass state its own answer for a base-class hook; never let one inherit a silent no-op default. A subclass that never addresses the hook otherwise behaves as if it had chosen the default, with nothing marking the omission.
   - Raise `NotImplementedError` (or the language's equivalent) in the base, so a missing override fails loudly at the call site instead of quietly doing nothing.

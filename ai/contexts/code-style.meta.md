@@ -15,6 +15,11 @@
   - One loop states the iteration once and keeps each item's work for every collection side by side.
   -
   -
+- A false match depends on whatever address or clock value the run happens to print, so it shows up as a rare flaky test or a silently dropped record rather than a reproducible bug.
+  -
+  -
+  - Word boundaries around the value look like the fix, yet a process id or a line number can still equal it.
+  - Some libraries raise one exception type for every failure, which leaves the message as the only signal.
 -
 -
   -
