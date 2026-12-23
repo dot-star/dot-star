@@ -1,8 +1,9 @@
 -- Animate a row of sessions through show_space_position.lua's own drawing code, so a CPU measurement taken while it runs matches what a live row costs.
 -- Never copy drawing code or dot constants into this file: a copy drifts from the live dots and measures something they don't do.
 -- Reach a new need through show_space_position.lua's sample row functions instead, widening them there; show_space_position_test.py checks both.
+-- Draw the row on the canvas the live dots use, or hand it to show_space_position_webview.lua to weigh a webview against it.
 -- Measure with show_space_position_benchmark.sh, which starts and stops it; or by hand:
---   hs -c "require('show_space_position_benchmark').start(12, { 'busy', 'busy', 'ready' })"
+--   hs -c "require('show_space_position_benchmark').start(12, { 'busy', 'busy', 'ready' }, 'canvas')"
 --   hs -c "require('show_space_position_benchmark').stop()"
 
 local live = showSpacePosition
@@ -17,6 +18,8 @@ local SAMPLE_SETTINGS = {
 -- Inset the row from the screen's bottom left corner, clear of the live rows along the top.
 local SCREEN_INSET = 40
 
+local webviewRow = require('show_space_position_webview')
+
 showSpacePositionBenchmark = showSpacePositionBenchmark or {}
 
 function showSpacePositionBenchmark.stop()
@@ -24,16 +27,22 @@ function showSpacePositionBenchmark.stop()
         showSpacePositionBenchmark.timer:stop()
         showSpacePositionBenchmark.timer = nil
     end
+    if showSpacePositionBenchmark.view then
+        showSpacePositionBenchmark.view:delete()
+        showSpacePositionBenchmark.view = nil
+    end
     if showSpacePositionBenchmark.row then
         live.deleteSampleRow(showSpacePositionBenchmark.row)
         showSpacePositionBenchmark.row = nil
     end
 end
 
--- Show a ring in each of `states` (e.g. busy, ready) and redraw them `framesPerSecond` times a second, the way the live frame timer draws a row.
+-- Show a ring in each of `states` (e.g. busy, ready) moving at `framesPerSecond`, drawn by `renderer`.
+-- Redraw the canvas renderer on a timer, the way the live frame timer draws a row; hand any other to show_space_position_webview.lua, whose animation needs none.
 function showSpacePositionBenchmark.start(
     framesPerSecond,
-    states
+    states,
+    renderer
 )
     showSpacePositionBenchmark.stop()
     local startedAt = hs.timer.secondsSinceEpoch()
@@ -53,9 +62,13 @@ function showSpacePositionBenchmark.start(
     }
     live.placeSampleRow(row, sessions, SAMPLE_SETTINGS, origin)
     showSpacePositionBenchmark.row = row
-    showSpacePositionBenchmark.timer = hs.timer.doEvery(1 / framesPerSecond, function()
-        live.drawSampleRow(row, sessions, SAMPLE_SETTINGS, hs.timer.secondsSinceEpoch())
-    end)
+    if renderer == 'canvas' then
+        showSpacePositionBenchmark.timer = hs.timer.doEvery(1 / framesPerSecond, function()
+            live.drawSampleRow(row, sessions, SAMPLE_SETTINGS, hs.timer.secondsSinceEpoch())
+        end)
+    else
+        showSpacePositionBenchmark.view = webviewRow.show(row, sessions, SAMPLE_SETTINGS, renderer, framesPerSecond)
+    end
 end
 
 return showSpacePositionBenchmark

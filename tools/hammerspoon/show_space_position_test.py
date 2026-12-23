@@ -2,8 +2,9 @@
 """
 Tests that keep the session dots' demo and benchmark drawing through show_space_position.lua.
 
-The demo (`show_space_position_demo.lua`) and the benchmark
+The demo (`show_space_position_demo.lua`), the benchmark
 (`show_space_position_benchmark.lua`, run by `show_space_position_benchmark.sh`)
+and the benchmark's webview renderers (`show_space_position_webview.lua`)
 are only worth trusting while they draw exactly what the live dots draw, so
 each one must reach the dots through the live module's sample row functions
 and never through a copy. Drawing needs a running Hammerspoon, so these tests
@@ -19,6 +20,7 @@ LIVE_PATH = HAMMERSPOON_DIR / "show_space_position.lua"
 DEMO_PATH = HAMMERSPOON_DIR / "show_space_position_demo.lua"
 BENCHMARK_PATH = HAMMERSPOON_DIR / "show_space_position_benchmark.lua"
 BENCHMARK_RUNNER_PATH = HAMMERSPOON_DIR / "show_space_position_benchmark.sh"
+WEBVIEW_PATH = HAMMERSPOON_DIR / "show_space_position_webview.lua"
 
 # Leave the demo panel's own backdrop and labels drawable; every other element type the live module draws belongs to the dots.
 PANEL_ELEMENT_TYPES = {
@@ -159,6 +161,10 @@ class DrawsOnlyThroughLiveModuleTest(unittest.TestCase):
         """Ensure show_space_position_benchmark.lua builds no canvas of its own."""
         self.assertNotIn("hs.canvas.new", read(BENCHMARK_PATH))
 
+    def test_webview_draws_no_elements(self) -> None:
+        """Ensure show_space_position_webview.lua draws no canvas element of its own, only the live module's."""
+        self.assertEqual(element_types(read(WEBVIEW_PATH)), set())
+
 
 class KeepsSessionStateInRecordTest(unittest.TestCase):
     """Test that every per-ring session table sits in the session record a sample row swaps whole."""
@@ -197,6 +203,10 @@ class CopiesNoLiveConstantsTest(unittest.TestCase):
         """Ensure show_space_position_benchmark.lua assigns no constant name the live module assigns."""
         self.assertEqual(constant_names(read(BENCHMARK_PATH)) & constant_names(read(LIVE_PATH)), set())
 
+    def test_webview_copies_no_constants(self) -> None:
+        """Ensure show_space_position_webview.lua assigns no constant name the live module assigns."""
+        self.assertEqual(constant_names(read(WEBVIEW_PATH)) & constant_names(read(LIVE_PATH)), set())
+
 
 class UsesExistingFunctionsTest(unittest.TestCase):
     """Test that every function the demo and the benchmark call still exists where they call it."""
@@ -214,6 +224,10 @@ class UsesExistingFunctionsTest(unittest.TestCase):
         """Ensure show_space_position_benchmark.lua reaches only members the live module defines."""
         self.assertLessEqual(used_members(read(BENCHMARK_PATH), "live"), self.live_members)
 
+    def test_webview_calls_live_functions(self) -> None:
+        """Ensure show_space_position_webview.lua reaches only members the live module defines."""
+        self.assertLessEqual(used_members(read(WEBVIEW_PATH), "live"), self.live_members)
+
     def test_benchmark_runner_calls_live_functions(self) -> None:
         """Ensure show_space_position_benchmark.sh reaches only members the live module defines."""
         self.assertLessEqual(used_members(read(BENCHMARK_RUNNER_PATH), "showSpacePosition"), self.live_members)
@@ -228,9 +242,9 @@ class UsesExistingFunctionsTest(unittest.TestCase):
         used = used_members(read(BENCHMARK_RUNNER_PATH), "require('show_space_position_benchmark')")
         self.assertEqual(used, {"start", "stop"})
 
-    def test_demo_and_benchmark_bind_live_module(self) -> None:
-        """Ensure show_space_position_demo.lua and show_space_position_benchmark.lua bind `live` to the live module, so the checks above read its calls."""
-        for path in (DEMO_PATH, BENCHMARK_PATH):
+    def test_drawing_modules_bind_live_module(self) -> None:
+        """Ensure the demo, the benchmark and its webview renderers bind `live` to the live module, so the checks above read their calls."""
+        for path in (DEMO_PATH, BENCHMARK_PATH, WEBVIEW_PATH):
             with self.subTest(path=path.name):
                 self.assertIn("local live = showSpacePosition\n", read(path))
 

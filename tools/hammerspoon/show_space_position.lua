@@ -4028,6 +4028,19 @@ end
 -- Share the live frame rate, so a demo row ticks as the live dots do unless it's there to compare another.
 showSpacePosition.FRAMES_PER_SECOND = SESSION_DOT.FRAMES_PER_SECOND
 
+-- Return how long `state`'s motion takes to come back around in the current style, or nil for a state that holds still, so a renderer that loops pre-drawn frames loops them seamlessly.
+function showSpacePosition.loopSecondsOf(state)
+    if state == 'busy' then
+        return SESSION_DOT.ORBIT_SECONDS
+    elseif state == 'decision' then
+        return SESSION_DOT.LOOP_SECONDS[styleOf('decision_style')]
+    elseif state == 'pending' then
+        -- Return nil for a pending style that holds still, which has no loop.
+        return SESSION_DOT.LOOP_SECONDS[styleOf('pending_style')]
+    end
+    return nil
+end
+
 -- Hold the live rows on their current frame while `held`, so a benchmark measures only its own row; keep it in memory, so a reload always lets them move again.
 function showSpacePosition.holdLiveAnimation(held)
     showSpacePosition.liveAnimationHeld = held
