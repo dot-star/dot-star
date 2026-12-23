@@ -1,30 +1,32 @@
 #!/usr/bin/env bash
 #
 # Measure how much CPU Hammerspoon and WindowServer spend animating a row of
-# busy session dots, drawn by show_space_position.lua's own code through
-# show_space_position_benchmark.lua: some rounds with the row animating, then
-# as many with it gone, so the difference is the row's cost.
+# session dots, one ring per listed state, drawn by show_space_position.lua's
+# own code through show_space_position_benchmark.lua: some rounds with the row
+# animating, then as many with it gone, so the difference is the row's cost.
 #
-# Each figure is a share of one core. Close the demo panel and leave other
-# animation alone while it runs, since both land in the same totals.
+# Each figure is a share of one core. The live rows hold still for the whole
+# run and move again once it ends, so their frames stay out of both totals.
+# Close the demo panel and leave other animation alone while it runs, and keep
+# the screen unlocked, since macOS skips drawing a locked screen.
 #
 # Usage:
-#     show_space_position_benchmark.sh <frames_per_second|live> <busy_count> <seconds_per_round> <rounds>
+#     show_space_position_benchmark.sh <frames_per_second|live> <states> <seconds_per_round> <rounds>
 #
 # Example:
-#     show_space_position_benchmark.sh "live" 1 15 3
+#     show_space_position_benchmark.sh "live" "busy,busy,busy,ready,ready,decision" 15 3
 
 set -euo pipefail
 
 hammerspoon_cli="/Applications/Hammerspoon.app/Contents/Frameworks/hs/hs"
 
 if [[ "$#" -ne 4 ]]; then
-    echo "Usage: show_space_position_benchmark.sh <frames_per_second|live> <busy_count> <seconds_per_round> <rounds>" >&2
+    echo "Usage: show_space_position_benchmark.sh <frames_per_second|live> <states> <seconds_per_round> <rounds>" >&2
     exit 2
 fi
 
 frames_per_second="$1"
-busy_count="$2"
+states="$2"
 seconds_per_round="$3"
 rounds="$4"
 
@@ -71,15 +73,25 @@ measure_rounds() {
     done
 }
 
+# Turn "busy,ready" into the Lua list { 'busy', 'ready' }.
+separator="', '"
+states_lua="{ '${states//,/${separator}}' }"
+
 stop_benchmark() {
     "${hammerspoon_cli}" -c "require('show_space_position_benchmark').stop()" >/dev/null
 }
 
-# Take the row down however the run ends, so an interrupted run never leaves it animating.
-trap stop_benchmark EXIT
+# Take the row down and let the live rows move again however the run ends, so an interrupted run never leaves either behind.
+finish() {
+    stop_benchmark
+    "${hammerspoon_cli}" -c "showSpacePosition.holdLiveAnimation(false)" >/dev/null
+}
 
-echo "Animating ${busy_count} busy ring(s) at ${frames_per_second} fps"
-"${hammerspoon_cli}" -c "require('show_space_position_benchmark').start(${frames_per_second}, ${busy_count})" >/dev/null
+trap finish EXIT
+
+"${hammerspoon_cli}" -c "showSpacePosition.holdLiveAnimation(true)" >/dev/null
+echo "Animating ${states} at ${frames_per_second} fps, live rows held still"
+"${hammerspoon_cli}" -c "require('show_space_position_benchmark').start(${frames_per_second}, ${states_lua})" >/dev/null
 measure_rounds "animating"
 stop_benchmark
 measure_rounds "still"

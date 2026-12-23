@@ -4006,9 +4006,11 @@ local function scheduleStateAgeRedraw()
     end
 end
 
--- Run the frame timer while any shown row of session dots has something moving, and only then.
+-- Run the frame timer while any shown row of session dots has something moving and no benchmark holds it, and only then.
 local function updateAnimation()
-    if not anySessionDotsAnimate(shownSessionPairs(), hs.timer.secondsSinceEpoch()) then
+    if showSpacePosition.liveAnimationHeld then
+        stopAnimating()
+    elseif not anySessionDotsAnimate(shownSessionPairs(), hs.timer.secondsSinceEpoch()) then
         stopAnimating()
     elseif frameTimer == nil then
         frameTimer = hs.timer.doEvery(1 / SESSION_DOT.FRAMES_PER_SECOND, animateFrame)
@@ -4017,6 +4019,12 @@ end
 
 -- Share the live frame rate, so a demo row ticks as the live dots do unless it's there to compare another.
 showSpacePosition.FRAMES_PER_SECOND = SESSION_DOT.FRAMES_PER_SECOND
+
+-- Hold the live rows on their current frame while `held`, so a benchmark measures only its own row; keep it in memory, so a reload always lets them move again.
+function showSpacePosition.holdLiveAnimation(held)
+    showSpacePosition.liveAnimationHeld = held
+    updateAnimation()
+end
 
 -- Keep show_space_position_demo.lua drawing through these sample row functions, never through a copy of the drawing code, so its looks and benchmarks match the live dots.
 -- Widen them here when the demo needs something a live row draws that they don't reach yet.
