@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tests for color_tab_per_session: the tab look a SessionStart saves for SessionEnd to restore.
+Tests for color_tab_per_session: the hue each session claims and the tab look a SessionStart saves for SessionEnd to restore.
 
 Stands in for Terminal.app at the osascript boundary (`read_tab`, `apply_profile`,
 `apply_background`) and for the tty lookup, so the suite runs without a live tab.
@@ -15,7 +15,12 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+import announce_window_state_models
 import color_tab_per_session
+from announce_window_state_models import Session
+from color_tab_per_session import claim_hue
+from color_tab_per_session import hue_distance
+from color_tab_per_session import on_session_end
 from color_tab_per_session import on_session_start
 
 SESSION_ID = "12345678-90ab-cdef-1234-567890abcdef"
@@ -45,6 +50,55 @@ def tab_wearing(
     return read_tab
 
 
+def use_temporary_state_dir(test: unittest.TestCase) -> None:
+    """
+    Points the hook's session records at a temporary folder for one test.
+
+    :param test: Test to clean up after.
+    """
+    state_dir = tempfile.TemporaryDirectory()
+    test.addCleanup(state_dir.cleanup)
+    path = Path(state_dir.name)
+    for patcher in [
+        mock.patch.object(announce_window_state_models, "STATE_DIR", path),
+        mock.patch.object(color_tab_per_session, "STATE_DIR", path),
+        mock.patch.object(color_tab_per_session, "LOCK_FILE", path / "session_color.lock"),
+    ]:
+        patcher.start()
+        test.addCleanup(patcher.stop)
+
+
+class ClaimHueTest(unittest.TestCase):
+    """Test the `claim_hue` function."""
+
+    def setUp(self) -> None:
+        use_temporary_state_dir(test=self)
+
+    def test_spaces_out_sessions_that_prefer_the_same_hue(self) -> None:
+        """Ensure claim_hue keeps running sessions well apart when all prefer one hue."""
+        hues: list[float] = []
+        for number in range(8):
+            hue = claim_hue(session=Session(id=f"session-{number}"), preferred=250.0)
+            for other in hues:
+                self.assertGreaterEqual(hue_distance(first=hue, second=other), 30)
+
+            hues.append(hue)
+
+    def test_keeps_the_hue_on_a_later_start(self) -> None:
+        """Ensure claim_hue returns the recorded hue when the session starts again after a compaction."""
+        first = claim_hue(session=Session(id="foo"), preferred=250.0)
+        claim_hue(session=Session(id="bar"), preferred=250.0)
+        self.assertEqual(claim_hue(session=Session(id="foo"), preferred=250.0), first)
+
+    def test_frees_the_hue_at_session_end(self) -> None:
+        """Ensure on_session_end drops the color record when the session ends."""
+        session = Session(id=SESSION_ID)
+        claim_hue(session=session, preferred=250.0)
+        with mock.patch.object(color_tab_per_session, "claude_session_dir", return_value=Path("/nonexistent")):
+            on_session_end(event={"session_id": SESSION_ID})
+        self.assertFalse(session.color_file.exists())
+
+
 class OnSessionStartTest(unittest.TestCase):
     """Test the `on_session_start` function."""
 
@@ -52,6 +106,7 @@ class OnSessionStartTest(unittest.TestCase):
         session_dir = tempfile.TemporaryDirectory()
         self.addCleanup(session_dir.cleanup)
         self.session_dir = Path(session_dir.name)
+        use_temporary_state_dir(test=self)
         for patcher in [
             mock.patch.dict(os.environ, {"CLAUDE_SESSION_COLOR": "profile,tint"}),
             mock.patch.object(color_tab_per_session, "IN_TERMINAL_APP", True),

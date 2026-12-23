@@ -41,6 +41,11 @@ class Session:
         return self.record_file(suffix="closed_window")
 
     @property
+    def color_file(self) -> Path:
+        """Returns the file holding the running session's hue."""
+        return self.record_file(suffix="color")
+
+    @property
     def lock_file(self) -> Path:
         """Returns the file the session's state writes lock on."""
         return self.record_file(suffix="lock")

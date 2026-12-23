@@ -8,9 +8,10 @@ argv[1] and the event's JSON payload on stdin:
   SessionStart -> derive the session's color, save the tab's look, apply the color.
   SessionEnd   -> put the saved look back.
 
-The color is hashed from the session id, so it holds still for a whole session
-and lands somewhere else for the next one. `CLAUDE_SESSION_COLOR` picks the
-mechanisms, comma-separated:
+The color starts from a hash of the session id, then moves to the hue farthest
+from every other running session's, so they stay easy to tell apart. It holds
+still for a whole session. `CLAUDE_SESSION_COLOR` picks the mechanisms,
+comma-separated:
 
   tint    -> repaint the tab's background with a dark wash of the session's hue
   profile -> switch the tab to one of `PROFILES`, picked by the same hash
@@ -31,7 +32,9 @@ Pick the paint mechanism by the emulator claude runs in, read off TERM_PROGRAM:
                   Terminal.app and is skipped there.
 
 The derived color and the saved look go to /tmp/claude/<short-session-id>/color.json,
-which `render_statusline.sh` reads for the stripe.
+which `render_statusline.sh` reads for the stripe. The hue also goes to
+the session's `.color` record in `STATE_DIR` while it runs, which later sessions
+steer clear of.
 
 A crash skips SessionEnd and strands the color on the tab. Reset a stray
 Terminal.app tab by picking any profile from Terminal > Settings, or run:
@@ -50,6 +53,7 @@ debugging "nothing happened":
 """
 
 import colorsys
+import fcntl
 import hashlib
 import json
 import os
@@ -58,6 +62,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from announce_window_state_models import Session
 from claude_session_dir import claude_session_dir
 from terminal_tty import IN_TERMINAL_APP
 from terminal_tty import STATE_DIR
@@ -67,11 +72,18 @@ from terminal_tty import write_to_terminal
 
 LOG_FILE = STATE_DIR / "session_color.log"
 
+# Hold this lock while picking a hue, so sessions starting together see each other's.
+LOCK_FILE = STATE_DIR / "session_color.lock"
+
 MODES = ("profile", "stripe", "tint")
 
 # Leave the pane background to the terminal, which marks the focused split by
 # its own color; a tint would override it in every Claude pane.
 DEFAULT_MODES = "stripe"
+
+# Try this many evenly spaced hues when looking for the one farthest from every
+# running session's.
+HUE_CANDIDATES = 24
 
 # Wash the tab background at this saturation and value: dark enough to keep
 # light text readable, saturated enough to read as a color rather than as gray.
@@ -209,6 +221,101 @@ def hsv_to_rgb(
     return [round(channel * depth) for channel in channels]
 
 
+def hue_distance(
+    first: float,
+    second: float,
+) -> float:
+    """
+    Returns the degrees between two hues, the short way around the color wheel.
+
+    :param first: One hue, in degrees.
+    :param second: The other hue, in degrees.
+    """
+    distance = abs(first - second) % 360
+
+    return min(distance, 360 - distance)
+
+
+def pick_hue(
+    preferred: float,
+    taken: list[float],
+) -> float:
+    """
+    Returns the hue farthest from every taken one.
+
+    :param preferred: Hue to use when nothing is taken, and to start the search from.
+    :param taken: Hues the other running sessions wear.
+    :return: The picked hue, in degrees.
+    """
+    if not taken:
+        return preferred
+
+    best_hue = preferred
+    best_gap = -1.0
+    for candidate in range(HUE_CANDIDATES):
+        hue = (preferred + candidate * 360 / HUE_CANDIDATES) % 360
+        gap = 360.0
+        for taken_hue in taken:
+            gap = min(gap, hue_distance(first=hue, second=taken_hue))
+
+        if gap > best_gap:
+            best_hue = hue
+            best_gap = gap
+
+    return best_hue
+
+
+def running_hues(session: Session) -> list[float]:
+    """
+    Returns the hues of the other running sessions.
+
+    :param session: Claude session to leave out.
+    """
+    hues: list[float] = []
+    for path in STATE_DIR.glob("*.color"):
+        hue = read_state(path=path).get("hue")
+        if path == session.color_file:
+            continue
+        elif hue is None:
+            continue
+
+        hues.append(hue)
+
+    return hues
+
+
+def claim_hue(
+    session: Session,
+    preferred: float,
+) -> float:
+    """
+    Pick the session's hue and record it, so later sessions steer clear of it.
+
+    Keeps the recorded hue when there is one: a later SessionStart (a
+    compaction) fires mid-session.
+
+    :param session: Claude session to color.
+    :param preferred: Hue to use when no other session is running.
+    :return: The session's hue, in degrees.
+    """
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+
+    with open(LOCK_FILE, "w") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        hue = read_state(path=session.color_file).get("hue")
+
+        if hue is None:
+            taken = running_hues(session=session)
+            hue = round(pick_hue(preferred=preferred, taken=taken), 1)
+
+        # Write through a rename, so a reader never sees half a record.
+        temporary = session.color_file.with_name(f"{session.color_file.name}.tmp")
+        temporary.write_text(json.dumps({"hue": hue}))
+        temporary.replace(session.color_file)
+
+    return hue
+
+
 def apply_profile(
     tty: str,
     profile: str,
@@ -293,11 +400,14 @@ def on_session_start(event: dict[str, Any]) -> None:
         return
 
     # Spread sessions around the color wheel: the first digest byte picks the
-    # hue, the second picks the profile, both stable for the session's life.
+    # preferred hue, the second picks the profile.
     digest = hashlib.sha256(session_id.encode()).digest()
-    hue = digest[0] / 255.0 * 360.0
+    hue = claim_hue(
+        session=Session(id=session_id),
+        preferred=digest[0] / 255.0 * 360.0,
+    )
 
-    state = {"hue": round(hue, 1), "modes": sorted(modes)}
+    state = {"hue": hue, "modes": sorted(modes)}
 
     if "stripe" in modes:
         state["stripe"] = ";".join(str(channel) for channel in hsv_to_rgb(hue, STRIPE_SATURATION, STRIPE_VALUE, 255))
@@ -346,9 +456,16 @@ def on_session_end(event: dict[str, Any]) -> None:
 
     :param event: SessionEnd hook payload, parsed JSON of any shape (e.g. {"reason": "exit"}).
     """
-    path = state_file(event.get("session_id", ""))
+    session_id = event.get("session_id", "")
+    path = state_file(session_id=session_id)
 
-    if path is None or not path.exists():
+    if path is None:
+        return
+
+    # Free the hue for later sessions.
+    Session(id=session_id).color_file.unlink(missing_ok=True)
+
+    if not path.exists():
         return
 
     state = json.loads(path.read_text())
