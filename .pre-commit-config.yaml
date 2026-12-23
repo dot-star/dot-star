@@ -63,7 +63,9 @@ repos:
       - id: check-test-hooks-run-like-ci
         name: test hooks run like CI
         language: python
-        additional_dependencies: ["pyyaml==6.0.3"]
+        additional_dependencies: [
+            "pyyaml",
+          ]
         entry: python script/check_test_hooks_run_like_ci.py
         files: ^(\.pre-commit-config\.yaml|script/check_test_hooks_run_like_ci\.py)$
         pass_filenames: false
