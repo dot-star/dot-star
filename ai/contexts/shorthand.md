@@ -146,6 +146,7 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
   <!-- shorthand-match: ^((c|f|p|l|x)\d+|\d+(c|f|p|l|x))( ((c|f|p|l|x)\d+|\d+(c|f|p|l|x)))*( iter)?$ -->
 - `cs` means "commit only the already-staged changes": like `c` (the `commit` skill), but never auto-stage; if nothing is staged, stop.
 - `cu`, `uc` mean "you pick": with subject drafts on screen (the `commit` skill's numbered list or a menu's `[cN]` tree), pick the draft that best fits the diff, commit with it and say which one and why. Same as the menu's `[cu]` row.
+- `cu<N>`, `uc<N>` (e.g. `cu1`) mean "you pick for commit N only": in a series menu, pick the best fit from commit N's own drafts, commit it, say which one and why, then re-offer the commits still pending. Same as the menu's `[cu1]` row.
 - `sc` means "separate commit(s)": split the pending changes into one commit per logical change, staging each by path and running the `commit` skill once per commit.
 - `ca` means "commit pending edits per my style": apply the Principles' commit rules (one intent per commit, a refactor split ahead of its change, a `.meta.md` skeleton first), so one intent lands as one commit and several as a series, each staged by path and run through the `commit` skill.
 - `🚢` means "ship it" (land the work)

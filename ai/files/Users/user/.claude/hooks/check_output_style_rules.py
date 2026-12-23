@@ -659,7 +659,7 @@ def prefixes_collide(
 
     A bare letter collides with any other prefix starting with it, except the
     row's own sub-options: a digit suffix (`[c1]` under `[c]ommit`), the doubled
-    letter (`[xx]` under `[x]`) and the you-pick `u` (`[cu]`).
+    letter (`[xx]` under `[x]`) and the you-pick `u` (`[cu]`, or `[cu1]` for one commit).
 
     :param first: One option's bracket letters.
     :param second: Another option's bracket letters.
@@ -685,10 +685,15 @@ def is_sub_option_suffix(
     Returns whether the letters after a row's own letter mark one of its sub-options.
 
     :param letter: The parent row's bare letter (e.g. "x").
-    :param suffix: What follows that letter in the other prefix (e.g. "2", "x", "u").
-    :return: True for a draft number or its `N` placeholder, the doubled letter or the you-pick `u`.
+    :param suffix: What follows that letter in the other prefix (e.g. "2", "x", "u", "u1").
+    :return: True for a draft number or its `N` placeholder, the doubled letter or the you-pick `u` with or without a commit number.
     """
-    return suffix.isdigit() or suffix in (letter, "u", "n")
+    if suffix in (letter, "u", "n"):
+        return True
+    elif suffix.startswith("u"):
+        return suffix.removeprefix("u").isdigit()
+    else:
+        return suffix.isdigit()
 
 
 def is_tree_row(option: re.Match[str]) -> bool:

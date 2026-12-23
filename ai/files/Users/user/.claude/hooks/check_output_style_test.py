@@ -288,6 +288,8 @@ class MenuRulesTest(unittest.TestCase):
         self.assertFalse(prefixes_collide(first="c", second="c2"))
         self.assertFalse(prefixes_collide(first="x", second="xx"))
         self.assertFalse(prefixes_collide(first="c", second="cu"))
+        self.assertFalse(prefixes_collide(first="c", second="cu1"))
+        self.assertTrue(prefixes_collide(first="c", second="cut"))
         self.assertFalse(prefixes_collide(first="x", second="xN"))
 
     def test_flags_c_not_commit(self) -> None:
