@@ -405,28 +405,44 @@ print_transcript_tail() {
 }
 
 # Succeed when the last reply offered <token> as a bracket option, e.g. `z` for
-# a **`[z]ip`** row. Require the bold, so prose naming an option isn't an offer.
+# a **`[z]ip`** row or its **`[z1]`** variants. Require the bold, so prose naming
+# an option isn't an offer.
 is_offered_option() {
     local token="$1"
     local transcript_path="$2"
 
-    print_transcript_tail "${transcript_path}" |
+    # Read a fork's parent first, whose last reply stands until the fork has its own.
+    # Join every message of the last turn, since a correction can follow the menu.
+    {
+        print_transcript_tail "${CLAUDE_FORKED_TRANSCRIPT:-}"
+        print_transcript_tail "${transcript_path}"
+    } |
         command jq \
             --raw-input \
             --slurp \
             --exit-status \
-            --arg "offer" "**\`[${token}]" \
-            '[
+            --arg "offer" "\\*\\*\`\\[${token}[0-9]*\\]" \
+            'def text_of: .message.content
+                | if type == "string" then . else map(select(.type == "text") | .text) | join("\n") end;
+            reduce (
                 split("\n")[]
                 | fromjson?
-                | select(.type == "assistant")
-                | .message.content[]?
-                | select(.type == "text")
-                | .text
-            ]
-            | last // ""
-            | ascii_downcase
-            | contains($offer)' \
+                | select(.type == "user" or .type == "assistant")
+                | select((.isMeta or .isSidechain) | not)
+                | {type, text: text_of}
+                | select(.text != "")
+            ) as $message (
+                {reply: "", answered: false};
+                if $message.type == "user" then
+                    .answered = true
+                elif .answered then
+                    {reply: $message.text, answered: false}
+                else
+                    .reply += "\n" + $message.text
+                end
+            )
+            | .reply
+            | test($offer; "i")' \
             >/dev/null
 }
 

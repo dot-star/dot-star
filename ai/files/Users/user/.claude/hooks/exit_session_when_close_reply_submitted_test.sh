@@ -19,6 +19,9 @@ CLOSE_MARK="/tmp/claude/close_marks/${SESSION_ID}"
 OPEN_TURN="/tmp/claude/open_turns/${SESSION_ID}"
 export CLAUDE_RUN_CLOSE_REQUESTED_MARKER="${SANDBOX}/close_requested"
 
+# Drop the parent transcript a forked session running this test would pass on.
+unset CLAUDE_FORKED_TRANSCRIPT
+
 # Stub the Space hop under a sandboxed HOME, so a run records the hop and its
 # arguments instead of moving the real screen.
 HOP_RECORD="${SANDBOX}/hopped"
@@ -101,10 +104,35 @@ append_reply() {
         '{type: "assistant", message: {content: [{type: "text", text: $text}]}}' \
         >>"${path}"
 }
+append_prompt() {
+    # Append one typed prompt of <text> to the transcript at <path>.
+    local path="$1"
+    local text="$2"
+
+    jq \
+        --null-input \
+        --compact-output \
+        --arg text "${text}" \
+        '{type: "user", message: {content: $text}}' \
+        >>"${path}"
+}
 append_reply "${OFFERED_TRANSCRIPT}" $'What next?\n  **`[z]ip`** (zip the folder)\n  **`[s]kip`** (leave it)'
 append_reply "${STALE_OFFER_TRANSCRIPT}" $'What next?\n  **`[z]ip`** (zip the folder)\n  **`[s]kip`** (leave it)'
+append_prompt "${STALE_OFFER_TRANSCRIPT}" "zip it"
 append_reply "${STALE_OFFER_TRANSCRIPT}" "Zipped the folder."
 append_reply "${MENTIONED_TRANSCRIPT}" 'The hook now checks for a `[z]` option.'
+
+# Build transcripts whose offer comes as numbered variants, ahead of a
+# correction in the same turn and ahead of the `z` itself.
+VARIANT_TRANSCRIPT="${SANDBOX}/variant.jsonl"
+CORRECTED_TRANSCRIPT="${SANDBOX}/corrected.jsonl"
+RECORDED_TRANSCRIPT="${SANDBOX}/recorded.jsonl"
+append_reply "${VARIANT_TRANSCRIPT}" '**`[z1]`** (zip the folder)'
+append_prompt "${CORRECTED_TRANSCRIPT}" "tidy up"
+append_reply "${CORRECTED_TRANSCRIPT}" '**`[z]ip`** (zip the folder)'
+append_reply "${CORRECTED_TRANSCRIPT}" "Corrected line."
+append_reply "${RECORDED_TRANSCRIPT}" '**`[z]ip`** (zip the folder)'
+append_prompt "${RECORDED_TRANSCRIPT}" "z"
 
 # Build a main checkout one commit ahead of a remote whose path reads as
 # GitHub, and stub `gh` to answer whether that branch takes only pull requests.
@@ -235,6 +263,16 @@ assert_close "padded uppercase Z inside a worktree closes at once without a mark
     $' Z \n' "${WORKTREE}" "idle" "${NO_TRANSCRIPT}" "exit 143, unmarked, hopped"
 assert_close "z picking an offered option reaches the model" \
     "z" "${PLAIN_DIR}" "closed" "${OFFERED_TRANSCRIPT}" "exit 0, unmarked, stayed"
+assert_close "z after an offered numbered variant reaches the model" \
+    "z" "${PLAIN_DIR}" "closed" "${VARIANT_TRANSCRIPT}" "exit 0, unmarked, stayed"
+assert_close "z after a correction following the offer reaches the model" \
+    "z" "${PLAIN_DIR}" "closed" "${CORRECTED_TRANSCRIPT}" "exit 0, unmarked, stayed"
+assert_close "z already recorded in the transcript reaches the model" \
+    "z" "${PLAIN_DIR}" "closed" "${RECORDED_TRANSCRIPT}" "exit 0, unmarked, stayed"
+CLAUDE_FORKED_TRANSCRIPT="${OFFERED_TRANSCRIPT}" assert_close "z opening a fork picks the option its parent offered" \
+    "z" "${PLAIN_DIR}" "idle" "${NO_TRANSCRIPT}" "exit 0, unmarked, stayed"
+CLAUDE_FORKED_TRANSCRIPT="${OFFERED_TRANSCRIPT}" assert_close "z after a fork's own exchange closes at once" \
+    "z" "${PLAIN_DIR}" "closed" "${STALE_OFFER_TRANSCRIPT}" "exit 143, unmarked, hopped"
 assert_close "z after a newer reply offering no z closes at once" \
     "z" "${PLAIN_DIR}" "closed" "${STALE_OFFER_TRANSCRIPT}" "exit 143, unmarked, hopped"
 assert_close "z after prose mentioning the option closes at once" \
