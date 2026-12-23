@@ -13,7 +13,8 @@
 # no prune mark, so the worktree and the session both stay for a later resume.
 # Closing here also skips the keep-or-remove worktree dialog `/exit` shows. A
 # `z` sent mid-turn writes a close mark instead, which the close Stop hook
-# honors once the turn ends; any other prompt clears that mark.
+# honors once the turn ends; any other prompt clears that mark. A `z` picking a
+# `[z]` option the last reply offered reaches the model instead.
 
 set -euo pipefail
 
@@ -121,6 +122,14 @@ mkdir --parents -- "${open_turns_dir}"
 # resumed session never inherits one.
 close_mark="${close_marks_dir}/${session_id}"
 rm --force -- "${close_mark}"
+
+# Leave a `z` to the model when it picks an offered option. Skip the check
+# mid-turn, when the prompt that opened the turn already answered the offer.
+if [[ "${reply}" == "z" && "${turn_before}" != "open" ]]; then
+    if is_offered_option "z" "${transcript_path}"; then
+        exit 0
+    fi
+fi
 
 # Defer a mid-turn `z` to the turn's end, since closing now would cut its work short.
 if [[ "${reply}" == "z" ]]; then

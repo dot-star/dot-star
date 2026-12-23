@@ -404,6 +404,32 @@ print_transcript_tail() {
     fi
 }
 
+# Succeed when the last reply offered <token> as a bracket option, e.g. `z` for
+# a **`[z]ip`** row. Require the bold, so prose naming an option isn't an offer.
+is_offered_option() {
+    local token="$1"
+    local transcript_path="$2"
+
+    print_transcript_tail "${transcript_path}" |
+        command jq \
+            --raw-input \
+            --slurp \
+            --exit-status \
+            --arg "offer" "**\`[${token}]" \
+            '[
+                split("\n")[]
+                | fromjson?
+                | select(.type == "assistant")
+                | .message.content[]?
+                | select(.type == "text")
+                | .text
+            ]
+            | last // ""
+            | ascii_downcase
+            | contains($offer)' \
+            >/dev/null
+}
+
 # Leave the full-screen Space now, not once the window closes; claude_run
 # skips its follow after a requested close. Pass the session id and
 # pid so the hop can skip itself or its ancestor walk.

@@ -5,7 +5,8 @@
 # worktree, which still reaches the model to land first, and an `x` stranding
 # commits on a pull-request-only branch, which reaches the model to offer one.
 # Check that a bare `z` closes the same way from anywhere but leaves the
-# session unmarked.
+# session unmarked, except one picking a `[z]` option the last message offered,
+# which reaches the model.
 #
 # Run: bash ai/files/Users/user/.claude/hooks/exit_session_when_close_reply_submitted_test.sh
 
@@ -82,6 +83,28 @@ write_transcript() {
 }
 write_transcript "${HELD_TRANSCRIPT}" "${HELD_WORKTREE}"
 write_transcript "${GONE_TRANSCRIPT}" "${SANDBOX}/other/.claude/worktrees/gone"
+
+# Build transcripts ending on a menu that offers a `[z]` option, on a later
+# reply that offers none and on prose that only mentions the option.
+OFFERED_TRANSCRIPT="${SANDBOX}/offered.jsonl"
+STALE_OFFER_TRANSCRIPT="${SANDBOX}/stale_offer.jsonl"
+MENTIONED_TRANSCRIPT="${SANDBOX}/mentioned.jsonl"
+append_reply() {
+    # Append one assistant reply of <text> to the transcript at <path>.
+    local path="$1"
+    local text="$2"
+
+    jq \
+        --null-input \
+        --compact-output \
+        --arg text "${text}" \
+        '{type: "assistant", message: {content: [{type: "text", text: $text}]}}' \
+        >>"${path}"
+}
+append_reply "${OFFERED_TRANSCRIPT}" $'What next?\n  **`[z]ip`** (zip the folder)\n  **`[s]kip`** (leave it)'
+append_reply "${STALE_OFFER_TRANSCRIPT}" $'What next?\n  **`[z]ip`** (zip the folder)\n  **`[s]kip`** (leave it)'
+append_reply "${STALE_OFFER_TRANSCRIPT}" "Zipped the folder."
+append_reply "${MENTIONED_TRANSCRIPT}" 'The hook now checks for a `[z]` option.'
 
 # Build a main checkout one commit ahead of a remote whose path reads as
 # GitHub, and stub `gh` to answer whether that branch takes only pull requests.
@@ -210,6 +233,12 @@ assert_close "z outside a repo closes at once without a mark" \
     "z" "${PLAIN_DIR}" "idle" "${NO_TRANSCRIPT}" "exit 143, unmarked, hopped"
 assert_close "padded uppercase Z inside a worktree closes at once without a mark" \
     $' Z \n' "${WORKTREE}" "idle" "${NO_TRANSCRIPT}" "exit 143, unmarked, hopped"
+assert_close "z picking an offered option reaches the model" \
+    "z" "${PLAIN_DIR}" "closed" "${OFFERED_TRANSCRIPT}" "exit 0, unmarked, stayed"
+assert_close "z after a newer reply offering no z closes at once" \
+    "z" "${PLAIN_DIR}" "closed" "${STALE_OFFER_TRANSCRIPT}" "exit 143, unmarked, hopped"
+assert_close "z after prose mentioning the option closes at once" \
+    "z" "${PLAIN_DIR}" "closed" "${MENTIONED_TRANSCRIPT}" "exit 143, unmarked, hopped"
 assert_close "z mid-turn reaches the model" \
     "z" "${PLAIN_DIR}" "mid-turn" "${NO_TRANSCRIPT}" "exit 0, unmarked, stayed"
 
@@ -237,6 +266,12 @@ assert_close_mark "z mid-turn leaves a close mark for the turn's end" "present"
 assert_close "z after a blocked stop reaches the model" \
     "z" "${PLAIN_DIR}" "blocked" "${NO_TRANSCRIPT}" "exit 0, unmarked, stayed"
 assert_close_mark "z after a blocked stop leaves a close mark" "present"
+assert_close "z picking an offered option after a blocked stop reaches the model" \
+    "z" "${PLAIN_DIR}" "blocked" "${OFFERED_TRANSCRIPT}" "exit 0, unmarked, stayed"
+assert_close_mark "z picking an offered option after a blocked stop leaves no close mark" "absent"
+assert_close "z mid-turn after an answered offer reaches the model" \
+    "z" "${PLAIN_DIR}" "mid-turn" "${OFFERED_TRANSCRIPT}" "exit 0, unmarked, stayed"
+assert_close_mark "z mid-turn after an answered offer leaves a close mark" "present"
 assert_close "sentence after a mid-turn z reaches the model" \
     "keep going" "${PLAIN_DIR}" "mid-turn" "${NO_TRANSCRIPT}" "exit 0, unmarked, stayed"
 assert_close_mark "sentence after a mid-turn z clears its close mark" "absent"

@@ -149,7 +149,7 @@ Generated from this file, so the index can't drift from it; one parse per sessio
 - Sits beside `cs` because the two letters swap: `cs` commits what's staged as one commit, `sc` splits the pending work into atomic commits per the one-intent-per-commit principle.
 - Generalizes `sc`: where `sc` presumes the edits split, `ca` lets the commit rules decide, so a single-intent change still lands as one commit.
 -
-- Skips the prune mark, which is all that sets it apart from `xx`: the session stays resumable. Closing from the hook also avoids the keep-or-remove worktree dialog `/exit` shows, which no setting can turn off.
+- Skips the prune mark, which is all that sets it apart from `xx`: the session stays resumable. Closing from the hook also avoids the keep-or-remove worktree dialog `/exit` shows, which no setting can turn off. An offered `[z]` option wins, since closing there throws away the pick and the session with it.
 -
   -
   -
