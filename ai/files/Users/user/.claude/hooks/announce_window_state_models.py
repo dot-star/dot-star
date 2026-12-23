@@ -42,7 +42,7 @@ class Session:
 
     @property
     def color_file(self) -> Path:
-        """Returns the file holding the running session's hue."""
+        """Returns the file holding the running session's hue and pane background."""
         return self.record_file(suffix="color")
 
     @property

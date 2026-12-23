@@ -6,6 +6,7 @@ import it from the hooks directory, which Python puts on `sys.path` when it runs
 a script there.
 """
 
+import json
 import os
 
 from announce_window_state_models import Session
@@ -16,10 +17,9 @@ from terminal_tty import write_to_terminal
 
 WINDOW_OBJECTIVE = os.environ.get("CLAUDE_OBJECTIVE", "Claude Code")
 
-# Flag the pane with this background for the Ghostty shader to ring red; it sits
-# one step off black, so nothing else visibly changes. Keep it in step with
-# ATTENTION_BACKGROUND in tools/ghostty/shaders/ring_split_edges.glsl.
-ATTENTION_BACKGROUND = "#010000"
+# Flag a pane that wears no session color from this one. Keep it in step with
+# `background` in tools/ghostty/config.
+CONFIGURED_BACKGROUND = "#000000"
 
 # Send the flag only where the shader reads it; any other emulator would paint
 # the pane's background instead.
@@ -44,19 +44,66 @@ def write_to_own_tab(payload: str) -> None:
         log(f"write to {dev} failed: {error}")
 
 
-def flag_attention(needs_attention: bool) -> None:
+def session_background(session: Session) -> str | None:
+    """
+    Returns the background `color_tab_per_session.py` gave the session's pane.
+
+    :param session: Claude session whose color record to read.
+    :return: Color as "#rrggbb", or None when the pane wears the configured background.
+    """
+    try:
+        record = json.loads(session.color_file.read_text())
+    except (OSError, ValueError):
+        return None
+
+    return record.get("background")
+
+
+def attention_background(background: str) -> str:
+    """
+    Returns a background with its red channel made odd, which the Ghostty shader rings red.
+
+    One step is too small to see, so the pane keeps its color while flagged.
+    Keep it in step with `needsAttention` in tools/ghostty/shaders/ring_split_edges.glsl.
+
+    :param background: Color to flag, as "#rrggbb".
+    :return: The flagged color, as "#rrggbb".
+    """
+    red = int(background[1:3], 16) | 1
+
+    return f"#{red:02x}{background[3:]}"
+
+
+def flag_attention(
+    session: Session,
+    needs_attention: bool,
+) -> None:
     """
     Set or clear the background flag that rings the session's Ghostty pane red.
 
+    :param session: Claude session whose pane to flag.
     :param needs_attention: True while a prompt waits on the user's answer.
     """
     if not IN_GHOSTTY:
         return
-    elif needs_attention:
-        write_to_own_tab(f"\033]11;{ATTENTION_BACKGROUND}\007")
+
+    background = session_background(session=session)
+
+    if needs_attention:
+        flagged = attention_background(background=background or CONFIGURED_BACKGROUND)
+        write_to_own_tab(f"\033]11;{flagged}\007")
+    elif background is None:
+        reset_background()
     else:
-        # Restore the configured background (OSC 111).
-        write_to_own_tab("\033]111\007")
+        write_to_own_tab(f"\033]11;{background}\007")
+
+
+def reset_background() -> None:
+    """Put the session's Ghostty pane back to the configured background (OSC 111)."""
+    if not IN_GHOSTTY:
+        return
+
+    write_to_own_tab("\033]111\007")
 
 
 def objective(session: Session) -> str:

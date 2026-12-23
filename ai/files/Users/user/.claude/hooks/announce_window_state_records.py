@@ -25,6 +25,7 @@ from announce_window_state_models import Session
 from announce_window_state_notifications import withdraw_notification
 from announce_window_state_scripting import log
 from announce_window_state_title import flag_attention
+from announce_window_state_title import reset_background
 from terminal_tty import STATE_DIR
 
 # Map each notification type to the session state it signals; leave the rest (e.g. "auth_success") unmapped.
@@ -158,7 +159,13 @@ def record_session_state(
     temporary = path.with_name(f"{path.name}.tmp")
     temporary.write_text(state)
     temporary.replace(path)
-    flag_attention(needs_attention=state == "decision")
+
+    # Repaint only when a prompt opens or closes, so a session's first state
+    # can't overwrite the color a parallel SessionStart hook paints.
+    if state == "decision":
+        flag_attention(session=session, needs_attention=True)
+    elif recorded == "decision":
+        flag_attention(session=session, needs_attention=False)
 
     if state != "decision":
         withdraw_notification(session=session)
@@ -438,7 +445,7 @@ def forget_session(session: Session) -> None:
         return
 
     withdraw_notification(session=session)
-    flag_attention(needs_attention=False)
+    reset_background()
     session.state_file.unlink(missing_ok=True)
     session.turn_file.unlink(missing_ok=True)
     shutil.rmtree(session.waiting_dir, ignore_errors=True)

@@ -32,9 +32,9 @@ Pick the paint mechanism by the emulator claude runs in, read off TERM_PROGRAM:
                   Terminal.app and is skipped there.
 
 The derived color and the saved look go to /tmp/claude/<short-session-id>/color.json,
-which `render_statusline.sh` reads for the stripe. The hue also goes to
-the session's `.color` record in `STATE_DIR` while it runs, which later sessions
-steer clear of.
+which `render_statusline.sh` reads for the stripe. The hue and pane background
+also go to the session's `.color` record in `STATE_DIR` while it runs, which
+later sessions steer clear of and `announce_window_state_title.py` repaints from.
 
 A crash skips SessionEnd and strands the color on the tab. Reset a stray
 Terminal.app tab by picking any profile from Terminal > Settings, or run:
@@ -221,6 +221,22 @@ def hsv_to_rgb(
     return [round(channel * depth) for channel in channels]
 
 
+def tint_background(hue: float) -> str:
+    """
+    Returns the pane background for a hue, with an even red channel.
+
+    An odd red channel is the flag `announce_window_state_title.py` sets to ring
+    the pane red.
+
+    :param hue: Position on the color wheel, in degrees.
+    :return: Color as "#rrggbb".
+    """
+    red, green, blue = hsv_to_rgb(hue=hue, saturation=TINT_SATURATION, value=TINT_VALUE, depth=255)
+    even_red = red - red % 2
+
+    return f"#{even_red:02x}{green:02x}{blue:02x}"
+
+
 def hue_distance(
     first: float,
     second: float,
@@ -287,6 +303,7 @@ def running_hues(session: Session) -> list[float]:
 def claim_hue(
     session: Session,
     preferred: float,
+    tinted: bool,
 ) -> float:
     """
     Pick the session's hue and record it, so later sessions steer clear of it.
@@ -296,6 +313,7 @@ def claim_hue(
 
     :param session: Claude session to color.
     :param preferred: Hue to use when no other session is running.
+    :param tinted: True when the pane background wears the hue too.
     :return: The session's hue, in degrees.
     """
     STATE_DIR.mkdir(parents=True, exist_ok=True)
@@ -308,9 +326,13 @@ def claim_hue(
             taken = running_hues(session=session)
             hue = round(pick_hue(preferred=preferred, taken=taken), 1)
 
+        record: dict[str, Any] = {"hue": hue}
+        if tinted:
+            record["background"] = tint_background(hue=hue)
+
         # Write through a rename, so a reader never sees half a record.
         temporary = session.color_file.with_name(f"{session.color_file.name}.tmp")
-        temporary.write_text(json.dumps({"hue": hue}))
+        temporary.write_text(json.dumps(record, sort_keys=True))
         temporary.replace(session.color_file)
 
     return hue
@@ -360,15 +382,14 @@ def write_osc(
 
 def apply_background_osc(
     tty: str,
-    rgb: list[int],
+    color: str,
 ) -> None:
     """
     Repaint the session's pane background through OSC 11.
 
     :param tty: /dev path of the tab to paint (e.g. "/dev/ttys003").
-    :param rgb: 8-bit-per-channel RGB triple (e.g. `[36, 16, 16]`).
+    :param color: Color as "#rrggbb".
     """
-    color = "#{:02x}{:02x}{:02x}".format(*rgb)
     write_osc(tty, f"\033]11;{color}\a", f"set background {color}")
 
 
@@ -405,6 +426,7 @@ def on_session_start(event: dict[str, Any]) -> None:
     hue = claim_hue(
         session=Session(id=session_id),
         preferred=digest[0] / 255.0 * 360.0,
+        tinted="tint" in modes,
     )
 
     state = {"hue": hue, "modes": sorted(modes)}
@@ -443,7 +465,7 @@ def on_session_start(event: dict[str, Any]) -> None:
                 log("not in Terminal.app (TERM_PROGRAM={!r}); profile skipped".format(os.environ.get("TERM_PROGRAM")))
 
             if "tint" in modes:
-                apply_background_osc(tty, hsv_to_rgb(hue, TINT_SATURATION, TINT_VALUE, 255))
+                apply_background_osc(tty=tty, color=tint_background(hue=hue))
 
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(state, indent=2, sort_keys=True))

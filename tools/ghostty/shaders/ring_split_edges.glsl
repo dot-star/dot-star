@@ -11,11 +11,6 @@ const float GLOW_REACH_PX = 30.0;
 // Cap the glow's brightness at the very edge, so text near the frame stays legible.
 const float GLOW_STRENGTH = 1.0;
 
-// Flag a split by setting its background to this near-black with OSC 11
-// (`\e]11;#010000\a`); OSC 111 clears it. Sit one step off the configured
-// black, so the flag changes the ring without visibly changing the pane.
-const vec3 ATTENTION_BACKGROUND = vec3(0x01, 0x00, 0x00) / 255.0;
-
 // Match the decision red of the Hammerspoon Space dots, so both read alike.
 const vec3 ATTENTION_COLOR = vec3(0xff, 0x3b, 0x30) / 255.0;
 
@@ -35,8 +30,11 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
         min(fragCoord.y, fromFarEdge.y)
     );
 
-    // Match within half a color step, so float rounding can't miss the flag.
-    bool needsAttention = distance(iBackgroundColor, ATTENTION_BACKGROUND) < 0.5 / 255.0;
+    // Read the flag off the background's red channel, where odd means flagged.
+    // Set it with OSC 11 (`\e]11;#010000\a`); one step is too small to see, so
+    // any pane color can carry it.
+    float redStep = floor(iBackgroundColor.r * 255.0 + 0.5);
+    bool needsAttention = mod(redStep, 2.0) > 0.5;
 
     if (needsAttention) {
         fragColor = vec4(ring(terminal.rgb, ATTENTION_COLOR, edgeDistance), terminal.a);

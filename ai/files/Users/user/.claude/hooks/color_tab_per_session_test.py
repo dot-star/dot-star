@@ -22,6 +22,7 @@ from color_tab_per_session import claim_hue
 from color_tab_per_session import hue_distance
 from color_tab_per_session import on_session_end
 from color_tab_per_session import on_session_start
+from color_tab_per_session import tint_background
 
 SESSION_ID = "12345678-90ab-cdef-1234-567890abcdef"
 
@@ -78,7 +79,7 @@ class ClaimHueTest(unittest.TestCase):
         """Ensure claim_hue keeps running sessions well apart when all prefer one hue."""
         hues: list[float] = []
         for number in range(8):
-            hue = claim_hue(session=Session(id=f"session-{number}"), preferred=250.0)
+            hue = claim_hue(session=Session(id=f"session-{number}"), preferred=250.0, tinted=True)
             for other in hues:
                 self.assertGreaterEqual(hue_distance(first=hue, second=other), 30)
 
@@ -86,17 +87,27 @@ class ClaimHueTest(unittest.TestCase):
 
     def test_keeps_the_hue_on_a_later_start(self) -> None:
         """Ensure claim_hue returns the recorded hue when the session starts again after a compaction."""
-        first = claim_hue(session=Session(id="foo"), preferred=250.0)
-        claim_hue(session=Session(id="bar"), preferred=250.0)
-        self.assertEqual(claim_hue(session=Session(id="foo"), preferred=250.0), first)
+        first = claim_hue(session=Session(id="foo"), preferred=250.0, tinted=True)
+        claim_hue(session=Session(id="bar"), preferred=250.0, tinted=True)
+        self.assertEqual(claim_hue(session=Session(id="foo"), preferred=250.0, tinted=True), first)
 
     def test_frees_the_hue_at_session_end(self) -> None:
         """Ensure on_session_end drops the color record when the session ends."""
         session = Session(id=SESSION_ID)
-        claim_hue(session=session, preferred=250.0)
+        claim_hue(session=session, preferred=250.0, tinted=True)
         with mock.patch.object(color_tab_per_session, "claude_session_dir", return_value=Path("/nonexistent")):
             on_session_end(event={"session_id": SESSION_ID})
         self.assertFalse(session.color_file.exists())
+
+
+class TintBackgroundTest(unittest.TestCase):
+    """Test the `tint_background` function."""
+
+    def test_keeps_the_red_channel_even(self) -> None:
+        """Ensure tint_background never returns the odd red channel that flags a pane for any hue."""
+        for hue in range(360):
+            red = int(tint_background(hue=hue)[1:3], 16)
+            self.assertEqual(red % 2, 0)
 
 
 class OnSessionStartTest(unittest.TestCase):
