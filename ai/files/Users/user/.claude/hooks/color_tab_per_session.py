@@ -77,9 +77,7 @@ LOCK_FILE = STATE_DIR / "session_color.lock"
 
 MODES = ("profile", "stripe", "tint")
 
-# Leave the pane background to the terminal, which marks the focused split by
-# its own color; a tint would override it in every Claude pane.
-DEFAULT_MODES = "stripe"
+DEFAULT_MODES = "stripe,tint"
 
 # Try this many evenly spaced hues when looking for the one farthest from every
 # running session's.

@@ -9,7 +9,7 @@
     "pyright-lsp@claude-plugins-official": false
   },
   "env": {
-    "CLAUDE_SESSION_COLOR": "stripe"
+    "CLAUDE_SESSION_COLOR": "stripe,tint"
   },
   "hooks": {
     "Notification": [
