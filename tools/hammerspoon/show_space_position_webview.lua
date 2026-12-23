@@ -291,20 +291,13 @@ local function paintAttributes(element)
     return table.concat(parts, ' ')
 end
 
--- Return the SVG for an arc as its first frame draws it, turned by CSS keyframes to each frame's start angle.
-local function arcSVG(
+-- Return the CSS keyframe stops that turn the arc at `index` from its first frame's angle to each frame's, unwrapped so it keeps going round.
+local function turnStops(
     frames,
-    index,
-    name
+    index
 )
     local first = frames[1][index]
     local span = first.endAngle - first.startAngle
-    local startX, startY = pointAt(first.center, first.radius, first.startAngle)
-    local endX, endY = pointAt(first.center, first.radius, first.endAngle)
-    local largeArc = 0
-    if span > 180 then
-        largeArc = 1
-    end
     local stops = {}
     local turned = 0
     local previous = first.startAngle
@@ -321,8 +314,25 @@ local function arcSVG(
     -- Close the loop on the turn the next loop's first frame starts from, so the arc keeps going round rather than spinning back.
     turned = turned + (first.startAngle - previous) % 360
     stops[#stops + 1] = string.format('100%% { transform: rotate(%.4fdeg); }', turned)
+    return table.concat(stops, ' ')
+end
+
+-- Return the SVG for an arc as its first frame draws it, turned by CSS keyframes to each frame's start angle.
+local function arcSVG(
+    frames,
+    index,
+    name
+)
+    local first = frames[1][index]
+    local span = first.endAngle - first.startAngle
+    local startX, startY = pointAt(first.center, first.radius, first.startAngle)
+    local endX, endY = pointAt(first.center, first.radius, first.endAngle)
+    local largeArc = 0
+    if span > 180 then
+        largeArc = 1
+    end
     local path = string.format('<path class="%s" d="M %.3f %.3f A %.3f %.3f 0 %d 1 %.3f %.3f" %s/>', name, startX, startY, first.radius, first.radius, largeArc, endX, endY, paintAttributes(first))
-    local style = string.format('.%s { transform-origin: %.3fpx %.3fpx; } @keyframes %s { %s }', name, first.center.x, first.center.y, name, table.concat(stops, ' '))
+    local style = string.format('.%s { transform-origin: %.3fpx %.3fpx; } @keyframes %s { %s }', name, first.center.x, first.center.y, name, turnStops(frames, index))
     return path, style
 end
 
