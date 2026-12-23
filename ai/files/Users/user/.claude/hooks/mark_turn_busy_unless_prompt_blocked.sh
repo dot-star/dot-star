@@ -14,6 +14,7 @@ hooks_dir="$(dirname -- "${BASH_SOURCE[0]}")"
 blocking_hooks=(
     "block_yubikey_otp.py"
     "fork_session_on_prompt.sh"
+    "open_session_dir_on_prompt.sh"
 )
 
 payload=$(cat)
