@@ -27,8 +27,8 @@
   -
   -
 - Naming the source carries the rule past bugs: a warning silenced in config or output corrected by hand is the same patch in another form; the problem returns on the next run.
-  - A baseline or ignore entry reads as a fix because the check goes green, yet the code it flags is unchanged. Entries keyed on a line's text also break on the next edit to that line and hide any new finding along the same path.
-  - Dismissing a warning as a false positive is the step that opens every silencing route, so it carries the burden of proof. "Only used for debugging" holds for one caller; a library function has callers the author never sees.
+  - A baseline or ignore entry reads as a fix because the check goes green, yet the code it flags is unchanged. Entries keyed on a line's text also break on the next edit to that line and hide any new finding along the same path. A config setting is the easiest route to miss, since it reads as tuning the checker rather than silencing it, yet it changes what gets reported across the whole codebase to clear one line.
+  - Dismissing a warning as a false positive is the step that opens every silencing route, so it carries the burden of proof. "Only used for debugging" holds for one caller; a library function has callers the author never sees. Proof settles whether the code is wrong, never whether the code can be written so the checker follows it, so it doesn't end the search. Variants that only reword the flagged expression fail together for the same reason, which makes a short list of failures look like an exhausted search; a different structure is what tests the idea. Listing the runs shows how far the search went.
   -
   - A special-case rule is the same patch applied to instructions: the rule that let the miss through keeps its wording, so the two now disagree and a reader who trusts the original still misses the case. Fixing the original wording covers the case and every case like it.
   -

@@ -27,8 +27,8 @@
   - Derive only from what actually drives the value, though. When a number encodes a judgment about the world outside the program (how fast weather moves, how long a person waits before giving up), a commented absolute is its correct form.
   - Deriving that one from a nearby constant that happened to be in scope is worse than a magic number: it reads as principled, so nobody re-examines it.
 - Fix at the source (the cause), not the symptom, whether a bug, a checker warning or bad generated output.
-  - Treat silencing a checker (a baseline entry, ignore list, suppression comment or exclusion) as the symptom patch; fix the code it flags.
-  - Treat "false positive" as a claim to prove: show the flagged input can't reach the sink in any caller before dismissing the warning.
+  - Treat anything that quiets a checker without changing the code it flags (a baseline entry, config setting, ignore list, suppression comment or exclusion) as the symptom patch; fix the code it flags.
+  - Treat "false positive" as a claim to prove: show the flagged input can't reach the sink in any caller. A proven one still gets a code fix; propose silencing it only after structurally different code fixes (extract a method, change the type, read through a getter) have each been run and failed, and list those runs in the proposal.
   - When a bug traces back to a fragile approach (parsing output meant for people, special-casing the input that broke), replace the approach; a patch fixes today's input and leaves the next one waiting.
   - When a rule's wording let the miss through, widen or reword that wording; never bolt on a narrower rule for the case that slipped, which leaves the old wording still excluding it.
   - Answer "is this the right fix?" against the cause: a symptom patch is "works, but a patch", then name the real fix.
