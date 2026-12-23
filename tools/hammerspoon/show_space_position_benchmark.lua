@@ -27,9 +27,11 @@ function showSpacePositionBenchmark.stop()
         showSpacePositionBenchmark.timer:stop()
         showSpacePositionBenchmark.timer = nil
     end
-    if showSpacePositionBenchmark.view then
-        showSpacePositionBenchmark.view:delete()
-        showSpacePositionBenchmark.view = nil
+    if showSpacePositionBenchmark.views then
+        for _, view in ipairs(showSpacePositionBenchmark.views) do
+            view:delete()
+        end
+        showSpacePositionBenchmark.views = nil
     end
     if showSpacePositionBenchmark.row then
         live.deleteSampleRow(showSpacePositionBenchmark.row)
@@ -67,7 +69,7 @@ function showSpacePositionBenchmark.start(
             live.drawSampleRow(row, sessions, SAMPLE_SETTINGS, hs.timer.secondsSinceEpoch())
         end)
     else
-        showSpacePositionBenchmark.view = webviewRow.show(row, sessions, SAMPLE_SETTINGS, renderer, framesPerSecond)
+        showSpacePositionBenchmark.views = webviewRow.show(row, sessions, SAMPLE_SETTINGS, renderer, framesPerSecond)
     end
 end
 

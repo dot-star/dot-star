@@ -16,10 +16,15 @@
 #     show_space_position_benchmark.sh <frames_per_second|live> <states> <seconds_per_round> <rounds> <renderers>
 #
 # Renderers:
-#     canvas       the hs.canvas the live dots repaint every frame
-#     flipbook     a webview stepping through snapshots of the live frames
-#     svg_stepped  a webview turning SVG of the live elements, held per frame
-#     svg_smooth   a webview turning SVG of the live elements, eased at the display's rate
+#     canvas          the hs.canvas the live dots repaint every frame
+#     flipbook        a webview stepping through snapshots of the live frames
+#     rotate_stepped  a webview spinning a snapshot of each arc, held per frame
+#     rotate_smooth   a webview spinning a snapshot of each arc, eased at the display's rate
+#     svg_stepped     a webview turning SVG of the live elements, held per frame
+#     svg_smooth      a webview turning SVG of the live elements, eased at the display's rate
+#
+# Add "_cropped" to any webview renderer (flipbook_cropped) to give each moving
+# ring a webview of its own, over the row's still canvases.
 #
 # Example:
 #     show_space_position_benchmark.sh "live" "busy,busy,busy,ready,ready,decision" 15 3 "canvas,flipbook,svg_stepped,svg_smooth"
@@ -98,7 +103,7 @@ measure_round() {
         -v windowserver_after="${windowserver_after}" \
         -v webkit_before="${webkit_before}" \
         -v webkit_after="${webkit_after}" \
-        'BEGIN { hammerspoon = (hammerspoon_after - hammerspoon_before) / seconds * 100; windowserver = (windowserver_after - windowserver_before) / seconds * 100; webkit = (webkit_after - webkit_before) / seconds * 100; printf "%-12s round %d  hammerspoon=%5.1f%%  windowserver=%5.1f%%  webkit=%5.1f%%  total=%5.1f%%\n", phase, round, hammerspoon, windowserver, webkit, hammerspoon + windowserver + webkit }' |
+        'BEGIN { hammerspoon = (hammerspoon_after - hammerspoon_before) / seconds * 100; windowserver = (windowserver_after - windowserver_before) / seconds * 100; webkit = (webkit_after - webkit_before) / seconds * 100; printf "%-22s round %d  hammerspoon=%5.1f%%  windowserver=%5.1f%%  webkit=%5.1f%%  total=%5.1f%%\n", phase, round, hammerspoon, windowserver, webkit, hammerspoon + windowserver + webkit }' |
         tee -a "${results}"
 }
 
@@ -135,5 +140,5 @@ done
 echo
 echo "Average per renderer:"
 awk \
-    '{ gsub(/= +/, "="); gsub(/%/, ""); phase = $1; count[phase]++; for (field = 4; field <= NF; field++) { split($field, pair, "="); sum[phase, pair[1]] += pair[2] } if (!(phase in order)) { order[phase] = ++phases; names[phases] = phase } } END { for (index_ = 1; index_ <= phases; index_++) { phase = names[index_]; printf "%-12s hammerspoon=%5.1f%%  windowserver=%5.1f%%  webkit=%5.1f%%  total=%5.1f%%\n", phase, sum[phase, "hammerspoon"] / count[phase], sum[phase, "windowserver"] / count[phase], sum[phase, "webkit"] / count[phase], sum[phase, "total"] / count[phase] } }' \
+    '{ gsub(/= +/, "="); gsub(/%/, ""); phase = $1; count[phase]++; for (field = 4; field <= NF; field++) { split($field, pair, "="); sum[phase, pair[1]] += pair[2] } if (!(phase in order)) { order[phase] = ++phases; names[phases] = phase } } END { for (index_ = 1; index_ <= phases; index_++) { phase = names[index_]; printf "%-22s hammerspoon=%5.1f%%  windowserver=%5.1f%%  webkit=%5.1f%%  total=%5.1f%%\n", phase, sum[phase, "hammerspoon"] / count[phase], sum[phase, "windowserver"] / count[phase], sum[phase, "webkit"] / count[phase], sum[phase, "total"] / count[phase] } }' \
     "${results}"

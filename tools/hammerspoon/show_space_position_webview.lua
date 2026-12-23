@@ -11,11 +11,59 @@ local webviewRow = {}
 
 -- Pad a ring's snapshot past its outermost stroke, so antialiasing at the edge never clips.
 local CROP_PAD = 2
--- Name each renderer this module offers, mapped to whether its frames step at the sampled rate rather than ease at the display's own.
+-- Name each renderer this module offers: how it draws a moving ring, whether its frames step at the sampled rate rather than ease at the display's own, and whether each moving ring gets its own webview cropped to it.
+-- Draw a ring as `flipbook` (a strip of snapshots slid along), `rotate` (a snapshot of its arc spun by a CSS transform, the compositor's own job) or `svg` (its elements as SVG shapes).
 webviewRow.RENDERERS = {
-    flipbook = true,
-    svg_smooth = false,
-    svg_stepped = true,
+    flipbook = {
+        draw = 'flipbook',
+        stepped = true,
+        cropped = false,
+    },
+    flipbook_cropped = {
+        draw = 'flipbook',
+        stepped = true,
+        cropped = true,
+    },
+    rotate_smooth = {
+        draw = 'rotate',
+        stepped = false,
+        cropped = false,
+    },
+    rotate_smooth_cropped = {
+        draw = 'rotate',
+        stepped = false,
+        cropped = true,
+    },
+    rotate_stepped = {
+        draw = 'rotate',
+        stepped = true,
+        cropped = false,
+    },
+    rotate_stepped_cropped = {
+        draw = 'rotate',
+        stepped = true,
+        cropped = true,
+    },
+    svg_smooth = {
+        draw = 'svg',
+        stepped = false,
+        cropped = false,
+    },
+    svg_smooth_cropped = {
+        draw = 'svg',
+        stepped = false,
+        cropped = true,
+    },
+    svg_stepped = {
+        draw = 'svg',
+        stepped = true,
+        cropped = false,
+    },
+    svg_stepped_cropped = {
+        draw = 'svg',
+        stepped = true,
+        cropped = true,
+    },
 }
 
 -- Return the CSS rgba() for a canvas color table.
@@ -371,6 +419,131 @@ local function circleSVG(
     return circle, style
 end
 
+-- Return whether the element at `index` only turns across `frames`: an arc whose span, size, stroke and colors hold while its angle changes.
+local function arcOnlyTurns(
+    frames,
+    index
+)
+    local first = frames[1][index]
+    if first.type ~= 'arc' then
+        return false
+    end
+    for _, elements in ipairs(frames) do
+        local element = elements[index]
+        if element.type ~= 'arc' then
+            return false
+        elseif element.endAngle - element.startAngle ~= first.endAngle - first.startAngle then
+            return false
+        elseif element.radius ~= first.radius then
+            return false
+        elseif element.center.x ~= first.center.x then
+            return false
+        elseif element.center.y ~= first.center.y then
+            return false
+        elseif element.strokeWidth ~= first.strokeWidth then
+            return false
+        elseif alphaOf(element.strokeColor) ~= alphaOf(first.strokeColor) then
+            return false
+        elseif alphaOf(element.fillColor) ~= alphaOf(first.fillColor) then
+            return false
+        end
+    end
+    return true
+end
+
+-- Return the index of the arc every moving element of `ring` turns with, or nil when some moving element does more than turn with it, so one spun snapshot can't draw the ring.
+local function turningLeader(ring)
+    local frames = ring.frames
+    local leader = nil
+    for index = 1, #frames[1] do
+        if not elementMoves(frames, index) then
+            -- Skip an element that holds still; the snapshot over the spun one draws it.
+        elseif not arcOnlyTurns(frames, index) then
+            return nil
+        elseif leader == nil then
+            leader = index
+        else
+            for _, elements in ipairs(frames) do
+                local turned = (elements[index].startAngle - frames[1][index].startAngle) % 360
+                local leaderTurned = (elements[leader].startAngle - frames[1][leader].startAngle) % 360
+                if turned ~= leaderTurned then
+                    return nil
+                elseif elements[index].center.x ~= elements[leader].center.x then
+                    return nil
+                elseif elements[index].center.y ~= elements[leader].center.y then
+                    return nil
+                end
+            end
+        end
+    end
+    return leader
+end
+
+-- Return the HTML for a ring whose moving parts only turn: a snapshot of them spun by a CSS transform under a snapshot of its still parts, or its flipbook when the ring does more than turn.
+local function rotateHTML(
+    ring,
+    stepped,
+    framesPerSecond
+)
+    local leader = turningLeader(ring)
+    if leader == nil then
+        return flipbookHTML(ring, framesPerSecond), ''
+    end
+    local frames = ring.frames
+    local moving = {}
+    local still = {}
+    for index, element in ipairs(frames[1]) do
+        if elementMoves(frames, index) then
+            if #still > 0 then
+                error('a moving element sits over a still one, which the snapshot over the spun one would hide')
+            end
+            moving[#moving + 1] = element
+        else
+            still[#still + 1] = element
+        end
+    end
+    local bounds = boundsOf(frames)
+    local center = frames[1][leader].center
+    local name = 'turn' .. ring.position
+    local timing = 'linear'
+    if stepped then
+        timing = 'step-end'
+    end
+    local lines = {
+        string.format(
+            '<img class="%s" src="%s" style="position: absolute; left: %.2fpx; top: %.2fpx; width: %.2fpx; height: %.2fpx;">',
+            name,
+            snapshotURL(shiftedElements(moving, -bounds.x, -bounds.y), bounds),
+            bounds.x,
+            bounds.y,
+            bounds.w,
+            bounds.h
+        ),
+    }
+    if #still > 0 then
+        lines[#lines + 1] = string.format(
+            '<img src="%s" style="position: absolute; left: %.2fpx; top: %.2fpx; width: %.2fpx; height: %.2fpx;">',
+            snapshotURL(shiftedElements(still, -bounds.x, -bounds.y), bounds),
+            bounds.x,
+            bounds.y,
+            bounds.w,
+            bounds.h
+        )
+    end
+    local style = string.format(
+        '.%s { transform-origin: %.3fpx %.3fpx; will-change: transform; animation: %s %.4fs %s infinite; } @keyframes %s { %s }',
+        name,
+        center.x - bounds.x,
+        center.y - bounds.y,
+        name,
+        ring.loopSeconds,
+        timing,
+        name,
+        turnStops(frames, leader)
+    )
+    return table.concat(lines, '\n'), style
+end
+
 -- Return the SVG shapes and CSS for every ring's moving elements, and the elements that hold still, which a snapshot draws over them.
 local function svgParts(
     rings,
@@ -410,42 +583,102 @@ local function svgParts(
     return shapes, styles, still
 end
 
--- Return the HTML for the whole row: the live still row's snapshot under the chosen renderer's moving rings.
-local function pageHTML(
-    row,
+-- Return the HTML and CSS for `rings`' moving parts, drawn as `spec` says, in the row's own coordinates.
+local function ringsHTML(
     rings,
-    renderer,
+    spec,
+    size,
     framesPerSecond
 )
-    local size = row.dots:frame()
-    local body = {
-        string.format('<img src="%s" style="position: absolute; left: 0; top: 0; width: %.2fpx; height: %.2fpx;">', row.dots:imageFromCanvas():encodeAsURLString(false, 'PNG'), size.w, size.h),
-        string.format('<img src="%s" style="position: absolute; left: 0; top: 0; width: %.2fpx; height: %.2fpx;">', row.dotsHover:imageFromCanvas():encodeAsURLString(false, 'PNG'), size.w, size.h),
-    }
+    local body = {}
     local styles = {}
-    if renderer == 'flipbook' then
+    if spec.draw == 'flipbook' then
         for _, ring in ipairs(rings) do
             body[#body + 1] = flipbookHTML(ring, framesPerSecond)
         end
-    else
-        local shapes, shapeStyles, still = svgParts(rings, webviewRow.RENDERERS[renderer])
+    elseif spec.draw == 'rotate' then
+        for _, ring in ipairs(rings) do
+            local html, style = rotateHTML(ring, spec.stepped, framesPerSecond)
+            body[#body + 1] = html
+            styles[#styles + 1] = style
+        end
+    elseif spec.draw == 'svg' then
+        local shapes, shapeStyles, still = svgParts(rings, spec.stepped)
         body[#body + 1] = string.format('<svg width="%.2f" height="%.2f" style="position: absolute; left: 0; top: 0;">%s</svg>', size.w, size.h, table.concat(shapes, '\n'))
-        body[#body + 1] = string.format('<img src="%s" style="position: absolute; left: 0; top: 0; width: %.2fpx; height: %.2fpx;">', snapshotURL(still, size), size.w, size.h)
+        if #still > 0 then
+            body[#body + 1] = string.format('<img src="%s" style="position: absolute; left: 0; top: 0; width: %.2fpx; height: %.2fpx;">', snapshotURL(still, size), size.w, size.h)
+        end
         styles = shapeStyles
+    else
+        error('unknown webview drawing: ' .. tostring(spec.draw))
     end
+    return table.concat(body, '\n'), table.concat(styles, '\n')
+end
+
+-- Return a transparent page holding `body`, styled by `styles`.
+local function documentHTML(
+    body,
+    styles
+)
     local lines = {
         '<!DOCTYPE html><html><head><style>',
         'html, body { margin: 0; background: transparent; overflow: hidden; }',
-        table.concat(styles, '\n'),
+        styles,
         '</style></head><body>',
-        table.concat(body, '\n'),
+        body,
         '</body></html>',
     }
     return table.concat(lines, '\n')
 end
 
--- Show `sessions` on `row`, placed by the live sample row functions, in a webview drawn by `renderer` at `framesPerSecond`; return the view.
--- Hide the row's own canvases first, so only the webview draws.
+-- Return the HTML for the whole row: the live still row's snapshot under the chosen renderer's moving rings.
+local function rowHTML(
+    row,
+    rings,
+    spec,
+    framesPerSecond
+)
+    local size = row.dots:frame()
+    local still = {
+        string.format('<img src="%s" style="position: absolute; left: 0; top: 0; width: %.2fpx; height: %.2fpx;">', row.dots:imageFromCanvas():encodeAsURLString(false, 'PNG'), size.w, size.h),
+        string.format('<img src="%s" style="position: absolute; left: 0; top: 0; width: %.2fpx; height: %.2fpx;">', row.dotsHover:imageFromCanvas():encodeAsURLString(false, 'PNG'), size.w, size.h),
+    }
+    local body, styles = ringsHTML(rings, spec, size, framesPerSecond)
+    return documentHTML(table.concat(still, '\n') .. '\n' .. body, styles)
+end
+
+-- Return the HTML for one ring's own webview, its moving parts shifted so `bounds` lands at the page's origin.
+local function croppedHTML(
+    row,
+    ring,
+    spec,
+    bounds,
+    framesPerSecond
+)
+    local body, styles = ringsHTML({ ring }, spec, row.dots:frame(), framesPerSecond)
+    local shifted = string.format('<div style="position: absolute; left: %.2fpx; top: %.2fpx;">%s</div>', -bounds.x, -bounds.y, body)
+    return documentHTML(shifted, styles)
+end
+
+-- Return a shown, borderless, transparent webview at `frame` on `level`, showing `html`.
+local function newView(
+    frame,
+    level,
+    html
+)
+    local view = hs.webview.new(frame)
+    view:windowStyle({ 'borderless' })
+    view:transparent(true)
+    view:shadow(false)
+    view:level(level)
+    view:allowTextEntry(false)
+    view:html(html)
+    view:show()
+    return view
+end
+
+-- Show `sessions` on `row`, placed by the live sample row functions, in webviews drawn by `renderer` at `framesPerSecond`; return the views.
+-- Give a cropped renderer one webview per moving ring over the row's still canvases, which never redraw; give any other one webview for the whole row.
 function webviewRow.show(
     row,
     sessions,
@@ -453,7 +686,8 @@ function webviewRow.show(
     renderer,
     framesPerSecond
 )
-    if webviewRow.RENDERERS[renderer] == nil then
+    local spec = webviewRow.RENDERERS[renderer]
+    if spec == nil then
         error('unknown webview renderer: ' .. tostring(renderer))
     end
     row.dots:hide()
@@ -464,17 +698,31 @@ function webviewRow.show(
     assignElementRanges(row, sessions, settings, rings, startedAt)
     sampleRingFrames(row, sessions, settings, rings, startedAt, framesPerSecond)
 
-    -- Draw the still row last as the whole row stands, so its snapshot holds every ring's still parts.
+    -- Draw the still row last as the whole row stands, so its canvases hold every ring's still parts.
     live.drawSampleRow(row, sessions, settings, startedAt)
-    local view = hs.webview.new(row.dots:frame())
-    view:windowStyle({ 'borderless' })
-    view:transparent(true)
-    view:shadow(false)
-    view:level(row.dots:level())
-    view:allowTextEntry(false)
-    view:html(pageHTML(row, rings, renderer, framesPerSecond))
-    view:show()
-    return view
+    row.dotsMotion:hide()
+    local rowFrame = row.dots:frame()
+    local level = row.dots:level()
+    local views = {}
+    if spec.cropped then
+        row.dots:show()
+        row.dotsHover:show()
+        for _, ring in ipairs(rings) do
+            local bounds = boundsOf(ring.frames)
+            local frame = {
+                x = rowFrame.x + bounds.x,
+                y = rowFrame.y + bounds.y,
+                w = bounds.w,
+                h = bounds.h,
+            }
+            views[#views + 1] = newView(frame, level, croppedHTML(row, ring, spec, bounds, framesPerSecond))
+        end
+    else
+        row.dots:hide()
+        row.dotsHover:hide()
+        views[1] = newView(rowFrame, level, rowHTML(row, rings, spec, framesPerSecond))
+    end
+    return views
 end
 
 return webviewRow
