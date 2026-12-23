@@ -51,6 +51,9 @@ jobs:
         run: |
           uv pip install --system pre-commit
           pre-commit run --all-files
+        env:
+          # Let zizmor run the audits that query GitHub.
+          GH_TOKEN: ${{ github.token }}
 
   merge-dependabot-update:
     name: Merge Dependabot update
