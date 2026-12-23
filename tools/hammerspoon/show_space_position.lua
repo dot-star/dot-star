@@ -180,6 +180,14 @@ SESSION_DOT.RING_RADIUS = DOT_SIZE / 2 - SESSION_DOT.RING_WIDTH / 2
 SESSION_DOT.HOME_TRIANGLE_WIDTH = 3
 -- Keep the orbit slow, so a long run of tool calls doesn't tug at the eye.
 SESSION_DOT.ORBIT_SECONDS = 2
+-- Time each decision_style's and pending_style's loop, each tuned by eye to its own motion.
+SESSION_DOT.LOOP_SECONDS = {
+    blink = 1.2,
+    flash = 1.5,
+    heartbeat = 1.4,
+    nudge = 2.4,
+    pulse = 1.5,
+}
 -- Ripple the ready ping out once, long enough to catch the eye without lingering.
 SESSION_DOT.PING_SECONDS = 1
 -- Hold a session's ready back until it lasts this long, outlasting a Stop hook that blocks the stop and sends Claude back to work.
@@ -1386,20 +1394,20 @@ local function decisionElements(style, center, seconds)
     local color = SESSION_DOT.STATE_COLORS.decision
     if style == 'blink' then
         local alpha = 1
-        if phaseOf(seconds, 1.2) > 0.6 then
+        if phaseOf(seconds, SESSION_DOT.LOOP_SECONDS.blink) > 0.6 then
             alpha = 0.15
         end
         return { ring(center, SESSION_DOT.RING_RADIUS, withAlpha(color, alpha), SESSION_DOT.RING_WIDTH) }
     elseif style == 'flash' then
         return {
-            disc(center, SESSION_DOT.RING_RADIUS, withAlpha(color, 0.7 * wave(phaseOf(seconds, 1.5)))),
+            disc(center, SESSION_DOT.RING_RADIUS, withAlpha(color, 0.7 * wave(phaseOf(seconds, SESSION_DOT.LOOP_SECONDS.flash)))),
             ring(center, SESSION_DOT.RING_RADIUS, color, SESSION_DOT.RING_WIDTH),
         }
     elseif style == 'heartbeat' then
-        local beat = heartbeat(phaseOf(seconds, 1.4))
+        local beat = heartbeat(phaseOf(seconds, SESSION_DOT.LOOP_SECONDS.heartbeat))
         return { ring(center, SESSION_DOT.RING_RADIUS + beat, withAlpha(color, 0.45 + 0.55 * beat), SESSION_DOT.RING_WIDTH + beat) }
     elseif style == 'nudge' then
-        local lift = 3 * nudge(phaseOf(seconds, 2.4))
+        local lift = 3 * nudge(phaseOf(seconds, SESSION_DOT.LOOP_SECONDS.nudge))
         return { ring({ x = center.x, y = center.y - lift }, SESSION_DOT.RING_RADIUS, color, SESSION_DOT.RING_WIDTH) }
     end
     error('unknown decision style: ' .. style)
@@ -1452,7 +1460,7 @@ local function pendingElements(style, center, seconds)
             disc(center, 2.5, color),
         }
     elseif style == 'pulse' then
-        return { ring(center, SESSION_DOT.RING_RADIUS, withAlpha(color, 0.25 + 0.75 * wave(phaseOf(seconds, 1.5))), SESSION_DOT.RING_WIDTH) }
+        return { ring(center, SESSION_DOT.RING_RADIUS, withAlpha(color, 0.25 + 0.75 * wave(phaseOf(seconds, SESSION_DOT.LOOP_SECONDS.pulse))), SESSION_DOT.RING_WIDTH) }
     end
     error('unknown pending style: ' .. style)
 end
