@@ -13,6 +13,10 @@
 # (in another repo, by hand) still shows. render_statusline.sh skips a marker
 # whose directory is gone, so a teardown needs no hook of its own.
 #
+# record_worktree_when_git_adds_one.sh, a global git hook, writes the same
+# markers as a worktree is added, covering a path this hook can't read off the
+# command (one built from shell variables).
+#
 # A second marker, last_repo, records the repo the session last worked in,
 # worktree or not (Write / Edit add the repo an edited file sits in; Bash adds
 # the repo a `git clone` creates or a `git -C <path>` names), so

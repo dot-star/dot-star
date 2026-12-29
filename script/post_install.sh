@@ -36,6 +36,10 @@ git config --global hook.check-commit-identity-is-real.command "bash '${DOT_STAR
 # Block a commit adding or renaming a file to a name that breaks the naming style in every repo, whatever made the file.
 git config --global hook.check-new-file-names.event "pre-commit"
 git config --global hook.check-new-file-names.command "python3 '${DOT_STAR_ROOT}/tools/version_control/check_new_file_names.py'"
+
+# Record each worktree a Claude session adds in any repo, so new tabs open there and the status line names it.
+git config --global hook.record-worktree-when-git-adds-one.event "post-checkout"
+git config --global hook.record-worktree-when-git-adds-one.command "bash '${DOT_STAR_ROOT}/tools/version_control/record_worktree_when_git_adds_one.sh'"
 bt_pop
 
 if [[ "${OSTYPE}" == "darwin"* ]]; then
