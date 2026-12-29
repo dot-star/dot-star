@@ -50,6 +50,9 @@ A figure is a share of one core over the measured window, read from `ps` CPU tim
   - The saving has ranged from a few points to about a quarter of the canvas's total between runs.
 - Drawing the helper's rings as bitmaps, capping its tick rate or doing both ties with the plain stepped helper, so neither shape drawing nor extra ticks explains WindowServer's share.
 - Every route leaves WindowServer drawing the screen at the animation's rate, which sets a floor no renderer has gone under.
+- Lowering the frame rate cuts the total for the canvas and the stepped helper alike, by more than switching renderer does.
+  - The helper keeps its lead over the canvas at lower rates.
+  - The helper has cost no less at 12 fps than at 15.
 
 ## Reading the numbers
 
