@@ -487,6 +487,12 @@
   -
   -
   -
+    -
+      -
+      -
+      -
+    -
+    -
   -
     - Hand-counted padding keeps going wrong even with these steps written down and a hook checking: it gets copied from an example whose longest label differs. The script imports the hook's regex and width count, so its output always passes the hook.
     -
