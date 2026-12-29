@@ -2,6 +2,7 @@
 -- Never draw a ring here: snapshot the elements show_space_position.lua's own code draws, or convert them to SVG as they are, so every renderer looks like the live dots.
 -- Build each moving ring's loop from frames sampled evenly through its loop seconds, so it comes back around without a seam.
 -- Copy the live frames onto a small canvas per moving ring too, so cropping can be weighed apart from WebKit.
+-- Hand the sampled frames to show_space_position_core_animation.swift too, so Core Animation's render server can be weighed against both.
 
 local live = showSpacePosition
 if live == nil then
@@ -9,6 +10,11 @@ if live == nil then
 end
 
 local webviewRow = {}
+
+-- Find the Core Animation helper's source beside this file, and its build in the temporary directory, where a stale build never lands in the repo; show_space_position_benchmark.sh builds it.
+local MODULE_DIR = debug.getinfo(1, 'S').source:match('^@(.*/)')
+webviewRow.CORE_ANIMATION_SOURCE = MODULE_DIR .. 'show_space_position_core_animation.swift'
+webviewRow.CORE_ANIMATION_BINARY = hs.fs.temporaryDirectory() .. 'show_space_position_core_animation'
 
 -- Pad a ring's snapshot past its outermost stroke, so antialiasing at the edge never clips.
 local CROP_PAD = 2
@@ -784,6 +790,107 @@ function webviewRow.drawCroppedCanvases(
         end
         ring.canvas:replaceElements(shiftedElements(own, -ring.bounds.x, -ring.bounds.y))
     end
+end
+
+-- Return `element` as show_space_position_core_animation.swift reads a shape, painted as paintAttributes paints it.
+local function helperShape(element)
+    local shape = {
+        type = element.type,
+        x = element.center.x,
+        y = element.center.y,
+        radius = element.radius,
+        strokeWidth = element.strokeWidth or 1,
+        round = element.strokeCapStyle == 'round',
+    }
+    if element.type == 'arc' then
+        shape.startAngle = element.startAngle
+        shape.endAngle = element.endAngle
+    end
+    local action = element.action or 'strokeAndFill'
+    if action ~= 'fill' then
+        shape.stroke = rgbaOf(element.strokeColor or { white = 0, alpha = 1 })
+    end
+    if action ~= 'stroke' then
+        shape.fill = rgbaOf(element.fillColor or { white = 1, alpha = 1 })
+    end
+    return shape
+end
+
+-- Return the Core Animation helper's binary, refusing one missing or older than its source; build it outside Hammerspoon, where swiftc can stall the whole app.
+local function coreAnimationBinary()
+    local built = hs.fs.attributes(webviewRow.CORE_ANIMATION_BINARY, 'modification')
+    local edited = hs.fs.attributes(webviewRow.CORE_ANIMATION_SOURCE, 'modification')
+    local build = string.format('swiftc -O -o "%s" "%s"', webviewRow.CORE_ANIMATION_BINARY, webviewRow.CORE_ANIMATION_SOURCE)
+    if built == nil then
+        error('build the Core Animation helper first: ' .. build)
+    elseif built < edited then
+        error('rebuild the Core Animation helper, which is older than its source: ' .. build)
+    end
+    return webviewRow.CORE_ANIMATION_BINARY
+end
+
+-- Show `sessions` on `row` with its moving rings drawn by the Core Animation helper, held per frame when `stepped` or eased at the display's rate; return the helper's task.
+-- Keep the row's still canvases showing, which never redraw, and hand the helper each moving ring's sampled frames plus a snapshot of their still parts.
+function webviewRow.showCoreAnimation(
+    row,
+    sessions,
+    settings,
+    stepped,
+    framesPerSecond
+)
+    local binary = coreAnimationBinary()
+    local startedAt = hs.timer.secondsSinceEpoch()
+    local rings = movingRings(sessions)
+    assignElementRanges(row, sessions, settings, rings, startedAt)
+    sampleRingFrames(row, sessions, settings, rings, startedAt, framesPerSecond)
+    live.drawSampleRow(row, sessions, settings, startedAt)
+    row.dotsMotion:hide()
+    local rowFrame = row.dots:frame()
+    local spec = {
+        stepped = stepped,
+        frame = {
+            x = rowFrame.x,
+            y = rowFrame.y,
+            w = rowFrame.w,
+            h = rowFrame.h,
+        },
+        level = row.dotsMotion:level(),
+        screenHeight = hs.screen.primaryScreen():fullFrame().h,
+        rings = {},
+    }
+    local still = {}
+    for _, ring in ipairs(rings) do
+        local tracks = {}
+        for index = 1, #ring.frames[1] do
+            if not elementMoves(ring.frames, index) then
+                still[#still + 1] = ring.frames[1][index]
+            elseif #still > 0 then
+                error('a moving element sits over a still one, which the snapshot over the helper would hide')
+            else
+                local track = {}
+                for frame, elements in ipairs(ring.frames) do
+                    track[frame] = helperShape(elements[index])
+                end
+                tracks[#tracks + 1] = track
+            end
+        end
+        spec.rings[#spec.rings + 1] = {
+            loopSeconds = ring.loopSeconds,
+            tracks = tracks,
+        }
+    end
+    if #still > 0 then
+        local canvas = hs.canvas.new({ x = 0, y = 0, w = rowFrame.w, h = rowFrame.h })
+        canvas:replaceElements(still)
+        spec.still = hs.fs.temporaryDirectory() .. 'show_space_position_core_animation_still.png'
+        canvas:imageFromCanvas():saveToFile(spec.still)
+        canvas:delete()
+    end
+    local specPath = hs.fs.temporaryDirectory() .. 'show_space_position_core_animation.json'
+    local file = io.open(specPath, 'w')
+    file:write(hs.json.encode(spec))
+    file:close()
+    return hs.task.new(binary, nil, { specPath }):start()
 end
 
 return webviewRow

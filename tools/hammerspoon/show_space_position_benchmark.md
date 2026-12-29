@@ -9,6 +9,7 @@ The dots cost CPU in more than one process, so a run counts each one that does d
 - **Hammerspoon** runs the Lua that lays out each frame and repaints the `hs.canvas`.
 - **WindowServer** composites every window that changed onto the screen.
 - **WebKit** (every `com.apple.WebKit` process) draws a webview renderer's page.
+- **helper** is the Core Animation helper's own process; the render server that draws its frames runs inside WindowServer.
 
 A figure is a share of one core over the measured window, read from `ps` CPU time before and after. The total is what the machine pays; any single process's share can look better or worse just by moving work into another process.
 
@@ -31,6 +32,8 @@ A figure is a share of one core over the measured window, read from `ps` CPU tim
   - `stepped` holds each frame at the sampled rate.
   - `smooth` eases at the display's refresh rate.
   - `_cropped` gives each moving ring its own small webview instead of one for the whole row.
+- **canvas_cropped** copies the live frames onto a small canvas per moving ring.
+- The Core Animation renderers hand the sampled frames to a native helper, `show_space_position_core_animation.swift`, whose loops the system's render server runs, in `stepped` and `smooth` forms.
 
 ## What past runs showed
 
@@ -41,6 +44,8 @@ A figure is a share of one core over the measured window, read from `ps` CPU tim
 - The stepped webview renderers and the canvas land close together on total, within the noise between rounds.
 - Smooth renderers cost clearly more: they redraw at the display's rate rather than the sampled one.
 - Cropped renderers cost more, not less: each extra window adds its own compositing work, which outweighs the smaller area.
+- The stepped Core Animation helper is the one route that has come in below the canvas, by a few points: its own process does almost nothing, while WindowServer's share rises.
+- Every route leaves WindowServer drawing the screen at the animation's rate, which sets a floor no renderer has gone under.
 
 ## Reading the numbers
 

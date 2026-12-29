@@ -33,6 +33,10 @@ function showSpacePositionBenchmark.stop()
         end
         showSpacePositionBenchmark.views = nil
     end
+    if showSpacePositionBenchmark.helper then
+        showSpacePositionBenchmark.helper:terminate()
+        showSpacePositionBenchmark.helper = nil
+    end
     if showSpacePositionBenchmark.croppedRings then
         for _, ring in ipairs(showSpacePositionBenchmark.croppedRings) do
             ring.canvas:delete()
@@ -80,6 +84,10 @@ function showSpacePositionBenchmark.start(
         showSpacePositionBenchmark.timer = hs.timer.doEvery(1 / framesPerSecond, function()
             webviewRow.drawCroppedCanvases(row, sessions, SAMPLE_SETTINGS, rings, hs.timer.secondsSinceEpoch())
         end)
+    elseif renderer == 'core_animation_stepped' then
+        showSpacePositionBenchmark.helper = webviewRow.showCoreAnimation(row, sessions, SAMPLE_SETTINGS, true, framesPerSecond)
+    elseif renderer == 'core_animation_smooth' then
+        showSpacePositionBenchmark.helper = webviewRow.showCoreAnimation(row, sessions, SAMPLE_SETTINGS, false, framesPerSecond)
     else
         showSpacePositionBenchmark.views = webviewRow.show(row, sessions, SAMPLE_SETTINGS, renderer, framesPerSecond)
     end
