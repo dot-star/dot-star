@@ -122,8 +122,13 @@ trap finish EXIT
 
 "${hammerspoon_cli}" -c "showSpacePosition.holdLiveAnimation(true)" >/dev/null
 echo "Animating ${states} at ${frames_per_second} fps under ${renderers}, live rows held still"
+read -r -a renderer_list <<<"${renderers//,/ }"
+renderer_count="${#renderer_list[@]}"
 for round in $(seq 1 "${rounds}"); do
-    for renderer in ${renderers//,/ }; do
+    # Start each round at a different renderer, so whatever the first slot costs (a cold start, a settling machine) spreads across them all.
+    offset=$(((round - 1) * renderer_count / rounds))
+    for slot in $(seq 0 $((renderer_count - 1))); do
+        renderer="${renderer_list[$(((slot + offset) % renderer_count))]}"
         "${hammerspoon_cli}" -c "require('show_space_position_benchmark').start(${frames_per_second}, ${states_lua}, '${renderer}')" >/dev/null
 
         # Let a webview load its page and start animating before counting.
