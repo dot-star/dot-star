@@ -1,0 +1,50 @@
+# Benchmarking the session dots
+
+Notes on how the session dots' CPU cost gets measured and what past runs showed. They describe the tools and the findings so far; they don't pick a renderer.
+
+## What gets measured
+
+The dots cost CPU in more than one process, so a run counts each one that does drawing work:
+
+- **Hammerspoon** runs the Lua that lays out each frame and repaints the `hs.canvas`.
+- **WindowServer** composites every window that changed onto the screen.
+- **WebKit** (every `com.apple.WebKit` process) draws a webview renderer's page.
+
+A figure is a share of one core over the measured window, read from `ps` CPU time before and after. The total is what the machine pays; any single process's share can look better or worse just by moving work into another process.
+
+## How a run works
+
+- `show_space_position_benchmark.sh` drives the run. `show_space_position_benchmark.lua` draws the row.
+- The row is a realistic mix of ring states (several busy rings, a couple of ready ones, one decision), drawn through the live module's own code, so it costs what a live row costs.
+- The live rows hold still for the run and move again when it ends, so their frames stay out of every figure.
+- Each round shows the row under every renderer in turn, then with nothing animating. The "still" figure is the floor the others sit on.
+- Each round starts at a different renderer, so whatever the first slot costs (a cold start, a machine still settling) doesn't land on one renderer every time.
+
+## Renderers
+
+- **canvas** is what the live dots use: an `hs.timer` repaints a motion canvas every frame.
+- The webview renderers hand the animation to WebKit via `show_space_position_webview.lua`. They build their frames from the live drawing code, so they look the same:
+  - **flipbook** slides a strip of pre-drawn frames.
+  - **rotate** spins a snapshot of each arc with a CSS transform.
+  - **svg** animates SVG copies of the elements with CSS keyframes.
+- Each webview renderer comes in a few forms:
+  - `stepped` holds each frame at the sampled rate.
+  - `smooth` eases at the display's refresh rate.
+  - `_cropped` gives each moving ring its own small webview instead of one for the whole row.
+
+## What past runs showed
+
+- **Last run:** Tue, Dec 29, 2026
+
+- The Lua work per frame is small. Most of the cost is in repainting and compositing.
+- Moving the animation into a webview cuts Hammerspoon's own share a lot. The total barely moves, because WebKit and WindowServer pick up the work.
+- The stepped webview renderers and the canvas land close together on total, within the noise between rounds.
+- Smooth renderers cost clearly more: they redraw at the display's rate rather than the sampled one.
+- Cropped renderers cost more, not less: each extra window adds its own compositing work, which outweighs the smaller area.
+
+## Reading the numbers
+
+- Round-to-round spread can be several points, so a difference smaller than that is a tie.
+- A run is only valid with the screen unlocked: macOS skips drawing a locked screen, so webviews would read as nearly free.
+- Other animation on screen (the demo panel, a video) lands in WindowServer's figure, so a quiet machine gives the cleanest read.
+- The figures come from one machine and display; a different refresh rate or scale can shift the smooth renderers most.
