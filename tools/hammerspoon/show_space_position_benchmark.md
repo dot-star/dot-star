@@ -34,6 +34,8 @@ A figure is a share of one core over the measured window, read from `ps` CPU tim
   - `_cropped` gives each moving ring its own small webview instead of one for the whole row.
 - **canvas_cropped** copies the live frames onto a small canvas per moving ring.
 - The Core Animation renderers hand the sampled frames to a native helper, `show_space_position_core_animation.swift`, whose loops the system's render server runs, in `stepped` and `smooth` forms.
+  - `core_animation_bitmap` flips through bitmaps of the frames, drawn up front, so the render server never draws a shape.
+  - `_capped` asks the render server to tick no faster than the frames.
 
 ## What past runs showed
 
@@ -44,7 +46,9 @@ A figure is a share of one core over the measured window, read from `ps` CPU tim
 - The stepped webview renderers and the canvas land close together on total, within the noise between rounds.
 - Smooth renderers cost clearly more: they redraw at the display's rate rather than the sampled one.
 - Cropped renderers cost more, not less: each extra window adds its own compositing work, which outweighs the smaller area.
-- The stepped Core Animation helper is the one route that has come in below the canvas, by a few points: its own process does almost nothing, while WindowServer's share rises.
+- The stepped Core Animation helper is the one route that has come in below the canvas: its own process does almost nothing, while WindowServer's share rises.
+  - The saving has ranged from a few points to about a quarter of the canvas's total between runs.
+- Drawing the helper's rings as bitmaps, capping its tick rate or doing both ties with the plain stepped helper, so neither shape drawing nor extra ticks explains WindowServer's share.
 - Every route leaves WindowServer drawing the screen at the animation's rate, which sets a floor no renderer has gone under.
 
 ## Reading the numbers

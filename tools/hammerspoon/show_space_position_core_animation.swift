@@ -1,6 +1,7 @@
 // Draw a benchmark row's moving rings with Core Animation, so the render server runs their loops and this process does nothing per frame.
 // Read every ring's sampled frames from the JSON file show_space_position_webview.lua writes, so each ring looks like the live dots.
 // Turn an arc that only turns with a rotation; animate anything else through its sampled shapes and colors.
+// Flip every ring through bitmaps of its frames instead when the spec asks, to weigh the render server's shape drawing apart from its compositing.
 //
 // Usage:
 //     show_space_position_core_animation <spec.json>
@@ -10,6 +11,9 @@ import QuartzCore
 
 struct Spec: Decodable {
     let stepped: Bool
+    let bitmap: Bool
+    let capped: Bool
+    let framesPerSecond: Double
     let frame: Rect
     let level: Int
     let screenHeight: Double
@@ -157,6 +161,10 @@ func loop(
     animation.keyTimes = keyTimes
     animation.duration = seconds
     animation.repeatCount = .infinity
+    if spec.capped {
+        let rate = Float(spec.framesPerSecond)
+        animation.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+    }
     return animation
 }
 
@@ -236,9 +244,63 @@ func morphingLayer(
     return layer
 }
 
+// Return `shape` drawn once into a bitmap `side` points square, centered on `center`.
+func bitmap(
+    _ shape: Shape,
+    side: CGFloat,
+    center: CGPoint
+) -> CGImage {
+    let pixels = Int((side * scale).rounded(.up))
+    let context = CGContext(
+        data: nil,
+        width: pixels,
+        height: pixels,
+        bitsPerComponent: 8,
+        bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+    )!
+    context.scaleBy(x: CGFloat(pixels) / side, y: CGFloat(pixels) / side)
+    let layer = shapeLayer(shape)
+    layer.path = outline(shape, center: center)
+    layer.render(in: context)
+    return context.makeImage()!
+}
+
+// Return the layer for any moving shape, flipped through a bitmap of each frame, so the render server never draws an outline.
+func bitmapLayer(
+    _ track: [Shape],
+    seconds: Double
+) -> CALayer {
+    let first = track[0]
+    let middle = point(x: first.x, y: first.y)
+    var reach = CGFloat(0)
+    for shape in track {
+        let drift = point(x: shape.x, y: shape.y)
+        let offset = max(abs(drift.x - middle.x), abs(drift.y - middle.y))
+        reach = max(reach, offset + CGFloat(shape.radius + shape.strokeWidth))
+    }
+    reach = reach.rounded(.up)
+    var images: [Any] = []
+    for shape in track {
+        let drift = point(x: shape.x, y: shape.y)
+        let center = CGPoint(x: reach + drift.x - middle.x, y: reach + drift.y - middle.y)
+        images.append(bitmap(shape, side: 2 * reach, center: center))
+    }
+    let layer = CALayer()
+    layer.contentsScale = scale
+    layer.bounds = CGRect(x: 0, y: 0, width: 2 * reach, height: 2 * reach)
+    layer.position = middle
+    layer.contents = images[0]
+    layer.add(loop(keyPath: "contents", values: images, closing: images[0], seconds: seconds), forKey: "contents")
+    return layer
+}
+
 for ring in spec.rings {
     for track in ring.tracks {
-        if onlyTurns(track) {
+        if spec.bitmap {
+            root.addSublayer(bitmapLayer(track, seconds: ring.loopSeconds))
+        } else if onlyTurns(track) {
             root.addSublayer(turningLayer(track, seconds: ring.loopSeconds))
         } else {
             root.addSublayer(morphingLayer(track, seconds: ring.loopSeconds))

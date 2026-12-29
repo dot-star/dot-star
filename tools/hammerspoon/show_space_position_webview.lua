@@ -91,13 +91,32 @@ local function rgbaOf(color)
     }
 end
 
--- Name each Core Animation renderer: whether its loops hold per frame rather than ease at the display's own rate.
+-- Name each Core Animation renderer: whether its loops hold per frame rather than ease at the display's own rate, whether it draws rings as bitmaps up front rather than as shapes the render server draws, and whether it asks the render server to tick no faster than the frames.
 webviewRow.CORE_ANIMATION_RENDERERS = {
+    core_animation_bitmap = {
+        stepped = true,
+        bitmap = true,
+        capped = false,
+    },
+    core_animation_bitmap_capped = {
+        stepped = true,
+        bitmap = true,
+        capped = true,
+    },
+    core_animation_capped = {
+        stepped = true,
+        bitmap = false,
+        capped = true,
+    },
     core_animation_smooth = {
         stepped = false,
+        bitmap = false,
+        capped = false,
     },
     core_animation_stepped = {
         stepped = true,
+        bitmap = false,
+        capped = false,
     },
 }
 
@@ -859,6 +878,9 @@ function webviewRow.showCoreAnimation(
     local rowFrame = row.dots:frame()
     local spec = {
         stepped = style.stepped,
+        bitmap = style.bitmap,
+        capped = style.capped,
+        framesPerSecond = framesPerSecond,
         frame = {
             x = rowFrame.x,
             y = rowFrame.y,

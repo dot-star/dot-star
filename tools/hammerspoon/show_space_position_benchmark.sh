@@ -20,6 +20,9 @@
 # Renderers:
 #     canvas          the hs.canvas the live dots repaint every frame
 #     canvas_cropped  the same frames copied onto a small canvas per moving ring
+#     core_animation_bitmap   a native helper flipping through bitmaps of the frames, drawn up front
+#     core_animation_bitmap_capped  the bitmap helper asking for no more ticks than frames
+#     core_animation_capped   the stepped helper asking for no more ticks than frames
 #     core_animation_stepped  a native helper whose Core Animation loops hold per frame
 #     core_animation_smooth   a native helper whose Core Animation loops ease at the display's rate
 #     flipbook        a webview stepping through snapshots of the live frames
