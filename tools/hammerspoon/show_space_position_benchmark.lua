@@ -33,6 +33,12 @@ function showSpacePositionBenchmark.stop()
         end
         showSpacePositionBenchmark.views = nil
     end
+    if showSpacePositionBenchmark.croppedRings then
+        for _, ring in ipairs(showSpacePositionBenchmark.croppedRings) do
+            ring.canvas:delete()
+        end
+        showSpacePositionBenchmark.croppedRings = nil
+    end
     if showSpacePositionBenchmark.row then
         live.deleteSampleRow(showSpacePositionBenchmark.row)
         showSpacePositionBenchmark.row = nil
@@ -40,7 +46,7 @@ function showSpacePositionBenchmark.stop()
 end
 
 -- Show a ring in each of `states` (e.g. busy, ready) moving at `framesPerSecond`, drawn by `renderer`.
--- Redraw the canvas renderer on a timer, the way the live frame timer draws a row; hand any other to show_space_position_webview.lua, whose animation needs none.
+-- Redraw the canvas renderers on a timer, the way the live frame timer draws a row; hand any other to show_space_position_webview.lua, whose animation needs none.
 function showSpacePositionBenchmark.start(
     framesPerSecond,
     states,
@@ -67,6 +73,12 @@ function showSpacePositionBenchmark.start(
     if renderer == 'canvas' then
         showSpacePositionBenchmark.timer = hs.timer.doEvery(1 / framesPerSecond, function()
             live.drawSampleRow(row, sessions, SAMPLE_SETTINGS, hs.timer.secondsSinceEpoch())
+        end)
+    elseif renderer == 'canvas_cropped' then
+        local rings = webviewRow.newCroppedCanvases(row, sessions, SAMPLE_SETTINGS, framesPerSecond)
+        showSpacePositionBenchmark.croppedRings = rings
+        showSpacePositionBenchmark.timer = hs.timer.doEvery(1 / framesPerSecond, function()
+            webviewRow.drawCroppedCanvases(row, sessions, SAMPLE_SETTINGS, rings, hs.timer.secondsSinceEpoch())
         end)
     else
         showSpacePositionBenchmark.views = webviewRow.show(row, sessions, SAMPLE_SETTINGS, renderer, framesPerSecond)

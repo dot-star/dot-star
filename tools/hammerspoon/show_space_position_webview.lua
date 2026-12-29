@@ -1,6 +1,7 @@
 -- Show a sample row in an hs.webview whose animation the compositor runs, so show_space_position_benchmark.lua can weigh it against the canvas the live dots repaint every frame.
 -- Never draw a ring here: snapshot the elements show_space_position.lua's own code draws, or convert them to SVG as they are, so every renderer looks like the live dots.
 -- Build each moving ring's loop from frames sampled evenly through its loop seconds, so it comes back around without a seam.
+-- Copy the live frames onto a small canvas per moving ring too, so cropping can be weighed apart from WebKit.
 
 local live = showSpacePosition
 if live == nil then
@@ -723,6 +724,55 @@ function webviewRow.show(
         views[1] = newView(rowFrame, level, rowHTML(row, rings, spec, framesPerSecond))
     end
     return views
+end
+
+-- Give each moving ring of `row` a canvas of its own, cropped to the space it moves through over a loop, on the motion canvas's level; return the rings.
+-- Hide the row's own motion canvas, which keeps drawing unseen as the source drawCroppedCanvases copies from.
+function webviewRow.newCroppedCanvases(
+    row,
+    sessions,
+    settings,
+    framesPerSecond
+)
+    local startedAt = hs.timer.secondsSinceEpoch()
+    local rings = movingRings(sessions)
+    assignElementRanges(row, sessions, settings, rings, startedAt)
+    sampleRingFrames(row, sessions, settings, rings, startedAt, framesPerSecond)
+    live.drawSampleRow(row, sessions, settings, startedAt)
+    row.dotsMotion:hide()
+    local rowFrame = row.dots:frame()
+    for _, ring in ipairs(rings) do
+        ring.bounds = boundsOf(ring.frames)
+        ring.canvas = hs.canvas.new({
+            x = rowFrame.x + ring.bounds.x,
+            y = rowFrame.y + ring.bounds.y,
+            w = ring.bounds.w,
+            h = ring.bounds.h,
+        })
+        ring.canvas:level(row.dotsMotion:level())
+        ring.canvas:behavior(row.dotsMotion:behavior())
+        ring.canvas:show()
+    end
+    return rings
+end
+
+-- Draw `row` at `seconds` on its hidden motion canvas, as the live frame timer does, then copy each ring's elements onto its own canvas.
+function webviewRow.drawCroppedCanvases(
+    row,
+    sessions,
+    settings,
+    rings,
+    seconds
+)
+    live.drawSampleRow(row, sessions, settings, seconds)
+    local elements = row.dotsMotion:canvasElements()
+    for _, ring in ipairs(rings) do
+        local own = {}
+        for index = ring.first, ring.last do
+            own[#own + 1] = elements[index]
+        end
+        ring.canvas:replaceElements(shiftedElements(own, -ring.bounds.x, -ring.bounds.y))
+    end
 end
 
 return webviewRow

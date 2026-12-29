@@ -17,6 +17,7 @@
 #
 # Renderers:
 #     canvas          the hs.canvas the live dots repaint every frame
+#     canvas_cropped  the same frames copied onto a small canvas per moving ring
 #     flipbook        a webview stepping through snapshots of the live frames
 #     rotate_stepped  a webview spinning a snapshot of each arc, held per frame
 #     rotate_smooth   a webview spinning a snapshot of each arc, eased at the display's rate
