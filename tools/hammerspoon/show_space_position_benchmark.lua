@@ -84,10 +84,8 @@ function showSpacePositionBenchmark.start(
         showSpacePositionBenchmark.timer = hs.timer.doEvery(1 / framesPerSecond, function()
             webviewRow.drawCroppedCanvases(row, sessions, SAMPLE_SETTINGS, rings, hs.timer.secondsSinceEpoch())
         end)
-    elseif renderer == 'core_animation_stepped' then
-        showSpacePositionBenchmark.helper = webviewRow.showCoreAnimation(row, sessions, SAMPLE_SETTINGS, true, framesPerSecond)
-    elseif renderer == 'core_animation_smooth' then
-        showSpacePositionBenchmark.helper = webviewRow.showCoreAnimation(row, sessions, SAMPLE_SETTINGS, false, framesPerSecond)
+    elseif webviewRow.CORE_ANIMATION_RENDERERS[renderer] then
+        showSpacePositionBenchmark.helper = webviewRow.showCoreAnimation(row, sessions, SAMPLE_SETTINGS, renderer, framesPerSecond)
     else
         showSpacePositionBenchmark.views = webviewRow.show(row, sessions, SAMPLE_SETTINGS, renderer, framesPerSecond)
     end

@@ -91,6 +91,16 @@ local function rgbaOf(color)
     }
 end
 
+-- Name each Core Animation renderer: whether its loops hold per frame rather than ease at the display's own rate.
+webviewRow.CORE_ANIMATION_RENDERERS = {
+    core_animation_smooth = {
+        stepped = false,
+    },
+    core_animation_stepped = {
+        stepped = true,
+    },
+}
+
 -- Return the CSS rgba() for a canvas color table.
 local function cssColor(color)
     local rgba = rgbaOf(color)
@@ -829,15 +839,16 @@ local function coreAnimationBinary()
     return webviewRow.CORE_ANIMATION_BINARY
 end
 
--- Show `sessions` on `row` with its moving rings drawn by the Core Animation helper, held per frame when `stepped` or eased at the display's rate; return the helper's task.
+-- Show `sessions` on `row` with its moving rings drawn by the Core Animation helper as `renderer` names; return the helper's task.
 -- Keep the row's still canvases showing, which never redraw, and hand the helper each moving ring's sampled frames plus a snapshot of their still parts.
 function webviewRow.showCoreAnimation(
     row,
     sessions,
     settings,
-    stepped,
+    renderer,
     framesPerSecond
 )
+    local style = webviewRow.CORE_ANIMATION_RENDERERS[renderer]
     local binary = coreAnimationBinary()
     local startedAt = hs.timer.secondsSinceEpoch()
     local rings = movingRings(sessions)
@@ -847,7 +858,7 @@ function webviewRow.showCoreAnimation(
     row.dotsMotion:hide()
     local rowFrame = row.dots:frame()
     local spec = {
-        stepped = stepped,
+        stepped = style.stepped,
         frame = {
             x = rowFrame.x,
             y = rowFrame.y,
