@@ -67,8 +67,8 @@ webviewRow.RENDERERS = {
     },
 }
 
--- Return the CSS rgba() for a canvas color table.
-local function cssColor(color)
+-- Return a canvas color table as { red, green, blue, alpha }, reading a white-only color as gray.
+local function rgbaOf(color)
     local red = color.red
     local green = color.green
     local blue = color.blue
@@ -77,12 +77,23 @@ local function cssColor(color)
         green = color.white or 0
         blue = color.white or 0
     end
+    return {
+        red,
+        green,
+        blue,
+        color.alpha or 1,
+    }
+end
+
+-- Return the CSS rgba() for a canvas color table.
+local function cssColor(color)
+    local rgba = rgbaOf(color)
     return string.format(
         'rgba(%d, %d, %d, %.4f)',
-        math.floor(red * 255 + 0.5),
-        math.floor(green * 255 + 0.5),
-        math.floor(blue * 255 + 0.5),
-        color.alpha or 1
+        math.floor(rgba[1] * 255 + 0.5),
+        math.floor(rgba[2] * 255 + 0.5),
+        math.floor(rgba[3] * 255 + 0.5),
+        rgba[4]
     )
 end
 
