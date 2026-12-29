@@ -52,14 +52,25 @@ fi
 hammerspoon_pid="$(pgrep -x "Hammerspoon")"
 windowserver_pid="$(pgrep -x "WindowServer")"
 
-# Print the CPU seconds the listed comma-separated pids have used together, from ps's [[hh:]mm:]ss.ss time; skip any that exited.
+# Print a "pid seconds" line for each listed comma-separated pid still running, from ps's [[hh:]mm:]ss.ss time.
 cpu_seconds() {
     local pids="$1"
 
     {
-        ps -o "time=" -p "${pids}" || true
+        ps -o "pid=,time=" -p "${pids}" || true
     } |
-        awk -F ":" '{ if (NF == 3) total += $1 * 3600 + $2 * 60 + $3; else total += $1 * 60 + $2 } END { print total + 0 }'
+        awk '{ parts = split($2, time, ":"); if (parts == 3) seconds = time[1] * 3600 + time[2] * 60 + time[3]; else seconds = time[1] * 60 + time[2]; print $1, seconds }'
+}
+
+# Print the CPU seconds used between two cpu_seconds snapshots, counting only pids in both, so a process that exits mid-round never subtracts its whole lifetime.
+cpu_used() {
+    local before="$1"
+    local after="$2"
+
+    awk \
+        'NR == FNR { start[$1] = $2; next } ($1 in start) { total += $2 - start[$1] } END { print total + 0 }' \
+        <(echo "${before}") \
+        <(echo "${after}")
 }
 
 # Print the comma-separated pids of every WebKit process running now.
@@ -97,13 +108,10 @@ measure_round() {
         -v phase="${phase}" \
         -v round="${round}" \
         -v seconds="${seconds_per_round}" \
-        -v hammerspoon_before="${hammerspoon_before}" \
-        -v hammerspoon_after="${hammerspoon_after}" \
-        -v windowserver_before="${windowserver_before}" \
-        -v windowserver_after="${windowserver_after}" \
-        -v webkit_before="${webkit_before}" \
-        -v webkit_after="${webkit_after}" \
-        'BEGIN { hammerspoon = (hammerspoon_after - hammerspoon_before) / seconds * 100; windowserver = (windowserver_after - windowserver_before) / seconds * 100; webkit = (webkit_after - webkit_before) / seconds * 100; printf "%-22s round %d  hammerspoon=%5.1f%%  windowserver=%5.1f%%  webkit=%5.1f%%  total=%5.1f%%\n", phase, round, hammerspoon, windowserver, webkit, hammerspoon + windowserver + webkit }' |
+        -v hammerspoon_used="$(cpu_used "${hammerspoon_before}" "${hammerspoon_after}")" \
+        -v windowserver_used="$(cpu_used "${windowserver_before}" "${windowserver_after}")" \
+        -v webkit_used="$(cpu_used "${webkit_before}" "${webkit_after}")" \
+        'BEGIN { hammerspoon = hammerspoon_used / seconds * 100; windowserver = windowserver_used / seconds * 100; webkit = webkit_used / seconds * 100; printf "%-22s round %d  hammerspoon=%5.1f%%  windowserver=%5.1f%%  webkit=%5.1f%%  total=%5.1f%%\n", phase, round, hammerspoon, windowserver, webkit, hammerspoon + windowserver + webkit }' |
         tee -a "${results}"
 }
 
