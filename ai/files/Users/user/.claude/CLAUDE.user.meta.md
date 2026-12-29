@@ -490,8 +490,8 @@
     -
       -
       -
-      -
     -
+    - A letter gets typed the way the menu shows it, so a capital `[O]` row would open a folder instead of picking the option. The clash outweighs `o` reading as `0`, since the rest of the word sits beside the bracket.
     -
   -
     - Hand-counted padding keeps going wrong even with these steps written down and a hook checking: it gets copied from an example whose longest label differs. The script imports the hook's regex and width count, so its output always passes the hook.

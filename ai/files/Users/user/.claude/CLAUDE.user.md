@@ -471,7 +471,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   ```
 - When citing a line, keep the clickable `file_path:line_number` reference inline *and* quote the line's content (or the relevant clause) as a blockquote beneath it, so the citation is self-contained and the reader needn't open the file. A bare line number forces the reader to go look it up; they can't see the file you're reading from. Rendered example:
   > Got the exact clause (`file.py:42`). The existing rule only offers uppercasing the ambiguous letter.
-  > > Uppercase the bracket letter only when it's visually ambiguous in lowercase: `l`, `I`, `o`.
+  > > Uppercase the bracket letter only when it's visually ambiguous in lowercase: `l`, `I`.
 - When citing a file path, emit the full literal absolute path; never elide middle segments with `...` (e.g. `/tmp/.../foo.md`), which leaves the reader a path they can't `cd` to or copy-paste. Applies especially to subagent outputs reporting where a file was written.
 - Open on a one-line description of any pasted image before acting on it, one bullet per image when several land together, each led by its `[Image #N]` label. The terminal renders a paste as `[Image #N]`, so the user can't see which image landed; naming what's in each one catches a wrong paste before work builds on it.
 - For bracket-prefix choice asks (a question offering options for a one-token reply, not a full numbered list):
@@ -490,8 +490,8 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
     - Uppercase only when the letter is visually ambiguous in lowercase:
       - `I` looks like `l`.
       - `l` looks like `1`.
-      - `o` looks like `0`.
     - Unambiguous letters stay lowercase.
+    - Always keep `[o]` lowercase: a bare capital `O` opens the session dir (`open_session_dir_on_prompt.sh`) and never reaches Claude.
     - So **`[c]ommit`** and **`[L]and`** in the same prompt is correct (mixed casing on purpose), not **`[C]ommit`** + **`[L]and`**.
   - **Align the open-parens:** whenever stacked options carry a parenthetical, line every `(` up in one column, on any menu (worktree, loose-end, standalone). The reader compares options by scanning the parentheticals top to bottom, and a ragged left edge makes them hunt each one's start.
     - Pad by piping the drafted menu through `~/.claude/hooks/align_menu_parens.py` and sending its output, never by counting spaces or copying an example's. The bullets below are what the script does.
