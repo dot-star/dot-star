@@ -81,3 +81,4 @@
 4.
 5. A `test_` prefix sorts every test into one block, away from the files it tests, and it's the form a sibling or a runner default (`unittest`'s `test*.py`) suggests most often, so the step names it outright. The hook backs the rule for new files only, so rewriting an existing `test_` file stays allowed and renaming that family stays its own cleanup.
 6.
+7. The `_test` suffix pays off only when the pair sorts together: from a separate folder the script looks untested, and moving or deleting it strands the test. An existing `tests/` folder is the pull toward the wrong spot, so the step names it outright. A framework suite is exempt because its runner finds tests by directory.
