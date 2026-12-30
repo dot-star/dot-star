@@ -77,7 +77,7 @@ cpu_seconds() {
     {
         ps -o "pid=,time=" -p "${pids}" || true
     } |
-        awk '{ parts = split($2, time, ":"); if (parts == 3) seconds = time[1] * 3600 + time[2] * 60 + time[3]; else seconds = time[1] * 60 + time[2]; print $1, seconds }'
+        awk '{ parts = split($2, time, ":"); if (parts == 3) seconds = time[1] * 3600 + time[2] * 60 + time[3]; else seconds = time[1] * 60 + time[2]; printf "%s %.2f\n", $1, seconds }'
 }
 
 # Print the CPU seconds used between two cpu_seconds snapshots, counting only pids in both, so a process that exits mid-round never subtracts its whole lifetime.
