@@ -2139,7 +2139,56 @@ local function updateElements(
     end
 end
 
--- Draw each moving ring in `moving` with its hotkey label and its badge from `followOrder` on the row's motion canvas, so an animation frame repaints only those.
+-- Return what the ring at `position` draws while it moves: the ring itself, then its hotkey label and its badges on top.
+function SESSION_DOT.movingRingElements(
+    index,
+    position,
+    space,
+    followOrder,
+    needOrder,
+    seconds,
+    slotHotkeys,
+    parentOf,
+    rowLayout
+)
+    local center = sessionLineage.center(position, parentOf, rowLayout)
+    if sessionStateOf(space) == 'busy' then
+        -- Draw only the arc, since the still row holds the busy dot's track, focus mark and digit.
+        local elements = WINDOW_DOT.sinkIfMinimized({ busyArcElement(center, seconds) }, space, center)
+        SESSION_DOT.appendBadges(elements, center, followOrder[space], needOrder.ranks[space], needOrder.count)
+        return elements
+    end
+    local elements = sessionDotElements(index, position, space, seconds, true, slotHotkeys, parentOf, rowLayout)
+    -- Label the ring here rather than on the still row, so the digit stays on top of it.
+    appendHotkey(elements, position + 1, center, slotHotkeys)
+    SESSION_DOT.appendBadges(elements, center, followOrder[space], needOrder.ranks[space], needOrder.count)
+    return elements
+end
+
+-- Add a moving ring's badges to `elements` rather than leave them to the still row, so the ring never paints over the letter or the number.
+function SESSION_DOT.appendBadges(
+    elements,
+    center,
+    followRank,
+    needRank,
+    needCount
+)
+    -- Leave an unranked dot without a letter.
+    if followRank ~= nil then
+        for _, element in ipairs(followOrderElements(center, followRank)) do
+            elements[#elements + 1] = element
+        end
+    end
+
+    -- Leave a dot not waiting on you without a number.
+    if needRank ~= nil then
+        for _, element in ipairs(SESSION_DOT.needBadgeElements(center, needRank, needCount)) do
+            elements[#elements + 1] = element
+        end
+    end
+end
+
+-- Draw each moving ring in `moving` with its hotkey label and its badges on the row's motion canvas, so an animation frame repaints only those.
 -- Return the elements drawn, for the next frame to update from `previous`.
 local function layoutSessionDotsMotion(
     motion,
@@ -2156,36 +2205,9 @@ local function layoutSessionDotsMotion(
 )
     local elements = {}
     for position, space in ipairs(spaces) do
-        if not moving[position + 1] then
-            -- Skip a still dot, which the still row draws.
-        elseif sessionStateOf(space) == 'busy' then
-            -- Draw only the arc, since the still row holds the busy dot's track, focus mark and digit.
-            local center = sessionLineage.center(position, parentOf, rowLayout)
-            elements[#elements + 1] = WINDOW_DOT.sinkIfMinimized({ busyArcElement(center, seconds) }, space, center)[1]
-        else
-            for _, element in ipairs(sessionDotElements(index, position, space, seconds, true, slotHotkeys, parentOf, rowLayout)) do
-                elements[#elements + 1] = element
-            end
-            -- Label the ring here rather than on the still row, so the digit stays on top of it.
-            appendHotkey(elements, position + 1, sessionLineage.center(position, parentOf, rowLayout), slotHotkeys)
-        end
-        if not moving[position + 1] then
-            -- Skip a still dot, whose badge the still row draws.
-        elseif followOrder[space] == nil then
-            -- Leave an unranked dot unbadged.
-        else
-            -- Badge the ring here rather than on the still row, so the moving ring never paints over the letter.
-            for _, element in ipairs(followOrderElements(sessionLineage.center(position, parentOf, rowLayout), followOrder[space])) do
-                elements[#elements + 1] = element
-            end
-        end
-        if not moving[position + 1] then
-            -- Skip a still dot, whose need badge the still row draws.
-        elseif needOrder.ranks[space] == nil then
-            -- Leave a dot not waiting on you unbadged.
-        else
-            -- Badge the ring here rather than on the still row, so the moving ring never paints over the number.
-            for _, element in ipairs(SESSION_DOT.needBadgeElements(sessionLineage.center(position, parentOf, rowLayout), needOrder.ranks[space], needOrder.count)) do
+        -- Skip a still dot, which the still row draws with its badges.
+        if moving[position + 1] then
+            for _, element in ipairs(SESSION_DOT.movingRingElements(index, position, space, followOrder, needOrder, seconds, slotHotkeys, parentOf, rowLayout)) do
                 elements[#elements + 1] = element
             end
         end
