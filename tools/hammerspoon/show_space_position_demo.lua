@@ -55,6 +55,7 @@ local FRAME_RATE_CHOICES = {
     15,
     12,
     10,
+    5,
 }
 
 -- Pair lower frame rates with longer orbits, to keep the spinner's step size small while cutting WindowServer wakeups.

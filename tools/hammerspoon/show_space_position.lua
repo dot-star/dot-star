@@ -193,8 +193,12 @@ SESSION_DOT.LOOP_SECONDS = {
 SESSION_DOT.PING_SECONDS = 1
 -- Hold a session's ready back until it lasts this long, outlasting a Stop hook that blocks the stop and sends Claude back to work.
 SESSION_DOT.READY_SETTLE_SECONDS = 3
--- Tick at the slowest rate that still reads as smooth, picked by eye with the demo's toggleFrameRates() panel.
-SESSION_DOT.FRAMES_PER_SECOND = 20
+
+-- TODO: Raise frame rate once animating costs WindowServer less (see show_space_position_benchmark.md).
+
+-- Trade smooth motion for a lighter WindowServer load, which follows the frame rate more than what each frame draws.
+SESSION_DOT.FRAMES_PER_SECOND = 5
+
 -- Hand each moving ring and line a numeric frame it never draws with, since the canvas otherwise parses the frame's percentage default with a new number formatter on every repaint.
 SESSION_DOT.UNDRAWN_FRAME = { x = 0, y = 0, w = 0, h = 0 }
 -- Color each state like a traffic light: amber busy, red decision, green ready.
