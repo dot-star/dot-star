@@ -18,6 +18,9 @@ source "${SCRIPT_DIR}/.aliases.sh"
 # Drop the child-session guard's marker, so the test passes when run from inside a claude session; the stub below saves no transcript to protect.
 unset CLAUDE_CODE_CHILD_SESSION
 
+# Drop the surrounding session's objective, since each case checks the one claude_run exports.
+unset CLAUDE_OBJECTIVE
+
 # Stub claude so nothing launches: report the launch dir, args and exported
 # objective, and act out each STUB_* variable's case (no session, picker
 # bail, outside commit, requested close, exit status).
