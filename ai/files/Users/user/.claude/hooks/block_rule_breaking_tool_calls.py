@@ -185,6 +185,40 @@ def string_field(
         return ""
 
 
+def git_output(
+    cwd: str,
+    arguments: list[str],
+) -> str:
+    """
+    Returns what a git command prints when run in the cwd.
+
+    :param cwd: Directory the session is in.
+    :param arguments: Words after `git -C <cwd>` (e.g. `["config", "--get", "user.name"]`).
+    :return: The command's stdout, or "" when there is no cwd or git can't run.
+    """
+    if not cwd:
+        return ""
+
+    try:
+        result = subprocess.run(
+            [
+                "git",
+                "-C",
+                cwd,
+                *arguments,
+            ],
+            # Read a failed lookup as empty; git exits 1 for an unset config key, which is no error here.
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+    return result.stdout
+
+
 def allows_type_prefix(cwd: str) -> bool:
     """
     Returns whether the repo at the cwd opts into type-prefixed commit subjects.
@@ -194,30 +228,17 @@ def allows_type_prefix(cwd: str) -> bool:
     :param cwd: Directory the session is in.
     :return: True when `dotstar.commitTypePrefix` is true there.
     """
-    if not cwd:
-        return False
+    output = git_output(
+        cwd=cwd,
+        arguments=[
+            "config",
+            "--type=bool",
+            "--get",
+            "dotstar.commitTypePrefix",
+        ],
+    )
 
-    try:
-        result = subprocess.run(
-            [
-                "git",
-                "-C",
-                cwd,
-                "config",
-                "--type=bool",
-                "--get",
-                "dotstar.commitTypePrefix",
-            ],
-            # Read an unset key as a no; git exits 1 for it, which is no error here.
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-
-    return result.stdout.strip() == "true"
+    return output.strip() == "true"
 
 
 def build_context(
