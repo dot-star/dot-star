@@ -126,11 +126,37 @@ func onlyTurns(_ track: [Shape]) -> Bool {
     return true
 }
 
-// Paint one row's rings in its own size, pixel density and style.
+// Hold one moment as Core Animation's clock and the wall clock each read it.
+struct Moment {
+    let media: Double
+    let epoch: Double
+
+    // Return the current moment, read off both clocks back to back.
+    static func now() -> Moment {
+        return Moment(
+            media: CACurrentMediaTime(),
+            epoch: Date().timeIntervalSince1970
+        )
+    }
+
+    // Return the start time for a loop of `frameCount` frames at `framesPerSecond`, aligned to one shared tick grid so repeating durations like 17/12 never drift from whole ones like 2.0.
+    func beginTime(
+        frameCount: Int,
+        framesPerSecond: Double
+    ) -> Double {
+        let tickNumber = (epoch * framesPerSecond).rounded(.down)
+        let tickOffset = epoch - tickNumber / framesPerSecond
+        let frameIndex = tickNumber.truncatingRemainder(dividingBy: Double(frameCount))
+        return media - tickOffset - frameIndex / framesPerSecond
+    }
+}
+
+// Paint one row's rings in its own size, pixel density and style, every loop timed from one moment.
 struct Painter {
     let size: CGSize
     let scale: CGFloat
     let style: Style
+    let moment: Moment
 
     // Return hs.canvas's point (`x`, `y`), measured down from the row's top, in the layers' space, measured up from its bottom.
     func point(
@@ -164,8 +190,10 @@ struct Painter {
         animation.repeatCount = .infinity
         // Keep the loop through a locked screen or a sleep, which can otherwise drop it for good.
         animation.isRemovedOnCompletion = false
+
         // Start in step with the clock hs.canvas draws by, so a ring changing hands between the two never jumps.
-        animation.beginTime = CACurrentMediaTime() - Date().timeIntervalSince1970.truncatingRemainder(dividingBy: seconds)
+        // Share one reading of it and one tick grid across every loop, since separate readings or repeating durations scatter ticks that should land together.
+        animation.beginTime = moment.beginTime(frameCount: values.count, framesPerSecond: style.framesPerSecond)
         if style.capped {
             let rate = Float(style.framesPerSecond)
             animation.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
@@ -365,11 +393,15 @@ final class Row {
     }
 
     // Replace every ring, drawing at full size and shrinking the result by the row's scale as hs.canvas does.
-    func draw(_ update: RowUpdate) {
+    func draw(
+        _ update: RowUpdate,
+        moment: Moment
+    ) {
         let painter = Painter(
             size: CGSize(width: update.frame.w / update.scale, height: update.frame.h / update.scale),
             scale: window.backingScaleFactor,
-            style: update.style
+            style: update.style,
+            moment: moment
         )
         let content = CALayer()
         content.anchorPoint = .zero
@@ -426,10 +458,11 @@ func apply(_ update: Update) {
     for id in update.removed {
         rows.removeValue(forKey: id)?.window.close()
     }
+    let moment = Moment.now()
     for rowUpdate in update.rows {
         let row = shownRow(rowUpdate)
         row.place(rowUpdate)
-        row.draw(rowUpdate)
+        row.draw(rowUpdate, moment: moment)
         if !row.window.isVisible {
             row.window.orderFrontRegardless()
         }

@@ -2713,7 +2713,8 @@ function SESSION_DOT.loopingRings(pair)
                 )
             end
             rings[#rings + 1] = {
-                loopSeconds = loopSeconds,
+                -- Play each frame for exactly one tick, so rings with different loops change frames together rather than waking WindowServer apart.
+                loopSeconds = frameCount / SESSION_DOT.FRAMES_PER_SECOND,
                 frames = frames,
             }
         end

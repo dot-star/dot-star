@@ -64,13 +64,17 @@ A figure is a share of one core over the measured window, read from `ps` CPU tim
     - 6 fps: mixed row **13.0%** vs. `busy` alone **7.5%**.
     - 5 fps mixed (exact integers: `2.0×5=10`, `1.4×5=7`): **6.5%**, beating both 6 fps mixed (13.0%) and 4 fps mixed (9.5%).
     - 4 fps `busy` alone: **6.0%** (excluding one round-2 spike); 2 fps `busy` alone: **4.5%**.
+- **Keeping rings in phase cuts the mixed row's cost at 12 and 6 fps:** every loop now lasts a whole number of ticks and the helper times every ring from one clock reading.
+  - WindowServer above `still`, before and after, over three rounds each:
+    - 12 fps: +15.0% before, +8.3% after (the before rounds ran on a noisier machine).
+    - 6 fps: +8.3% before, +4.3% after.
+    - 20 fps: a tie within the noise, since every loop there already lasted a whole number of ticks.
 - **In-phase frame rate curve (WindowServer above ~2–2.5% `still`):** 20 fps ≈ +12.5%, 15 fps ≈ +10%, 12 fps ≈ +9.5%, 10 fps ≈ +9%, 6 fps ≈ +4.5%, 5 fps ≈ +4.5%, 4 fps ≈ +4%, 2 fps ≈ +2.5%.
 
 ## Open ideas to try
 
 Things to fix or test next, ranked by likely impact on WindowServer's share:
 
-- **Eliminate phase beating (top fix):** Snap every ring's `loopSeconds` to an exact multiple of `1 / fps` (`frameCount / fps`) and read the clock once per update when setting `beginTime`, so all rings share the exact same composite ticks.
 - **Lower the frame rate to an in-phase rate:** Dropping from 20 fps to 10 fps saves ~28% of the animation's WindowServer cost; dropping to 5 fps (or a slower/coarser spinner) saves ~64%; 2 fps saves ~80%.
 - **Deduplicate consecutive identical discrete keyframes:** `heartbeat` (and `blink`) send unchanged keyframes during their resting periods; collapsing them should remove wasted WindowServer wakeups when no spinner is on the same row.
 - **Opaque helper window:** The helper blends a transparent overlay over whatever sits behind the row on every tick; an opaque black window matching the dots' band would avoid blending with the app underneath.
@@ -84,7 +88,7 @@ Once the machine is quiet and unlocked:
 
 - Test whether deduplicating discrete keyframes drops `1x decision` (`heartbeat` / `blink`) down toward `still`.
 - Test an opaque black helper window against the transparent overlay to see if it lowers the flat per-composite cost.
-- After fixing phase beating, re-run the mixed row at `20, 15, 12, 10, 6, 5, 4, 2` fps (plus compare `canvas` at the chosen rate).
+- Re-run the mixed row, now that its rings stay in phase, at `20, 15, 12, 10, 6, 5, 4, 2` fps (plus compare `canvas` at the chosen rate).
 
 ## Reading the numbers
 

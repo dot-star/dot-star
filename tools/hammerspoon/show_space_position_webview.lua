@@ -197,6 +197,9 @@ local function sampleRingFrames(
             end
             ring.frames[frame] = own
         end
+
+        -- Play each frame for exactly one tick, so rings with different loops change frames together rather than waking WindowServer apart.
+        ring.loopSeconds = frameCount / framesPerSecond
     end
 end
 
