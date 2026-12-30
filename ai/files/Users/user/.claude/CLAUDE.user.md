@@ -621,7 +621,8 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - 💾 already done (a step that's moot because an earlier turn did it: a skeleton committed ahead of its change, a file already in place; nothing is owed, so never 🔴): `💾 Meta skeleton already committed in an earlier turn.`
   - ❓🤷 unconfirmed / inferred (a fact not found or a guess at a cause; nothing is broken, so never 🔴): `❓🤷 Couldn't find <thing>.`
   - 🐛 gap (a spot no check covers, where a bug could slip in: a missing test, an unhandled case; nothing is broken yet, so never 🔴 or 🟡): `🐛 One gap: no test covers <case>.`
-  - 🥇 recommendation / my pick (the option to favor and why, stated in prose): `🥇 I'd rebase: the branch holds one unpushed commit.`
+  - 🥇 recommendation / my pick (the option to favor and why, stated in prose): `🥇 I'd use the built-in parser: it needs no new dependency.`
+    - Lead with the row's own emoji instead when the pick is a menu row: `📦 I'd fold: the branch holds one unpushed commit.`
   - 🪝 catch / caveat (a tradeoff or limit riding on a pick or a proposal, worth weighing before the user decides: a cost an option carries, a case it won't cover; nothing is broken, so never 🔴): `🪝 One small catch: the bare form drops the pointer to the full rule.`
   - ⏳ loose end (work that waits on the user's call and costs nothing while it waits: a commit not yet landed, a worktree still open; never 🔴): `⏳ One thing is still open: <commit> hasn't been landed.`
   - 🔴 warning / blocker (something costs the reader now: a needed step left undone, a state that bites if ignored; a harmless heads-up is 🔄 and a loose end is ⏳, never 🔴): `🔴 Lockfile changed; skipping auto-stash.`
