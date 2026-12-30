@@ -4268,8 +4268,9 @@ function SESSION_DOT.handleHelperLost()
     SESSION_DOT.changeHands(changedPairs)
 end
 
--- Share the live frame rate, so a demo row ticks as the live dots do unless it's there to compare another.
+-- Share the live frame rate and orbit period, so a demo row matches the live dots unless it's there to compare another.
 showSpacePosition.FRAMES_PER_SECOND = SESSION_DOT.FRAMES_PER_SECOND
+showSpacePosition.ORBIT_SECONDS = SESSION_DOT.ORBIT_SECONDS
 
 -- Return how long `state`'s motion takes to come back around in the current style, or nil for a state that holds still, so a renderer that loops pre-drawn frames loops them seamlessly.
 function showSpacePosition.loopSecondsOf(state)
@@ -4346,11 +4347,16 @@ local function withSampleSessions(
     end
     local savedRecord = sessionRecord
     local savedSettings = sampleSettings
+    local savedOrbit = SESSION_DOT.ORBIT_SECONDS
     sessionRecord = sample
     sampleSettings = settings
+    if settings.orbit_seconds ~= nil then
+        SESSION_DOT.ORBIT_SECONDS = settings.orbit_seconds
+    end
     local drew, problem = pcall(draw)
     sessionRecord = savedRecord
     sampleSettings = savedSettings
+    SESSION_DOT.ORBIT_SECONDS = savedOrbit
     if not drew then
         error(problem, 0)
     end

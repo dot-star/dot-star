@@ -51,8 +51,18 @@ local COLUMNS = {
 
 -- Step down through frame rates, to find the slowest that still reads as smooth.
 local FRAME_RATE_CHOICES = {
-    24,
     20,
+    15,
+    12,
+    10,
+}
+
+-- Pair lower frame rates with longer orbits, to keep the spinner's step size small while cutting WindowServer wakeups.
+local SLOWER_ORBIT_CHOICES = {
+    { framesPerSecond = 10, orbitSeconds = 4 },
+    { framesPerSecond = 6, orbitSeconds = 4 },
+    { framesPerSecond = 5, orbitSeconds = 4 },
+    { framesPerSecond = 4, orbitSeconds = 4 },
 }
 
 showSpacePositionDemo = {}
@@ -76,23 +86,45 @@ local function sampleSessions(
     }
 end
 
--- Return the frame-rate column, marking the choice the live dots run at, so the mark follows a change to the live rate.
+-- Return a short description of how many degrees a busy arc steps per frame at `framesPerSecond` and `orbitSeconds`.
+local function stepDescription(
+    framesPerSecond,
+    orbitSeconds
+)
+    local steps = math.floor(framesPerSecond * orbitSeconds + 0.5)
+    local degrees = 360 / steps
+    return string.format('%.1f°/step (%d steps)', degrees, steps)
+end
+
+-- Return the frame-rate and slower-orbit columns, marking the choice the live dots run at, so the mark follows a change to the live rate.
 local function frameRateColumns()
-    local column = {
-        { heading = 'Frame rates, on your settings' },
+    local currentOrbit = live.ORBIT_SECONDS
+    local rates = {
+        { heading = string.format('Current %gs orbit', currentOrbit) },
     }
     for _, framesPerSecond in ipairs(FRAME_RATE_CHOICES) do
-        local description = ''
+        local description = stepDescription(framesPerSecond, currentOrbit)
         if framesPerSecond == live.FRAMES_PER_SECOND then
-            description = 'what the dots run at now'
+            description = 'live now · ' .. description
         end
-        column[#column + 1] = {
+        rates[#rates + 1] = {
             label = framesPerSecond .. ' fps',
             description = description,
             framesPerSecond = framesPerSecond,
         }
     end
-    return { column }
+    local orbits = {
+        { heading = 'Longer orbits at low fps' },
+    }
+    for _, choice in ipairs(SLOWER_ORBIT_CHOICES) do
+        orbits[#orbits + 1] = {
+            label = string.format('%d fps · %gs orbit', choice.framesPerSecond, choice.orbitSeconds),
+            description = stepDescription(choice.framesPerSecond, choice.orbitSeconds),
+            framesPerSecond = choice.framesPerSecond,
+            settings = { orbit_seconds = choice.orbitSeconds },
+        }
+    end
+    return { rates, orbits }
 end
 
 -- Return the base settings with the row's own swapped in.
