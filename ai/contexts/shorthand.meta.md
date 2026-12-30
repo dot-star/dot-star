@@ -78,6 +78,7 @@ Generated from this file, so the index can't drift from it; one parse per sessio
 -
 -
 - Asking whether anything is left is a common close-out question, so two letters save typing it; the menu at the end lets the answer turn straight into action.
+- Narrower than the wrap-up question above it: that one also sweeps in unverified claims and implied follow-ups, where this one asks only for the undone work, so it fits mid-session too.
 -
 -
 - A request names the deliverable a non-expert would name; asking how an expert would work surfaces the depth it left out without widening its scope. Stopping at the rewrite keeps the deeper version a proposal.
