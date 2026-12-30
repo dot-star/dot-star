@@ -52,7 +52,7 @@ local COLUMNS = {
 -- Step down through frame rates, to find the slowest that still reads as smooth.
 local FRAME_RATE_CHOICES = {
     24,
-    15,
+    20,
 }
 
 showSpacePositionDemo = {}
