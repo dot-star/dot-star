@@ -630,7 +630,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - 💥 hard failure / error (something broke): `💥 Tests failed: 3 of 47 assertions did not pass.`
   - 🟢 step succeeded (intermediate success): `🟢 Tests pass, ready to land.`
   - ✅ success: the overall task or work verified and succeeded, not the session-done signal: `✅ All tests green, change works end to end.`
-  - 🏁 objective complete (the session-done signal already used in Workflow): `🏁 Worktree landed, branch deleted.` Follow it with a checklist, per the convention below.
+  - 🏁 objective complete or nothing left to do (the session-done signal already used in Workflow): `🏁 Worktree landed, branch deleted.`, `🏁 Nothing is left to do here.` Follow it with a checklist, per the convention below.
 
   Use sparingly: only prefix sentences that genuinely belong to one of these categories. Plain prose, code explanations, and tool-call narration stay unprefixed.
 
@@ -641,6 +641,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   The trailing ask keeps its own 👉 even as the closing line, since it's the part needing a reply; never let the opener's emoji stand in for it.
 
   **🏁 checklist convention:** always follow the 🏁 line with a checklist, one bullet per step that happened, so the completion is self-verifying.
+    - Skip the checklist when a status list above the 🏁 line already shows the steps.
     - Each bullet is an ultra-brief fragment: marker, then the bare fact, no trailing punctuation.
     - Any parenthetical is one count or flag word (`(fix-foo)`), never a clause.
     - Leave out hashes, ref ranges, and process narration (lint reflows, retries, re-stages); they're noise nobody checks.

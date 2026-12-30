@@ -630,7 +630,7 @@
   -
   -
   -
-  -
+  - A closing verdict is the line the reader most wants, yet a landed worktree as the only example let one go out bare. Naming the verdict covers it in any reply.
 
 
 
@@ -641,6 +641,7 @@
 
 
 
+    - A status reply lists its steps before the verdict, so a checklist after it would repeat them.
     -
     -
     -
