@@ -3215,6 +3215,7 @@ end
 -- Take `pair`'s rings off the helper, for its canvas to draw again.
 function SESSION_DOT.leaveHelper(pair)
     pair.helperShows = false
+    pair.helperKey = nil
     if SESSION_DOT.helper ~= nil then
         SESSION_DOT.helper:remove(pair.helperId)
     end
@@ -4139,11 +4140,68 @@ function SESSION_DOT.syncHelper()
     end
 end
 
+-- Return a string that changes whenever `pair`'s looping rings or their placement change, to skip resampling frames on unchanged syncs.
+function SESSION_DOT.helperKey(
+    pair,
+    onScreen,
+    frame,
+    level,
+    needOrder
+)
+    local screenSlotNumbers = {}
+    for _, screenSlot in ipairs(pair.rowLayout.screenSlots or {}) do
+        screenSlotNumbers[#screenSlotNumbers + 1] = screenSlot.slot
+    end
+    local parts = {
+        tostring(onScreen),
+        frame.x,
+        frame.y,
+        frame.w,
+        frame.h,
+        level,
+        pair.dotsScale,
+        pair.sessionIndex,
+        styleOf('decision_style'),
+        styleOf('pending_style'),
+        styleOf('focus_marker'),
+        styleOf('lineage_style'),
+        tostring(isEnabled('vertical_dots')),
+        tostring(isEnabled('hotkey_caret')),
+        tostring(pair.rowLayout.agesAbove),
+        table.concat(pair.rowLayout.dividerSlots or {}, ','),
+        table.concat(screenSlotNumbers, ','),
+        needOrder.count,
+    }
+    for position, space in ipairs(pair.sessionSpaces) do
+        local state = sessionStateOf(space)
+        if showSpacePosition.loopSecondsOf(state) ~= nil then
+            parts[#parts + 1] = table.concat({
+                position,
+                tostring(space),
+                state,
+                tostring(pair.followOrder[space]),
+                tostring(needOrder.ranks[space]),
+                tostring(pair.slotHotkeys[position + 1]),
+                tostring(pair.sessionParentOf[position]),
+                tostring(sessionRecord.minimized[space] == true),
+            }, ':')
+        end
+    end
+    return table.concat(parts, ' ')
+end
+
 function SESSION_DOT.drawOnHelper(
     pair,
     onScreen
 )
     local frame = pair.dots:frame()
+    local level = pair.dotsMotion:level()
+    local needOrder = SESSION_DOT.needOrderOf(pair.sessionSpaces)
+    local key = SESSION_DOT.helperKey(pair, onScreen, frame, level, needOrder)
+    if pair.helperKey == key then
+        return
+    end
+    pair.helperKey = key
     SESSION_DOT.helper:draw(pair.helperId, {
         onScreen = onScreen,
         frame = {
@@ -4152,7 +4210,7 @@ function SESSION_DOT.drawOnHelper(
             w = frame.w,
             h = frame.h,
         },
-        level = pair.dotsMotion:level(),
+        level = level,
         scale = pair.dotsScale,
         style = {
             -- Hold each frame as the canvas does, since easing between them redraws at the display's rate and costs more.
@@ -4201,6 +4259,7 @@ end
 function SESSION_DOT.handleHelperLost()
     local changedPairs = {}
     for _, pair in pairs(edgeBarsBySpace) do
+        pair.helperKey = nil
         if pair.helperShows then
             pair.helperShows = false
             changedPairs[#changedPairs + 1] = pair
