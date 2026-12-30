@@ -240,7 +240,7 @@ Style guides live under `~/.claude/styles/`. Don't bulk-load them all; instead, 
 Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-style.md`, or `Writing style` above when it binds prose too) when it reads the same in any language; reserve `~/.claude/styles/` guides for genuinely language-specific mechanics (Python docstring shape, shell `if` syntax). If a per-language guide would just restate a global rule in one language's words, the rule belonged global. Place a new rule at the broadest scope that fits and only narrow when the language forces it.
 
 - For commit messages, follow `~/.claude/styles/commit-message-style.md`. Default to a single subject line; bodies are rare and reserved for non-obvious motivation.
-- For new file names, follow `~/.claude/styles/file-naming-style.md`. Apply when creating any file: hierarchical prefix groups related files, self-describing remainder says what the file does.
+- For new file names, follow `~/.claude/styles/file-naming-style.md`. Apply when creating, proposing or reviewing any new file, a name floated in chat included: hierarchical prefix groups related files, self-describing remainder says what the file does.
 - For Python code layout (every `.py` file), follow `~/.claude/styles/python-style.md`. Black-stable shapes for what black would otherwise collapse.
 - For Python docstrings (tests, functions, classes, modules), follow `~/.claude/styles/python-docstring-style.md`. One-line default; multi-line only when contract, contrast, non-obvious WHY, or setup demands it.
 - For Python test bodies, follow `~/.claude/styles/python-test-style.md`. Real instances for anything flowing through the code under test; `MagicMock` only for genuine boundaries.

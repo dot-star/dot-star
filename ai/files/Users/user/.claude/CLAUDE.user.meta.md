@@ -240,7 +240,7 @@
 
 
 -
--
+- The reminder hook fires on a write, so a name pitched in chat or waved through in a review went out with the guide unread. Limiting the rule to creating files excused both.
 - Covers layout mechanics that apply to source and tests alike, so it is injected on every `.py` edit; the docstring, typing and test guides each cover a narrower topic.
 -
 -

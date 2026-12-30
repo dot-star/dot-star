@@ -73,7 +73,7 @@
 -
 -
 
-## When creating any new file
+## When creating, proposing or reviewing any new file
 
 1. Matching a group needs the group in view, and a name picked from memory of the folder misses it. The load list is the stricter neighbor: a directory can mix behavior modules with noun-named helpers, while the load list holds only the files that sit beside the new one in use, so its shape is the one to copy. Copying a sibling's shape only pays when that shape is the preferred one: a folder that predates a rule teaches the old form, and copying it spreads the old form to every new file.
 2.

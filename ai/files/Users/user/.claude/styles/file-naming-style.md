@@ -1,6 +1,6 @@
 # File naming
 
-When creating a file, the name should be both:
+A new file's name should be both:
 
 - **Hierarchical:** shared prefix so related files cluster together in a directory listing.
 - **Semantic:** the remainder hints at what the file does or supplements, named by its role per the role-naming rule in `~/.dot-star/ai/contexts/code-style.md`, never by an inventory of what it holds today.
@@ -73,7 +73,7 @@ More patterns from `php-curl-class/examples/` and `tests/`:
 - **Casing encodes file role.** PascalCase for class files (`Helper.php`, `RangeHeader.php`, `User.php`), snake_case for scripts (`run_phpunit.sh`, `generate_urls.py`), uppercase for top-level project docs (`README.md`, `TESTING.md`).
 - **Verb-first for executable scripts.** `run_*.sh`, `bump_*.php`, `download_*.php`, `update_*.sh`, `display_*.inc.sh`. The first token is the action; reading the name out loud describes what running it does.
 
-## When creating any new file
+## When creating, proposing or reviewing any new file
 
 1. List the siblings before picking a name: the target directory, plus any load list that will name the file (an `init.lua` `require` block, a bootstrap `source` list). Is there an existing group it belongs in? If yes, match its prefix and its shape (verb-first when the siblings are), unless that shape breaks a step below: then the step wins and the siblings are a cleanup, never a template.
 2. Name the second file before settling on the first. If the next sibling can't slot in without renaming this one, the variable part sits in the wrong position: `private-todo.md` forces a second repo's list to become `private-todo-<repo>.md`, while `private-dot-star-todo.md` leaves `private-<repo>-todo.md` free.
