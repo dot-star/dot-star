@@ -166,22 +166,51 @@ struct Painter {
         return CGPoint(x: x, y: size.height - y)
     }
 
-    // Return an animation looping `keyPath` through `values` over `seconds`, held per value when stepped or eased toward `closing`, the next loop's first value, when smooth.
+    // Return whether two animation values match, so discrete loops can drop unchanged frames.
+    func sameKeyframe(
+        _ first: Any,
+        _ second: Any
+    ) -> Bool {
+        if let a = first as? Double, let b = second as? Double {
+            return a == b
+        } else if CFGetTypeID(first as CFTypeRef) == CGColor.typeID, CFGetTypeID(second as CFTypeRef) == CGColor.typeID {
+            return (first as! CGColor) == (second as! CGColor)
+        } else if CFGetTypeID(first as CFTypeRef) == CGPath.typeID, CFGetTypeID(second as CFTypeRef) == CGPath.typeID {
+            return (first as! CGPath) == (second as! CGPath)
+        }
+        return false
+    }
+
+    // Return an animation looping `keyPath` through `values` over `seconds`, held per value when stepped or eased toward `closing`, the next loop's first value, when smooth; nil when a stepped loop stays on one value.
     func loop(
         keyPath: String,
         values: [Any],
         closing: Any,
         seconds: Double
-    ) -> CAKeyframeAnimation {
+    ) -> CAKeyframeAnimation? {
         let animation = CAKeyframeAnimation(keyPath: keyPath)
+        let frameCount = values.count
         var keyTimes: [NSNumber] = []
-        for index in 0...values.count {
-            keyTimes.append(NSNumber(value: Double(index) / Double(values.count)))
-        }
         if style.stepped {
-            animation.values = values
+            // Drop unchanged consecutive frames so resting periods never wake WindowServer, keeping the original frame count for timing.
+            var kept: [Any] = [values[0]]
+            keyTimes.append(NSNumber(value: 0.0))
+            for index in 1..<frameCount {
+                if !sameKeyframe(kept.last!, values[index]) {
+                    kept.append(values[index])
+                    keyTimes.append(NSNumber(value: Double(index) / Double(frameCount)))
+                }
+            }
+            if kept.count == 1 {
+                return nil
+            }
+            keyTimes.append(NSNumber(value: 1.0))
+            animation.values = kept
             animation.calculationMode = .discrete
         } else {
+            for index in 0...frameCount {
+                keyTimes.append(NSNumber(value: Double(index) / Double(frameCount)))
+            }
             animation.values = values + [closing]
             animation.calculationMode = .linear
         }
@@ -193,7 +222,7 @@ struct Painter {
 
         // Start in step with the clock hs.canvas draws by, so a ring changing hands between the two never jumps.
         // Share one reading of it and one tick grid across every loop, since separate readings or repeating durations scatter ticks that should land together.
-        animation.beginTime = moment.beginTime(frameCount: values.count, framesPerSecond: style.framesPerSecond)
+        animation.beginTime = moment.beginTime(frameCount: frameCount, framesPerSecond: style.framesPerSecond)
         if style.capped {
             let rate = Float(style.framesPerSecond)
             animation.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
@@ -226,6 +255,20 @@ struct Painter {
         return layer
     }
 
+    // Attach `loop(...)` to `layer` when it actually animates.
+    func addLoop(
+        to layer: CALayer,
+        keyPath: String,
+        values: [Any],
+        closing: Any,
+        seconds: Double,
+        key: String
+    ) {
+        if let animation = loop(keyPath: keyPath, values: values, closing: closing, seconds: seconds) {
+            layer.add(animation, forKey: key)
+        }
+    }
+
     // Return the layer for an arc that only turns: its first frame drawn once, spun through each frame's turn.
     func turningLayer(
         _ track: [Shape],
@@ -247,7 +290,7 @@ struct Painter {
             turns.append(-turned * .pi / 180)
         }
         turned += forwardDegrees(from: previous, to: first.startAngle!)
-        layer.add(loop(keyPath: "transform.rotation.z", values: turns, closing: -turned * .pi / 180, seconds: seconds), forKey: "turn")
+        addLoop(to: layer, keyPath: "transform.rotation.z", values: turns, closing: -turned * .pi / 180, seconds: seconds, key: "turn")
         return layer
     }
 
@@ -270,10 +313,10 @@ struct Painter {
             strokes.append(color(shape.stroke) ?? CGColor.clear)
             fills.append(color(shape.fill) ?? CGColor.clear)
         }
-        layer.add(loop(keyPath: "path", values: paths, closing: paths[0], seconds: seconds), forKey: "path")
-        layer.add(loop(keyPath: "lineWidth", values: widths, closing: widths[0], seconds: seconds), forKey: "lineWidth")
-        layer.add(loop(keyPath: "strokeColor", values: strokes, closing: strokes[0], seconds: seconds), forKey: "strokeColor")
-        layer.add(loop(keyPath: "fillColor", values: fills, closing: fills[0], seconds: seconds), forKey: "fillColor")
+        addLoop(to: layer, keyPath: "path", values: paths, closing: paths[0], seconds: seconds, key: "path")
+        addLoop(to: layer, keyPath: "lineWidth", values: widths, closing: widths[0], seconds: seconds, key: "lineWidth")
+        addLoop(to: layer, keyPath: "strokeColor", values: strokes, closing: strokes[0], seconds: seconds, key: "strokeColor")
+        addLoop(to: layer, keyPath: "fillColor", values: fills, closing: fills[0], seconds: seconds, key: "fillColor")
         return layer
     }
 
@@ -325,7 +368,7 @@ struct Painter {
         layer.bounds = CGRect(x: 0, y: 0, width: 2 * reach, height: 2 * reach)
         layer.position = middle
         layer.contents = images[0]
-        layer.add(loop(keyPath: "contents", values: images, closing: images[0], seconds: seconds), forKey: "contents")
+        addLoop(to: layer, keyPath: "contents", values: images, closing: images[0], seconds: seconds, key: "contents")
         return layer
     }
 
