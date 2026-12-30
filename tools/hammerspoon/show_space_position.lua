@@ -34,6 +34,7 @@
 -- Hold Option alone with the pointer on the dots to lift them to the screen's middle until you let go, so a click reaches the window they cover.
 -- Option+click a session's dot to bring its parent and forks on the same Space forward with it, minimized ones included, the clicked session's window on top.
 -- Re-place the bars after a display change or a wake, which move the screens without switching Spaces.
+-- Draw the rings that loop in a helper process (show_space_position_core_animation.lua), which costs less than repainting a canvas per frame; the canvases draw them whenever the helper is down.
 -- Redraw a beat after each Space change too, so bars of a full-screen Space that just closed get deleted.
 
 -- Group the settings' defaults, choices and key prefix in one table, keeping the chunk under Lua's limit of 200 locals.
@@ -380,6 +381,7 @@ local pinCanvasesToSpaces = require('pin_canvases_to_spaces')
 -- Load the alternate clock first, whose update_clock_position re-places it beside the dots' column.
 require('display_alternate_clock')
 require('remember_focused_windows')
+local coreAnimation = require('show_space_position_core_animation')
 local numberedSpaceKeys = require('numbered_space_keys')
 local screenSpaces = require('screen_spaces')
 local spaceTypes = require('space_types')
@@ -1681,19 +1683,6 @@ local function dotAnimates(
     return false
 end
 
--- Return whether any dot in the row moves.
-local function sessionDotsAnimate(
-    spaces,
-    seconds
-)
-    for _, space in ipairs(spaces) do
-        if dotAnimates(space, seconds) then
-            return true
-        end
-    end
-    return false
-end
-
 -- Return the set of slots whose dot moves, counting the home triangle as slot 1.
 local function movingSlots(
     spaces,
@@ -2631,6 +2620,33 @@ local function sessionDotsKey(
     return table.concat(parts, ' ')
 end
 
+-- Return whether the Core Animation helper draws the ring keyed `space` in `pair`'s row: a ring that loops, once the helper shows the row.
+function SESSION_DOT.helperDraws(
+    pair,
+    space
+)
+    if not pair.helperShows then
+        return false
+    end
+    return showSpacePosition.loopSecondsOf(sessionStateOf(space)) ~= nil
+end
+
+-- Return the slots in `moving` whose ring the motion canvas draws, leaving out the helper's.
+function SESSION_DOT.canvasSlots(
+    pair,
+    moving
+)
+    local slots = {}
+    for position, space in ipairs(pair.sessionSpaces) do
+        if not moving[position + 1] then
+            -- Skip a still dot, which the still row draws.
+        elseif not SESSION_DOT.helperDraws(pair, space) then
+            slots[position + 1] = true
+        end
+    end
+    return slots
+end
+
 -- Redraw a pair's still row only when its key changed, then its moving rings, from what its last placement recorded.
 local function drawSessionDots(
     pair,
@@ -2666,11 +2682,43 @@ local function drawSessionDots(
         pair.followOrder,
         needOrder,
         seconds,
-        moving,
+        SESSION_DOT.canvasSlots(pair, moving),
         pair.slotHotkeys,
         pair.sessionParentOf,
         pair.rowLayout
     )
+end
+
+-- Return each looping ring in `pair`'s row with its loop's seconds and its elements at every frame, sampled from the loop's start.
+function SESSION_DOT.loopingRings(pair)
+    local needOrder = SESSION_DOT.needOrderOf(pair.sessionSpaces)
+    local rings = {}
+    for position, space in ipairs(pair.sessionSpaces) do
+        local loopSeconds = showSpacePosition.loopSecondsOf(sessionStateOf(space))
+        if loopSeconds ~= nil then
+            local frameCount = math.max(1, math.floor(loopSeconds * SESSION_DOT.FRAMES_PER_SECOND + 0.5))
+            local frames = {}
+            for frame = 1, frameCount do
+                local seconds = (frame - 1) * loopSeconds / frameCount
+                frames[frame] = SESSION_DOT.movingRingElements(
+                    pair.sessionIndex,
+                    position,
+                    space,
+                    pair.followOrder,
+                    needOrder,
+                    seconds,
+                    pair.slotHotkeys,
+                    pair.sessionParentOf,
+                    pair.rowLayout
+                )
+            end
+            rings[#rings + 1] = {
+                loopSeconds = loopSeconds,
+                frames = frames,
+            }
+        end
+    end
+    return rings
 end
 
 local function readFile(filePath)
@@ -3155,7 +3203,24 @@ local function edgeBarColor(cycleColor)
     return EDGE_BAR.UNIFORM_COLOR
 end
 
+-- Count the ids nextHelperId has handed out.
+SESSION_DOT.helperIdsUsed = 0
+
+function SESSION_DOT.nextHelperId()
+    SESSION_DOT.helperIdsUsed = SESSION_DOT.helperIdsUsed + 1
+    return SESSION_DOT.helperIdsUsed
+end
+
+-- Take `pair`'s rings off the helper, for its canvas to draw again.
+function SESSION_DOT.leaveHelper(pair)
+    pair.helperShows = false
+    if SESSION_DOT.helper ~= nil then
+        SESSION_DOT.helper:remove(pair.helperId)
+    end
+end
+
 local function deleteEdgeBarPair(pair)
+    SESSION_DOT.leaveHelper(pair)
     pair.left:delete()
     pair.right:delete()
     pair.top:delete()
@@ -3911,6 +3976,9 @@ local function renderEdgeBars(
             focusArrow = BAND.newFocusArrow(),
             color = color,
             cycleColor = cycleColor,
+            -- Name the row to the helper by a number no later pair reuses, so a late reply about a deleted row never lands on its replacement.
+            helperId = SESSION_DOT.nextHelperId(),
+            helperShows = false,
             fullScreen = spaceTypes.of(focused) == 'fullscreen',
         }
         pair.dots:canvasMouseEvents(true, true, true, true)
@@ -3960,10 +4028,18 @@ local function shownSessionPairs()
     return shown
 end
 
--- Return whether any of `sessionPairs` has a dot moving.
+-- Return whether `pair`'s canvas has a dot to move, leaving out the rings the helper moves.
+function SESSION_DOT.canvasAnimates(
+    pair,
+    seconds
+)
+    return next(SESSION_DOT.canvasSlots(pair, movingSlots(pair.sessionSpaces, seconds))) ~= nil
+end
+
+-- Return whether any of `sessionPairs` has a dot moving on its canvas.
 local function anySessionDotsAnimate(sessionPairs, seconds)
     for _, pair in ipairs(sessionPairs) do
-        if sessionDotsAnimate(pair.sessionSpaces, seconds) then
+        if SESSION_DOT.canvasAnimates(pair, seconds) then
             return true
         end
     end
@@ -3977,14 +4053,14 @@ local function stopAnimating()
     end
 end
 
--- Redraw a pair's session dots one frame on, returning whether any of them still moves.
+-- Redraw a pair's session dots one frame on, returning whether its canvas still has any to move.
 local function drawSessionDotsFrame(
     pair,
     pillVisible,
     seconds
 )
     drawSessionDots(pair, pillVisible, seconds)
-    return sessionDotsAnimate(pair.sessionSpaces, seconds)
+    return SESSION_DOT.canvasAnimates(pair, seconds)
 end
 
 -- Redraw every shown row of session dots one frame on; stop the timer on a still frame once nothing moves, so an idle machine never wakes for it.
@@ -4036,8 +4112,61 @@ local function scheduleStateAgeRedraw()
     end
 end
 
--- Run the frame timer while any shown row of session dots has something moving and no benchmark holds it, and only then.
+-- Hand the helper every row with a looping ring as it now stands, a row's first time only while its Space is on screen, since its window stays on the Space it first shows on.
+-- Keep a row it already shows current off screen too, so its rings slide in right on the next swipe.
+function SESSION_DOT.syncHelper()
+    if SESSION_DOT.helper == nil then
+        return
+    end
+    SESSION_DOT.helper:hold(showSpacePosition.liveAnimationHeld == true)
+    local onScreen = {}
+    for _, pair in ipairs(shownSessionPairs()) do
+        onScreen[pair] = true
+    end
+    for _, pair in pairs(edgeBarsBySpace) do
+        if not isEnabled('session_state') then
+            SESSION_DOT.leaveHelper(pair)
+        elseif pair.sessionSpaces == nil then
+            SESSION_DOT.leaveHelper(pair)
+        elseif not pair.dots:isShowing() then
+            SESSION_DOT.leaveHelper(pair)
+        elseif pair.helperShows then
+            SESSION_DOT.drawOnHelper(pair, onScreen[pair] == true)
+        elseif onScreen[pair] then
+            SESSION_DOT.drawOnHelper(pair, true)
+        end
+    end
+end
+
+function SESSION_DOT.drawOnHelper(
+    pair,
+    onScreen
+)
+    local frame = pair.dots:frame()
+    SESSION_DOT.helper:draw(pair.helperId, {
+        onScreen = onScreen,
+        frame = {
+            x = frame.x,
+            y = frame.y,
+            w = frame.w,
+            h = frame.h,
+        },
+        level = pair.dotsMotion:level(),
+        scale = pair.dotsScale,
+        style = {
+            -- Hold each frame as the canvas does, since easing between them redraws at the display's rate and costs more.
+            stepped = true,
+            bitmap = false,
+            capped = false,
+            framesPerSecond = SESSION_DOT.FRAMES_PER_SECOND,
+        },
+        rings = SESSION_DOT.loopingRings(pair),
+    })
+end
+
+-- Run the frame timer while any shown row of session dots has something moving on its canvas and no benchmark holds it, and only then.
 local function updateAnimation()
+    SESSION_DOT.syncHelper()
     if showSpacePosition.liveAnimationHeld then
         stopAnimating()
     elseif not anySessionDotsAnimate(shownSessionPairs(), hs.timer.secondsSinceEpoch()) then
@@ -4045,6 +4174,38 @@ local function updateAnimation()
     elseif frameTimer == nil then
         frameTimer = hs.timer.doEvery(1 / SESSION_DOT.FRAMES_PER_SECOND, animateFrame)
     end
+end
+
+-- Redraw each of `changedPairs` once its rings changed hands between its canvas and the helper.
+function SESSION_DOT.changeHands(changedPairs)
+    local seconds = hs.timer.secondsSinceEpoch()
+    for _, pair in ipairs(changedPairs) do
+        drawSessionDots(pair, isEnabled('page_dots_pill'), seconds)
+    end
+    updateAnimation()
+end
+
+-- Clear a row's looping rings off its canvas once the helper has them on screen, so they never blink out in between.
+function SESSION_DOT.handleHelperShown(helperId)
+    for _, pair in pairs(edgeBarsBySpace) do
+        if pair.helperId == helperId then
+            pair.helperShows = true
+            SESSION_DOT.changeHands({ pair })
+            return
+        end
+    end
+end
+
+-- Draw every row's rings on its canvas again when the helper dies, until a restarted one shows them.
+function SESSION_DOT.handleHelperLost()
+    local changedPairs = {}
+    for _, pair in pairs(edgeBarsBySpace) do
+        if pair.helperShows then
+            pair.helperShows = false
+            changedPairs[#changedPairs + 1] = pair
+        end
+    end
+    SESSION_DOT.changeHands(changedPairs)
 end
 
 -- Share the live frame rate, so a demo row ticks as the live dots do unless it's there to compare another.
@@ -4367,6 +4528,7 @@ local function renderAfterSettle()
         settleTimer = nil
         render()
         placeEveryEdgeBarSet()
+        updateAnimation()
     end)
 end
 
@@ -4591,10 +4753,21 @@ local function recordSpaceSeen()
     sessionRecord.lastSeenAt[currentSpace] = now
 end
 
+-- Send the rows on screen to the helper again after a switch, for it to replace a window a quick swipe stranded on another Space.
+function SESSION_DOT.refreshHelper()
+    if SESSION_DOT.helper == nil then
+        return
+    end
+    for _, pair in ipairs(shownSessionPairs()) do
+        SESSION_DOT.helper:refresh(pair.helperId)
+    end
+end
+
 -- Hold each watcher in the global table so garbage collection can't stop it.
 showSpacePosition.watcher = hs.spaces.watcher.new(function()
     recordSpaceSeen()
     render()
+    SESSION_DOT.refreshHelper()
     -- Redraw again once a closed full-screen Space is gone for good, so its bars don't linger on the desktop it fell back to.
     renderAfterSettle()
 end)
@@ -4660,6 +4833,7 @@ end
 -- Re-place every row and re-frame the dot under the pointer in each of `changedPairs`, which no mouse event reports when the canvas moved under a still pointer.
 function DOTS_LIFT.replace(changedPairs)
     placeEveryEdgeBarSet()
+    updateAnimation()
     for _, pair in ipairs(changedPairs) do
         hoverPageDot(pair, pointerPageDotSlot(pair))
     end
@@ -4695,6 +4869,8 @@ end
 -- Hold the tap in the global table so garbage collection can't stop it.
 showSpacePosition.liftTap = hs.eventtap.new({ hs.eventtap.event.types.flagsChanged }, DOTS_LIFT.handleFlags)
 showSpacePosition.liftTap:start()
+-- Start the helper ahead of the first render; the canvases draw every ring until it's up.
+SESSION_DOT.helper = coreAnimation.new(SESSION_DOT.handleHelperShown, SESSION_DOT.handleHelperLost)
 recordSpaceSeen()
 render()
 -- Re-place the alternate clock now that clockRightInset exists; it loaded first and placed itself without it.

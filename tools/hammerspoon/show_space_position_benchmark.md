@@ -23,7 +23,7 @@ A figure is a share of one core over the measured window, read from `ps` CPU tim
 
 ## Renderers
 
-- **canvas** is what the live dots use: an `hs.timer` repaints a motion canvas every frame.
+- **canvas** is what the live dots fall back to while the helper is down: an `hs.timer` repaints a motion canvas every frame.
 - The webview renderers hand the animation to WebKit via `show_space_position_webview.lua`. They build their frames from the live drawing code, so they look the same:
   - **flipbook** slides a strip of pre-drawn frames.
   - **rotate** spins a snapshot of each arc with a CSS transform.
@@ -34,6 +34,7 @@ A figure is a share of one core over the measured window, read from `ps` CPU tim
   - `_cropped` gives each moving ring its own small webview instead of one for the whole row.
 - **canvas_cropped** copies the live frames onto a small canvas per moving ring.
 - The Core Animation renderers hand the sampled frames to a native helper, `show_space_position_core_animation.swift`, whose loops the system's render server runs, in `stepped` and `smooth` forms.
+  - `core_animation_stepped` is what the live dots use for every ring that loops.
   - `core_animation_bitmap` flips through bitmaps of the frames, drawn up front, so the render server never draws a shape.
   - `_capped` asks the render server to tick no faster than the frames.
 
