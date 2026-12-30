@@ -76,10 +76,13 @@
 
 - Do the work in this session; hand it to the user (a command to paste, a terminal to open) or to another session only when this session can't do it. Every handoff below is a fallback, so try the in-session route first and name what blocked it when handing off.
 - For temporary files (scratch output a rerun can rebuild), write only to the session-scoped directory `/tmp/claude/<session_id>/` (surfaced via SessionStart). Don't write directly under `/tmp/` or `/tmp/claude/`.
-- Group every file handed over for review (screenshots, rendered output, candidate files) into numbered rounds: name it `<NN>-<n>_<name>` in the session dir, `NN` the two-digit round and `n` its subject's order within the round (`01-1_top_1_before.png`, `01-1_top_2_after.png`). A message handing files over closes the round; the next review file opens `NN+1`. Working files (scripts, exports) keep plain names.
+- Group every file handed over for review (screenshots, rendered output, candidate files) into numbered rounds: name it `<NN>-<n>_<name>` in the session dir, `NN` the two-digit round and `n` its subject's order within the round (`01-1_top_01_before.png`, `01-1_top_02_after.png`). A message handing files over closes the round; the next review file opens `NN+1`. Working files (scripts, exports) keep plain names.
   - Name each review file so a name sort lists it in viewing order.
-    - Give each compared subject its own `n` and end the name on the variant, so one subject's variants sit side by side (`01-1_top_1_before.png`, `01-1_top_2_after.png`, `01-2_trim_1_before.png`).
-    - Number the variants in viewing order (`_1_before`, `_2_after`).
+    - Give each compared subject its own `n` and end the name on the variant, so one subject's variants sit side by side (`01-1_top_01_before.png`, `01-1_top_02_after.png`, `01-2_trim_01_before.png`).
+    - Number the variants in viewing order (`_01_before`, `_02_after`).
+  - Pair every after file with a before file of the same subject in the same round, each at full size, so the user flips between the two with the arrow keys.
+    - Copy an existing capture of the before state into the round (`cp <earlier_file> <before_file>`); render one only when no capture of that state exists.
+    - Add a side-by-side composite only beside the pair, never in place of it.
 - Capture every generated screenshot at full quality: render at the screen's Retina density and save lossless. A 1x capture reads as blurry on the user's display, so a visual comparison built on it can't be judged.
   - Set `deviceScaleFactor: 2` on the viewport in Puppeteer (`page.setViewport`) or Playwright (`browser.newPage`/`newContext`); the default of 1 is the blur.
   - Save PNG, never JPEG or a `quality` below 100, and never downscale afterward (`sips --resampleWidth`, `magick -resize`).

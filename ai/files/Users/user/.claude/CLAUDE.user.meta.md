@@ -80,6 +80,9 @@
   - Finder's Quick Look arrows through files in name order, so a name that sorts out of viewing order makes the user hop back and forth. Splitting a pair across two `n` values (defaults in one, changed in the next) puts the other subject's files between the two halves.
     - With the variant last, the shared subject prefix keeps the pair adjacent, so each arrow press flips between two states of one view.
     - A bare `_after` sorts ahead of `_before` alphabetically; the digit pins the order the eye wants.
+  - An after file alone leaves the reader to remember the old state or dig it out of an earlier round. Two full-size files at the same scroll position make even a small shift jump out on each arrow press.
+    - The previous round's after is usually this round's before, so the capture already exists. A copy is instant and shows exactly what was reviewed, where a fresh render needs the old code back and can differ in ways the change didn't cause.
+    - A composite shrinks each half to fit the screen and makes the eye travel between them, so it hides the small shifts flipping shows.
 -
   -
   -
