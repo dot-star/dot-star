@@ -40,7 +40,7 @@ A figure is a share of one core over the measured window, read from `ps` CPU tim
 
 ## What past runs showed
 
-- **Last run:** Tue, Dec 29, 2026
+- **Last run:** Wed, Dec 30, 2026
 
 - The Lua work per frame is small. Most of the cost is in repainting and compositing.
 - Moving the animation into a webview cuts Hammerspoon's own share a lot. The total barely moves, because WebKit and WindowServer pick up the work.
@@ -54,27 +54,37 @@ A figure is a share of one core over the measured window, read from `ps` CPU tim
 - Lowering the frame rate cuts the total for the canvas and the stepped helper alike, by more than switching renderer does.
   - The helper keeps its lead over the canvas at lower rates.
   - The helper has cost no less at 12 fps than at 15.
+- **Cost is flat across ring types and counts** (measured Dec 30, 2026 on a 3440×1440 60 Hz display, `core_animation_stepped`, `still` baseline ~2.0–2.5% WindowServer):
+  - At 20 fps, `1x busy`, `1x decision` (heartbeat), `1x pending` (pulse), `3x busy`, `2x busy` wide span, `6x busy`, and the mixed row all settled at **~15% WindowServer** (~12.5% above `still`).
+  - Even `heartbeat`, which sits still for ~68% of its cycle, matched 6 spinning arcs—pointing to a flat per-composite wakeup cost rather than drawing each ring.
+- **Phase beating explains why 12 fps cost no less than 15 (and 6 fps cost more than 10):**
+  - When `loopSeconds * fps` isn't an integer, rounding `frameCount` gives `busy` (2.0s) and `heartbeat` (1.4s) slightly different tick intervals, so they fall out of phase and trigger up to ~2× the WindowServer composites.
+  - Confirmed by dropping `decision` from the row:
+    - 12 fps: mixed row **16.0%** vs. `busy` alone **12.0%** (excluding one round-1 spike).
+    - 6 fps: mixed row **13.0%** vs. `busy` alone **7.5%**.
+    - 5 fps mixed (exact integers: `2.0×5=10`, `1.4×5=7`): **6.5%**, beating both 6 fps mixed (13.0%) and 4 fps mixed (9.5%).
+    - 4 fps `busy` alone: **6.0%** (excluding one round-2 spike); 2 fps `busy` alone: **4.5%**.
+- **In-phase frame rate curve (WindowServer above ~2–2.5% `still`):** 20 fps ≈ +12.5%, 15 fps ≈ +10%, 12 fps ≈ +9.5%, 10 fps ≈ +9%, 6 fps ≈ +4.5%, 5 fps ≈ +4.5%, 4 fps ≈ +4%, 2 fps ≈ +2.5%.
 
 ## Open ideas to try
 
-Things the past runs haven't tested yet, focused on WindowServer's share and the helper's cost:
+Things to fix or test next, ranked by likely impact on WindowServer's share:
 
-- **Frame rate and motion design:** The live spinner still runs at 20 fps; testing lower rates or a slower, coarser, or non-spinning indicator is the biggest lever.
-- **Align animation clocks:** Each animation reads the clock separately, so discrete transitions that drift across a frame boundary can trigger extra composites.
-- **Shrink or merge still badge layers:** Each moving ring's badges currently become a separate full-row transparent layer stacked over the spinner instead of tight bounds or one shared layer.
-- **Tighten morphing rings:** Decision and pending rings use full-row layers and animate every property even when only one changes, and heartbeat keeps redundant resting frames in its loop.
+- **Eliminate phase beating (top fix):** Snap every ring's `loopSeconds` to an exact multiple of `1 / fps` (`frameCount / fps`) and read the clock once per update when setting `beginTime`, so all rings share the exact same composite ticks.
+- **Lower the frame rate to an in-phase rate:** Dropping from 20 fps to 10 fps saves ~28% of the animation's WindowServer cost; dropping to 5 fps (or a slower/coarser spinner) saves ~64%; 2 fps saves ~80%.
+- **Deduplicate consecutive identical discrete keyframes:** `heartbeat` (and `blink`) send unchanged keyframes during their resting periods; collapsing them should remove wasted WindowServer wakeups when no spinner is on the same row.
 - **Opaque helper window:** The helper blends a transparent overlay over whatever sits behind the row on every tick; an opaque black window matching the dots' band would avoid blending with the app underneath.
+- **Shrink or merge still badge layers:** Each moving ring's badges currently become a separate full-row transparent layer stacked over the spinner instead of tight bounds or one shared layer.
+- **Tighten morphing rings:** Decision and pending rings use full-row layers and animate every property even when only one changes.
 - **Trim update-time work:** Re-syncing checks and re-encodes looping tracks even when nothing changed, and Space switches resend and re-render the row's still pictures.
-- **Verify held live rows:** Confirm that pausing the live helper for benchmarks truly stops its WindowServer work.
 
 ## Next benchmark
 
-Once the machine is quiet and unlocked, isolate what drives the stepped helper's cost:
+Once the machine is quiet and unlocked:
 
-- Compare individual states (`busy`, `decision`, `pending`) against the mixed row to see which motion costs the most.
-- Compare 1, 3, and 6 busy spinners to separate flat per-tick cost from per-ring or row-span cost.
-- Sweep lower frame rates (20, 15, 12, 10, 6, 4 fps) to find where the floor actually sits.
-- Check whether held live rows add anything over the still baseline.
+- Test whether deduplicating discrete keyframes drops `1x decision` (`heartbeat` / `blink`) down toward `still`.
+- Test an opaque black helper window against the transparent overlay to see if it lowers the flat per-composite cost.
+- After fixing phase beating, re-run the mixed row at `20, 15, 12, 10, 6, 5, 4, 2` fps (plus compare `canvas` at the chosen rate).
 
 ## Reading the numbers
 
