@@ -36,6 +36,7 @@ from block_rule_breaking_tool_calls_rules import ToolCall
 from block_rule_breaking_tool_calls_rules import decide_bash
 from block_rule_breaking_tool_calls_rules import decide_file_write
 from block_rule_breaking_tool_calls_rules import paths_filled_by_command
+from block_rule_breaking_tool_calls_rules import repo_name
 from block_rule_breaking_tool_calls_rules import touched_paths_from_tool_calls
 from record_pending_paths_when_commit_all_requested_rules import handed_over_paths_file
 from transcript_entries import entry_prompts
@@ -241,21 +242,67 @@ def allows_type_prefix(cwd: str) -> bool:
     return output.strip() == "true"
 
 
+def read_local_branches(cwd: str) -> frozenset[str]:
+    """
+    Returns the names of the checkout's local branches.
+
+    :param cwd: Directory the session is in.
+    :return: Branch names (e.g. `main`), empty outside a repo.
+    """
+    output = git_output(
+        cwd=cwd,
+        arguments=[
+            "for-each-ref",
+            "--format=%(refname:lstrip=2)",
+            "refs/heads",
+        ],
+    )
+
+    return frozenset(output.splitlines())
+
+
+def read_remote_repos(cwd: str) -> frozenset[str]:
+    """
+    Returns the `owner/repo` each of the checkout's remotes points at.
+
+    :param cwd: Directory the session is in.
+    :return: Names as `repo_name` gives them, empty without a remote.
+    """
+    output = git_output(
+        cwd=cwd,
+        arguments=[
+            "config",
+            "--get-regexp",
+            r"^remote\..*\.url$",
+        ],
+    )
+
+    repos: set[str] = set()
+    for line in output.splitlines():
+        repos.add(repo_name(text=line.split(" ", 1)[-1]))
+
+    return frozenset(repos)
+
+
 def build_context(
     payload: dict[str, Any],
     needs_transcript: bool,
+    needs_branches: bool,
 ) -> SessionContext:
     """
     Builds the session context the rules judge against.
 
     :param payload: Hook payload from stdin.
     :param needs_transcript: Whether any rule needs history; skips the read when not.
+    :param needs_branches: Whether any rule needs the checkout's branches and remotes; skips the read when not.
     :return: The context.
     """
     cwd = string_field(payload=payload, key="cwd")
     session_id = string_field(payload=payload, key="session_id")
     transcript_path = string_field(payload=payload, key="transcript_path")
     entries = read_transcript(transcript_path=transcript_path) if needs_transcript and transcript_path else None
+    local_branches = read_local_branches(cwd=cwd) if needs_branches else frozenset()
+    remote_repos = read_remote_repos(cwd=cwd) if needs_branches else frozenset()
 
     if entries is None:
         return SessionContext(
@@ -267,6 +314,8 @@ def build_context(
             last_prompt=None,
             skills_since_prompt=frozenset(),
             type_prefix_allowed=allows_type_prefix(cwd=cwd),
+            local_branches=local_branches,
+            remote_repos=remote_repos,
         )
 
     # Leave out the in-flight call, which the transcript may already hold, so it never vouches for itself.
@@ -301,6 +350,8 @@ def build_context(
         last_prompt=last_prompt,
         skills_since_prompt=frozenset(skills),
         type_prefix_allowed=allows_type_prefix(cwd=cwd),
+        local_branches=local_branches,
+        remote_repos=remote_repos,
     )
 
 
@@ -413,7 +464,14 @@ def decide(payload: dict[str, Any]) -> Decision | None:
 
         # Read the transcript only for the git rules that need history; most calls never touch git.
         needs_transcript = "git" in command
-        context = build_context(payload=payload, needs_transcript=needs_transcript)
+
+        # Read the branches only for the rule about opening a PR.
+        needs_branches = "gh" in command and "create" in command
+        context = build_context(
+            payload=payload,
+            needs_transcript=needs_transcript,
+            needs_branches=needs_branches,
+        )
         decision = decide_bash(command=command, context=context)
         if decision is not None and decision.verdict == "deny":
             # Leave the code-style block for a write that runs, since it fires once per session.
@@ -430,7 +488,8 @@ def decide(payload: dict[str, Any]) -> Decision | None:
         if not isinstance(file_path, str):
             return None
 
-        return decide_file_write(file_path=file_path, context=build_context(payload=payload, needs_transcript=False))
+        context = build_context(payload=payload, needs_transcript=False, needs_branches=False)
+        return decide_file_write(file_path=file_path, context=context)
     else:
         return None
 

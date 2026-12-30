@@ -17,6 +17,7 @@ Each rule started as prose in `~/.claude/CLAUDE.md`, a style guide or a memory:
 - A bare `c` accepting a commit offer runs the `commit` skill, never a raw commit.
 - Temporary files land in the session's own dir.
 - A push to the `public` remote never sets upstream tracking.
+- `gh pr create --head` names a branch that exists locally, so `gh pr view` finds the PR.
 - `chmod NNN` is aliased to a mode display in this shell and changes nothing.
 """
 
@@ -215,6 +216,21 @@ WRITING_GIT_SUBCOMMANDS = frozenset(
     ]
 )
 
+# Read the word after each of these as a branch the git subcommand creates.
+BRANCH_CREATING_OPTIONS: dict[str, tuple[str, ...]] = {
+    "checkout": ("-b", "-B"),
+    "switch": ("-c", "-C", "--create", "--force-create"),
+}
+
+# Count these as renaming a branch; any other `git branch` option lists, deletes or configures.
+BRANCH_RENAMING_OPTIONS = frozenset(
+    [
+        "-M",
+        "-m",
+        "--move",
+    ]
+)
+
 # Read a script these interpreters run inline (`-c`, `-e` or a heredoc on stdin) for the files it writes.
 SCRIPT_INTERPRETERS = frozenset(
     [
@@ -311,6 +327,8 @@ class SessionContext:
     last_prompt: str | None
     skills_since_prompt: frozenset[str]
     type_prefix_allowed: bool
+    local_branches: frozenset[str]
+    remote_repos: frozenset[str]
 
 
 def decide_bash(
@@ -337,12 +355,24 @@ def decide_bash(
 
     # Count a file an earlier command in this same chain writes (`mv new "$F" && git add "$F"`) as touched.
     written: set[str] = set()
+
+    # Count a branch an earlier command in this same chain creates as local.
+    local_branches = context.local_branches
     for expanded, directory in walk_commands(parsed=parsed, cwd=context.cwd):
-        chain_context = replace(context, touched_paths=context.touched_paths | written)
+        chain_context = replace(
+            context,
+            touched_paths=context.touched_paths | written,
+            local_branches=local_branches,
+        )
         decisions.extend(
             check_simple_command(simple=expanded, parsed=parsed, context=chain_context, directory=directory)
         )
         written.update(paths_written_by_simple(simple=expanded, parsed=parsed, directory=directory))
+        branch = branch_made_by(simple=expanded)
+
+        # Leave an empty set empty: it marks a checkout the hook never read.
+        if branch is not None and local_branches:
+            local_branches = local_branches | {branch}
 
     return strongest(decisions=decisions)
 
@@ -551,6 +581,7 @@ def check_simple_command(
         )
     elif invocation.program == "gh":
         decisions.extend(check_gh(arguments=invocation.arguments, simple=simple, parsed=parsed, context=context))
+        decisions.extend(check_pr_head(arguments=invocation.arguments, context=context, directory=directory))
 
     return decisions
 
@@ -1299,6 +1330,151 @@ def check_gh(
             decisions.append(text_problems_deny(kind="PR body", problems=problems))
 
     return decisions
+
+
+def check_pr_head(
+    arguments: Sequence[str],
+    context: SessionContext,
+    directory: PurePosixPath | None,
+) -> list[Decision]:
+    """
+    Returns a deny when `gh pr create --head` names a branch the checkout doesn't have.
+
+    `gh pr view` looks a PR up by the local branch's name, so a branch pushed
+    under another name leaves the PR unfindable from its own checkout.
+
+    :param arguments: Words after `gh`.
+    :param context: Session state.
+    :param directory: Directory the command runs in, or None when unknown.
+    :return: A deny, or nothing when the head matches or the hook can't judge it.
+    """
+    if not creates_pr(arguments=arguments):
+        return []
+
+    head = option_value(arguments=arguments, names=("-H", "--head"))
+    repo = option_value(arguments=arguments, names=("-R", "--repo"))
+    if head is None:
+        return []
+    elif not is_literal_path(word=head):
+        return []
+    elif not context.local_branches:
+        return []
+    elif directory is None:
+        return []
+    elif normalize(path=directory) != normalize(path=context.cwd):
+        return []
+    elif repo is not None and repo_name(text=repo) not in context.remote_repos:
+        return []
+
+    # Drop the owner from `owner:branch`, the form a fork's PR takes.
+    branch = head.split(":", 1)[-1]
+    if branch in context.local_branches:
+        return []
+
+    return [
+        Decision(
+            verdict="deny",
+            reason=(
+                f'No local branch is named "{branch}", so `gh pr view` could never find this PR from its own '
+                "checkout. Push under the local branch's own name and pass that to `--head`. To keep "
+                f'"{branch}", first rename the local branch '
+                f"(`git branch --move <local branch> {branch}`), never the default branch."
+            ),
+        )
+    ]
+
+
+def branch_made_by(simple: SimpleCommand) -> str | None:
+    """
+    Returns the branch a git command creates or renames a branch to.
+
+    :param simple: Simple command (e.g. `git switch --create foo`).
+    :return: The branch's name, or None for any other command.
+    """
+    invocation = split_program(simple=simple)
+    if invocation is None:
+        return None
+    elif invocation.program != "git":
+        return None
+
+    subcommand, arguments, _ = split_git_subcommand(arguments=invocation.arguments)
+    if subcommand is None:
+        return None
+    elif subcommand in BRANCH_CREATING_OPTIONS:
+        return option_value(arguments=arguments, names=BRANCH_CREATING_OPTIONS[subcommand])
+    elif subcommand != "branch":
+        return None
+
+    renames = False
+    names: list[str] = []
+    for word in arguments:
+        if word in BRANCH_RENAMING_OPTIONS:
+            renames = True
+        elif word.startswith("-"):
+            return None
+        else:
+            names.append(word)
+
+    if not names:
+        return None
+    elif renames:
+        return names[-1]
+    else:
+        return names[0]
+
+
+def creates_pr(arguments: Sequence[str]) -> bool:
+    """
+    Returns whether a `gh` invocation is `gh pr create`.
+
+    :param arguments: Words after `gh`.
+    :return: True when `pr` then `create` lead the words, past any `gh` options.
+    """
+    positionals: list[str] = []
+    index = 0
+    while index < len(arguments) and len(positionals) < 2:
+        word = arguments[index]
+        index += 1
+        if word in GH_OPTIONS_WITH_VALUE:
+            index += 1
+        elif not word.startswith("-"):
+            positionals.append(word)
+
+    return positionals == ["pr", "create"]
+
+
+def option_value(
+    arguments: Sequence[str],
+    names: Sequence[str],
+) -> str | None:
+    """
+    Returns the value an option carries, typed as `--name value` or `--name=value`.
+
+    :param arguments: Words to search.
+    :param names: The option's spellings (e.g. `-H` and `--head`).
+    :return: The value, or None when the option is absent.
+    """
+    for index, word in enumerate(arguments):
+        if word in names and index + 1 < len(arguments):
+            return arguments[index + 1]
+
+        name, equals, value = word.partition("=")
+        if equals and name in names:
+            return value
+
+    return None
+
+
+def repo_name(text: str) -> str:
+    """
+    Returns the `owner/repo` a repo reference points at, lowercased since GitHub ignores case.
+
+    :param text: Reference (e.g. `owner/repo`, `git@github.com:owner/repo.git`).
+    :return: The last two path parts, without `.git`.
+    """
+    path = text.lower().rstrip("/").removesuffix(".git")
+    parts = path.replace(":", "/").split("/")
+    return "/".join(parts[-2:])
 
 
 def check_redirects(

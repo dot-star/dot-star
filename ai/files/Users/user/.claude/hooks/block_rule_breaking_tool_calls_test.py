@@ -25,6 +25,7 @@ from block_rule_breaking_tool_calls_rules import decide_bash
 from block_rule_breaking_tool_calls_rules import decide_file_write
 from block_rule_breaking_tool_calls_rules import find_text_problems
 from block_rule_breaking_tool_calls_rules import paths_filled_by_command
+from block_rule_breaking_tool_calls_rules import repo_name
 from block_rule_breaking_tool_calls_rules import touched_paths_from_tool_calls
 
 HOOK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "block_rule_breaking_tool_calls.py")
@@ -60,6 +61,8 @@ def make_context(
         last_prompt=last_prompt,
         skills_since_prompt=skills_since_prompt,
         type_prefix_allowed=type_prefix_allowed,
+        local_branches=frozenset(),
+        remote_repos=frozenset(),
     )
 
 
@@ -539,6 +542,92 @@ class CommitSkillTest(unittest.TestCase):
         self.assertIsNone(verdict_for(command='git commit -m "Add cap"', context=context))
 
 
+class PrHeadTest(unittest.TestCase):
+    """Test the `gh pr create --head` rule."""
+
+    CONTEXT = replace(
+        PLAIN_CONTEXT,
+        local_branches=frozenset(["main", "worktree-foo"]),
+        remote_repos=frozenset(["owner/repo"]),
+    )
+
+    def test_denies_head_without_local_branch(self) -> None:
+        """Ensure decide_bash denies a `--head` naming no local branch, in each way of typing it."""
+        for command in (
+            "gh pr create --head foo",
+            "gh pr create --head=foo",
+            "gh pr create -H foo",
+            "gh pr create --head owner:foo",
+            "gh pr create --repo owner/repo --head foo",
+            "gh pr create -R https://github.com/Owner/Repo --head foo",
+            "git push origin 1234567:refs/heads/foo && gh pr create --head foo",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(verdict_for(command=command, context=self.CONTEXT), "deny")
+
+    def test_allows_head_with_local_branch(self) -> None:
+        """Ensure decide_bash allows a `--head` naming a local branch, checked out or not."""
+        for command in (
+            "gh pr create --head worktree-foo",
+            "gh pr create --head owner:worktree-foo",
+            "gh pr create --title 'Add foo'",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(verdict_for(command=command, context=self.CONTEXT))
+
+    def test_counts_branch_made_earlier_in_chain(self) -> None:
+        """Ensure decide_bash allows a `--head` naming a branch the same command creates or renames first."""
+        for command in (
+            "git switch --create foo && gh pr create --head foo",
+            "git switch -c foo main && gh pr create --head foo",
+            "git checkout -b foo && gh pr create --head foo",
+            "git branch foo && gh pr create --head foo",
+            "git branch --move worktree-foo foo && gh pr create --head foo",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(verdict_for(command=command, context=self.CONTEXT))
+
+    def test_still_denies_when_chain_makes_no_such_branch(self) -> None:
+        """Ensure decide_bash denies a `--head` when the same command only switches to, lists or deletes branches."""
+        for command in (
+            "git switch foo; gh pr create --head foo",
+            "git branch --list foo; gh pr create --head foo",
+            "git branch --delete foo; gh pr create --head foo",
+            "git switch --create bar && gh pr create --head foo",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(verdict_for(command=command, context=self.CONTEXT), "deny")
+
+    def test_skips_head_it_cannot_judge(self) -> None:
+        """Ensure decide_bash skips a variable head, another repo or directory and a checkout it couldn't read."""
+        for command in (
+            'gh pr create --head "$branch"',
+            "gh pr create --repo owner/other --head foo",
+            "git status && cd /other && gh pr create --head foo",
+            "gh pr list --head foo",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(verdict_for(command=command, context=self.CONTEXT))
+
+        self.assertIsNone(verdict_for(command="gh pr create --head foo", context=PLAIN_CONTEXT))
+
+
+class RepoNameTest(unittest.TestCase):
+    """Test the `repo_name` function."""
+
+    def test_reads_each_way_of_naming_a_repo(self) -> None:
+        """Ensure repo_name returns the same `owner/repo` for a URL, a `gh` name and an SSH remote."""
+        for text in (
+            "Owner/Repo",
+            "github.com/owner/repo",
+            "https://github.com/owner/repo.git",
+            "https://github.com/owner/repo/",
+            "git@github.com:owner/repo.git",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(repo_name(text=text), "owner/repo")
+
+
 class PublicPushTest(unittest.TestCase):
     """Test the `public` upstream rule."""
 
@@ -826,6 +915,41 @@ class HookContractTest(unittest.TestCase):
         self.assertIn("/repo/check.yaml", first_decision["permissionDecisionReason"])
         self.assertIn("# Code style", first_decision["permissionDecisionReason"])
         self.assertEqual(second_output, "")
+
+    def test_reads_local_branches_from_checkout(self) -> None:
+        """Ensure the hook denies a `--head` the checkout has no branch for and allows one it has."""
+        directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, directory)
+        for arguments in (
+            ["init", "--quiet", "--initial-branch=worktree-foo"],
+            ["remote", "add", "origin", "git@github.com:owner/repo.git"],
+            [
+                "-c",
+                "user.name=Foo",
+                "-c",
+                "user.email=foo@localhost",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "commit",
+                "--quiet",
+                "--allow-empty",
+                "--message=Add foo",
+            ],
+        ):
+            subprocess.run(["git", "-C", directory, *arguments], check=True)
+
+        payload = {
+            "cwd": directory,
+            "session_id": SESSION_ID,
+            "tool_input": {"command": "gh pr create --repo owner/repo --head foo"},
+            "tool_name": "Bash",
+        }
+        decision = json.loads(self.run_hook(payload=payload))["hookSpecificOutput"]
+        self.assertEqual(decision["permissionDecision"], "deny")
+        self.assertIn('"foo"', decision["permissionDecisionReason"])
+
+        payload["tool_input"] = {"command": "gh pr create --repo owner/repo --head worktree-foo"}
+        self.assertEqual(self.run_hook(payload=payload), "")
 
     def test_denies_stray_write(self) -> None:
         """Ensure the hook denies a Write to a stray temp path."""
