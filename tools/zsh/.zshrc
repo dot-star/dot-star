@@ -160,7 +160,7 @@ source_cached_init() {
 
 # Draw the prompt with Starship; skip it until post_install.sh has installed it, leaving zsh's default prompt.
 if command -v starship >/dev/null; then
-    eval "$(starship init zsh)"
+    source_cached_init starship starship init zsh --print-full-init
 fi
 zsh_startup_mark "starship"
 
