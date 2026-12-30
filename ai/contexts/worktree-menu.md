@@ -38,6 +38,7 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
        - The 📦 fold row carries a `[f]` row with the fold target's subject when that subject still fits, then its own `[fN]` drafts against the combined diff, none repeating the target's subject.
        - The ⬆️ promote, 🏁 land and 🧨 close rows each carry their `[pN] ...` stand-in, with one `N` per commit when the menu banks several (`[pN pN] ...`).
        - The 💾 commit row's last row is **`[cu]`**, and each stand-in ends in `or [pu]`, per the `[cu]` rule below.
+       - The 🚦 red-green row carries no drafts, per its entry in the common options below.
        - Read `~/.claude/styles/commit-message-style.md` this turn before drafting, never from memory, then scan each draft for a digit or a literal value the diff already shows; cut every hit.
     8. Is the change the drafts describe staged? Every `[cN]` tree needs its paths in the index before the menu renders, per the staging rule below; a menu with drafts over an unstaged change sends the user back to asking for the staging before they can judge the subjects.
        - Did the repo's commit hooks pass over those paths, per the staging rule below?
@@ -48,6 +49,7 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
        - **Check the names the change outgrows:** read each function, constant and comment the diff now routes a new case through. One whose name or comment still names only the old case (a `saveDraft` that now also publishes) is a rename the change serves, so it lands first even though it shrinks nothing.
        - **Lead the note with 🪚, never 💅:** the principle requires the split, so it isn't optional polish.
        - The refactor principle in `CLAUDE.md`'s Principles already asks for the split; this item is the one that fires, since only the list gets run against the menu in hand.
+    10. Does the work ahead add or tighten a check that fails today, or fix a bug a test can reproduce? Add a 🚦 **`[r]ed-green`** row, per its entry in the common options below.
 
   **Subject drafts ride under every row that commits.** Whenever the tree is dirty, draft subjects the way the `commit` skill does (over-generate, score, rank) and render the top three beneath each of 💾 **`[c]ommit`**, 📦 **`[f]old`**, ⬆️ **`[p]romote`**, 🏁 **`[L]and`** and 🧨 **`[x]`** as a tree sub-list, the same shape as the 🏁 checklist's commit list:
 
@@ -145,6 +147,12 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
   - 📦 **`[f]old`**: fold the pending change into its target commit, keep iterating in the worktree. Carries its three `[fN]` subject drafts beneath it, scored against the combined diff; picking one gives the folded commit that subject.
     - **Target is HEAD:** `git commit --amend --no-edit`; a picked draft swaps the `--no-edit` for `--message "<subject>"`. Parenthetical: `(amend into HEAD)`.
     - **Target is an earlier commit:** `git commit --fixup=<target>`, then `git rebase --autosquash <target>~1`, which runs without an editor (checked on git 2.54); a picked draft rewords the target in a follow-up step. Parenthetical names the target by subject: ``(fixup into `<subject>` + autosquash)``.
+  - 🚦 **`[r]ed-green`**: prove the check catches the problem before fixing it: show it failing (red), then fix until it passes (green). Sits directly below the 💾 commit and 📦 fold rows, or below 🛠️ **`[i]terate`** when neither renders.
+    - **Offer it while the fix is still unwritten:** a stricter linter mode, a new CI job, a regression test for an open bug. Skip it when the check already passes, since there's no red to show.
+    - **Repo that merges through PRs:** commit the check alone, open the PR, show the failures from its CI run, commit the fixes, push, then confirm the same check passes. Parenthetical: `(commit check + open PR + show failures + fix + push until it passes)`.
+    - **Repo that lands locally:** run the check in the worktree, show the failures, fix, rerun it, then commit once it passes. Parenthetical: `(show check failing + fix + show it passing + commit in worktree)`.
+    - **Confirm the red comes from the check itself:** a job that failed to start or hit a config error proves nothing. A check that reports findings yet exits green is red only by its findings, so quote those.
+    - **Picking the row hands Claude the subjects**, the same as `[cu]`, since the fix commits don't exist to draft for yet; name each subject in the 🏁 recap.
   - ⬆️ **`[p]romote`**: commit + fast-forward the default branch to here, keep the worktree (via `worktree-promote`). Carries a single `[pN] ...` stand-in for the commit row's numbering when the tree is dirty.
   - 🏁 **`[L]and`**: commit + promote + tear down the worktree (via `worktree-done`). Carries a single `[LN] ...` stand-in for the commit row's numbering when the tree is dirty.
   - 🧨 **`[x]`**: commit + promote + tear down the worktree + mark the session for prune + close it, per the close rows above. The parenthetical spells out the land row's steps rather than saying `land +`, since every option is self-contained. Carries a single `[xN] ...` stand-in for the commit row's numbering when the tree is dirty.

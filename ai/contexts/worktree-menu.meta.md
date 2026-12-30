@@ -38,6 +38,7 @@
        -
        - A lone `N` under promote, land or close read as a single pick even when the commit row above offered two trees; the repeated `N` makes the shape match what the reply has to carry.
        - The `[cu]` rule sat only in the drafts section and the series example, so a menu that passed every other sub-check here still shipped without it; the user then had to know the token existed to type it.
+       -
        - Menu drafts are written straight into chat, so the style guide's `Write`/`Edit` reminder hook never fires for them and its rules went unread; the diff-carried value is the cut that slipped through (a retention number and the setting's own name landed in drafts while the diff already showed both). It slipped again while the check was a question, answered from memory without opening the guide; the read is now the step and the digit scan tests the draft itself.
     8.
        - The staging rule carries the hook run, but only this list gets run against the menu in hand.
@@ -48,6 +49,7 @@
        - The deleted-lines tell only catches a restructure that shrinks the diff; an outgrown name leaves no trace, since the feature's diff never touches the name's own line. Reading the names the new case flows through is the only check that catches it before the rename slips behind the feature as polish.
        -
        -
+    10. The order kept getting typed out by hand because no row offered it; only this list gets run against the menu in hand, so the trigger sits here.
 
 
 
@@ -145,6 +147,12 @@
   -
     -
     -
+  - A check that has only ever passed might not be looking at anything; the failing run proves it sees the problem, so the passing run then proves the fix. It sits beside the rows that commit because it edits and then commits.
+    -
+    - The PR's history then shows the reviewer both runs, and CI is the run that gates the merge.
+    - A failing commit on the default branch breaks bisecting and may be blocked by the repo's own hooks, so the red run stays uncommitted.
+    - Some scanners upload findings and pass the job anyway, so the job's status alone can hide the red.
+    - Stopping for a subject pick per commit would break up the one run the row offers.
   -
   -
   -
