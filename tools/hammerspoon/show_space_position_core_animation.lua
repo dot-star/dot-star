@@ -290,7 +290,11 @@ function coreAnimation.new(
         removed = {}
         for id, entry in pairs(rows) do
             if entry.sentKey ~= entry.key then
-                message.rows[#message.rows + 1] = rowMessage(id, entry.row)
+                if entry.message == nil then
+                    entry.message = rowMessage(id, entry.row)
+                end
+                entry.message.onScreen = entry.row.onScreen
+                message.rows[#message.rows + 1] = entry.message
                 entry.sentKey = entry.key
                 inFlight.ids[#inFlight.ids + 1] = id
             end
@@ -383,7 +387,11 @@ function coreAnimation.new(
             style = row.style,
             rings = rings,
         }
-        entry.key = rowKey(entry.row)
+        local key = rowKey(entry.row)
+        if key ~= entry.key then
+            entry.key = key
+            entry.message = nil
+        end
         if entry.key ~= entry.sentKey then
             dirty = true
         end
