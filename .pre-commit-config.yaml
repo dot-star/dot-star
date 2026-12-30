@@ -131,7 +131,9 @@ repos:
     rev: v1.33.1
     hooks:
       - id: zizmor
+        entry: bash script/run_zizmor_like_ci.sh
         args: [
+            "--no-progress",
             # Flag the low-severity and informational audits too, such as undocumented permissions.
             "--persona=pedantic",
           ]
