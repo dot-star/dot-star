@@ -93,12 +93,6 @@ fi
 source $ZSH/oh-my-zsh.sh
 zsh_startup_mark "oh-my-zsh"
 
-# Draw the prompt with Starship; skip it until post_install.sh has installed it, leaving zsh's default prompt.
-if command -v starship >/dev/null; then
-    eval "$(starship init zsh)"
-fi
-zsh_startup_mark "starship"
-
 # Drop the hostname from the window title; oh-my-zsh resets it on load, so set it after the source.
 # Drop the user name too when it's the generic "user", which tells tabs nothing.
 if [[ "${USER}" == "user" ]]; then
@@ -163,6 +157,12 @@ source_cached_init() {
     fi
     source "${cache_file}"
 }
+
+# Draw the prompt with Starship; skip it until post_install.sh has installed it, leaving zsh's default prompt.
+if command -v starship >/dev/null; then
+    eval "$(starship init zsh)"
+fi
+zsh_startup_mark "starship"
 
 # Gate on ~/.fzf.zsh, the fzf installer's output; the installer also skips re-adding its source line while this path appears here.
 if [[ -f ~/.fzf.zsh ]]; then
