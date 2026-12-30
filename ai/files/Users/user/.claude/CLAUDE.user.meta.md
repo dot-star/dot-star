@@ -22,7 +22,9 @@
 -
 -
   - The coupling is the defect whatever form it takes: two copies of one number and a check that relies on another check both break when someone edits the far line without knowing the near one depended on it.
-    -
+    - A list of members drifts the same way a copied number does: a file added on disk stays out of the list, and nothing fails to say so. A neighbor that lists its own members by name makes the next entry look right in the same shape, so the pair shows both shapes side by side.
+      -
+      -
     - "The filter already limits it" is true until the filter widens, and whoever widens it is looking at the filter, not at the output three lines down. A redundant escape costs nothing; a missing one costs an injection.
   -
   -
