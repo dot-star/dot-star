@@ -55,6 +55,27 @@ A figure is a share of one core over the measured window, read from `ps` CPU tim
   - The helper keeps its lead over the canvas at lower rates.
   - The helper has cost no less at 12 fps than at 15.
 
+## Open ideas to try
+
+Things the past runs haven't tested yet, focused on WindowServer's share and the helper's cost:
+
+- **Frame rate and motion design:** The live spinner still runs at 20 fps; testing lower rates or a slower, coarser, or non-spinning indicator is the biggest lever.
+- **Align animation clocks:** Each animation reads the clock separately, so discrete transitions that drift across a frame boundary can trigger extra composites.
+- **Shrink or merge still badge layers:** Each moving ring's badges currently become a separate full-row transparent layer stacked over the spinner instead of tight bounds or one shared layer.
+- **Tighten morphing rings:** Decision and pending rings use full-row layers and animate every property even when only one changes, and heartbeat keeps redundant resting frames in its loop.
+- **Opaque helper window:** The helper blends a transparent overlay over whatever sits behind the row on every tick; an opaque black window matching the dots' band would avoid blending with the app underneath.
+- **Trim update-time work:** Re-syncing checks and re-encodes looping tracks even when nothing changed, and Space switches resend and re-render the row's still pictures.
+- **Verify held live rows:** Confirm that pausing the live helper for benchmarks truly stops its WindowServer work.
+
+## Next benchmark
+
+Once the machine is quiet and unlocked, isolate what drives the stepped helper's cost:
+
+- Compare individual states (`busy`, `decision`, `pending`) against the mixed row to see which motion costs the most.
+- Compare 1, 3, and 6 busy spinners to separate flat per-tick cost from per-ring or row-span cost.
+- Sweep lower frame rates (20, 15, 12, 10, 6, 4 fps) to find where the floor actually sits.
+- Check whether held live rows add anything over the still baseline.
+
 ## Reading the numbers
 
 - Round-to-round spread can be several points, so a difference smaller than that is a tie.
