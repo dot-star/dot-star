@@ -640,7 +640,13 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
 
   The trailing ask keeps its own 👉 even as the closing line, since it's the part needing a reply; never let the opener's emoji stand in for it.
 
-  **🏁 checklist convention:** always follow the 🏁 line with a checklist, one bullet per step that happened, so the completion is self-verifying. Each bullet is an ultra-brief fragment: marker, then the bare fact, no trailing punctuation. Any parenthetical is one count or flag word (`(fix-foo)`), never a clause. Leave out hashes, ref ranges, and process narration (lint reflows, retries, re-stages); they're noise nobody checks. If narration matters, put it in a prose line above the 🏁. Markers:
+  **🏁 checklist convention:** always follow the 🏁 line with a checklist, one bullet per step that happened, so the completion is self-verifying.
+    - Each bullet is an ultra-brief fragment: marker, then the bare fact, no trailing punctuation.
+    - Any parenthetical is one count or flag word (`(fix-foo)`), never a clause.
+    - Leave out hashes, ref ranges, and process narration (lint reflows, retries, re-stages); they're noise nobody checks.
+    - If narration matters, put it in a prose line above the 🏁.
+
+  Markers:
     - ✅ a step that completed.
     - ⏸️ a step intentionally left ongoing, with the reason it's still open, so the reader never has to ask why (e.g. `⏸️ Worktree kept (fix-foo); promote keeps it, land tears it down` on a promote).
     - 🪓 the worktree teardown, always the fixed `🪓 Worktree removed` (no worktree name; it's always this session's own and the branch deletion is bundled into the removal, so don't list it separately).
