@@ -69,26 +69,32 @@ A figure is a share of one core over the measured window, read from `ps` CPU tim
     - 12 fps: +15.0% before, +8.3% after (the before rounds ran on a noisier machine).
     - 6 fps: +8.3% before, +4.3% after.
     - 20 fps: a tie within the noise, since every loop there already lasted a whole number of ticks.
-- **In-phase frame rate curve (WindowServer above ~2–2.5% `still`):** 20 fps ≈ +12.5%, 15 fps ≈ +10%, 12 fps ≈ +9.5%, 10 fps ≈ +9%, 6 fps ≈ +4.5%, 5 fps ≈ +4.5%, 4 fps ≈ +4%, 2 fps ≈ +2.5%.
+- **In-phase frame rate curve (mixed row after the phase-beating fix, WindowServer above ~1.9–2.5% `still`):** 20 fps ≈ +12.5%, 15 fps ≈ +11.9%, 12 fps ≈ +8.7%, 10 fps ≈ +9.3%, 6 fps ≈ +5.0%, 5 fps ≈ +4.3%, 4 fps ≈ +4.3%, 2 fps ≈ +1.2%.
+- **Deduplicating discrete keyframes (and dropping single-value animations) is a big win when no spinner shares the row** (20 fps, 3 rounds each, head-to-head against `core_animation_stepped`):
+  - `1x decision` (heartbeat): **22.9%** → **9.6%** (clean rounds 17.5–23.8% → **7.5%**; `still` ~2.5% with one 10% spike).
+  - `1x decision` (blink): **17.9%** → **5.0%** (`still` 2.5%), cutting its animation cost by ~84%.
+- **Opaque black helper window showed a possible small win at 20 fps and tied at 5 fps** (mixed row, 3 rounds each):
+  - 20 fps: `stepped` **22.5%** (30.0, 18.8, 18.8%) vs. `opaque` **17.5%** (21.2, 17.5, 13.8%; `still` 2.1%).
+  - 5 fps: `stepped` **7.1%** (7.5, 6.2, 7.5%) vs. `opaque` **8.3%** (6.2, 6.2, 12.5% spike; `still` 2.5%).
+- **Tightening morphing layer bounds and dropping constant properties alone tied** (20 fps, 3 rounds each):
+  - `1x decision` (heartbeat): **17.9%** vs. **17.5%** (`still` 2.5%).
+  - Mixed row: **16.7%** vs. **16.7%** (`still` 3.8%).
 
 ## Open ideas to try
 
-Things to fix or test next, ranked by likely impact on WindowServer's share:
+Things to do or test next, ranked by likely impact on WindowServer's share:
 
-- **Lower the frame rate to an in-phase rate:** Dropping from 20 fps to 10 fps saves ~28% of the animation's WindowServer cost; dropping to 5 fps (or a slower/coarser spinner) saves ~64%; 2 fps saves ~80%.
-- **Deduplicate consecutive identical discrete keyframes:** `heartbeat` (and `blink`) send unchanged keyframes during their resting periods; collapsing them should remove wasted WindowServer wakeups when no spinner is on the same row.
-- **Opaque helper window:** The helper blends a transparent overlay over whatever sits behind the row on every tick; an opaque black window matching the dots' band would avoid blending with the app underneath.
-- **Shrink or merge still badge layers:** Each moving ring's badges currently become a separate full-row transparent layer stacked over the spinner instead of tight bounds or one shared layer.
-- **Tighten morphing rings:** Decision and pending rings use full-row layers and animate every property even when only one changes.
+- **Lower the frame rate:** Dropping from 20 fps to 5–6 fps cuts the animation's WindowServer cost by ~60–65%; 2 fps cuts it by ~85–90%.
+- **Opaque helper window (optional):** Beat the transparent overlay in all 3 rounds at 20 fps (~1–5% in clean rounds) and tied at 5 fps; probably only worth the extra complexity (moving the black band, track, and hotkey into the helper) if staying at a higher frame rate.
+- **Shrink or merge still badge layers:** Lower priority for steady-state CPU since `1x` vs `6x` and tight morph bounds tied; still saves memory and update-time work.
 - **Trim update-time work:** Re-syncing checks and re-encodes looping tracks even when nothing changed, and Space switches resend and re-render the row's still pictures.
 
 ## Next benchmark
 
 Once the machine is quiet and unlocked:
 
-- Test whether deduplicating discrete keyframes drops `1x decision` (`heartbeat` / `blink`) down toward `still`.
-- Test an opaque black helper window against the transparent overlay to see if it lowers the flat per-composite cost.
-- Re-run the mixed row, now that its rings stay in phase, at `20, 15, 12, 10, 6, 5, 4, 2` fps (plus compare `canvas` at the chosen rate).
+- Compare `canvas` vs. `core_animation_stepped` at the chosen lower frame rate (e.g., 5 or 6 fps).
+- If staying at 15–20 fps, re-run `opaque` vs. `stepped` with more rounds to confirm the size of the opaque-window saving.
 
 ## Reading the numbers
 
