@@ -34,7 +34,7 @@ function showSpacePositionBenchmark.stop()
         showSpacePositionBenchmark.views = nil
     end
     if showSpacePositionBenchmark.helper then
-        showSpacePositionBenchmark.helper:terminate()
+        showSpacePositionBenchmark.helper:stop()
         showSpacePositionBenchmark.helper = nil
     end
     if showSpacePositionBenchmark.croppedRings then

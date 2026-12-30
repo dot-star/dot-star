@@ -3,8 +3,10 @@
 Tests that keep the session dots' demo and benchmark drawing through show_space_position.lua.
 
 The demo (`show_space_position_demo.lua`), the benchmark
-(`show_space_position_benchmark.lua`, run by `show_space_position_benchmark.sh`)
-and the benchmark's webview renderers (`show_space_position_webview.lua`)
+(`show_space_position_benchmark.lua`, run by `show_space_position_benchmark.sh`),
+the benchmark's webview renderers (`show_space_position_webview.lua`)
+and the module that hands rings to a Core Animation helper
+(`show_space_position_core_animation.lua`)
 are only worth trusting while they draw exactly what the live dots draw, so
 each one must reach the dots through the live module's sample row functions
 and never through a copy. Drawing needs a running Hammerspoon, so these tests
@@ -20,6 +22,7 @@ LIVE_PATH = HAMMERSPOON_DIR / "show_space_position.lua"
 DEMO_PATH = HAMMERSPOON_DIR / "show_space_position_demo.lua"
 BENCHMARK_PATH = HAMMERSPOON_DIR / "show_space_position_benchmark.lua"
 BENCHMARK_RUNNER_PATH = HAMMERSPOON_DIR / "show_space_position_benchmark.sh"
+CORE_ANIMATION_PATH = HAMMERSPOON_DIR / "show_space_position_core_animation.lua"
 WEBVIEW_PATH = HAMMERSPOON_DIR / "show_space_position_webview.lua"
 
 # Leave the demo panel's own backdrop and labels drawable; every other element type the live module draws belongs to the dots.
@@ -161,6 +164,10 @@ class DrawsOnlyThroughLiveModuleTest(unittest.TestCase):
         """Ensure show_space_position_benchmark.lua builds no canvas of its own."""
         self.assertNotIn("hs.canvas.new", read(BENCHMARK_PATH))
 
+    def test_core_animation_draws_no_elements(self) -> None:
+        """Ensure show_space_position_core_animation.lua draws no canvas element of its own, only the ones it's handed."""
+        self.assertEqual(element_types(read(CORE_ANIMATION_PATH)), set())
+
     def test_webview_draws_no_elements(self) -> None:
         """Ensure show_space_position_webview.lua draws no canvas element of its own, only the live module's."""
         self.assertEqual(element_types(read(WEBVIEW_PATH)), set())
@@ -202,6 +209,10 @@ class CopiesNoLiveConstantsTest(unittest.TestCase):
     def test_benchmark_copies_no_constants(self) -> None:
         """Ensure show_space_position_benchmark.lua assigns no constant name the live module assigns."""
         self.assertEqual(constant_names(read(BENCHMARK_PATH)) & constant_names(read(LIVE_PATH)), set())
+
+    def test_core_animation_copies_no_constants(self) -> None:
+        """Ensure show_space_position_core_animation.lua assigns no constant name the live module assigns."""
+        self.assertEqual(constant_names(read(CORE_ANIMATION_PATH)) & constant_names(read(LIVE_PATH)), set())
 
     def test_webview_copies_no_constants(self) -> None:
         """Ensure show_space_position_webview.lua assigns no constant name the live module assigns."""

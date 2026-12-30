@@ -18,7 +18,7 @@
 #     show_space_position_benchmark.sh <frames_per_second|live> <states> <seconds_per_round> <rounds> <renderers>
 #
 # Renderers:
-#     canvas          the hs.canvas the live dots repaint every frame
+#     canvas          an hs.canvas repainted every frame by an hs.timer
 #     canvas_cropped  the same frames copied onto a small canvas per moving ring
 #     core_animation_bitmap   a native helper flipping through bitmaps of the frames, drawn up front
 #     core_animation_bitmap_capped  the bitmap helper asking for no more ticks than frames
@@ -57,14 +57,10 @@ if [[ "${frames_per_second}" == "live" ]]; then
     frames_per_second="$("${hammerspoon_cli}" -c "return showSpacePosition.FRAMES_PER_SECOND")"
 fi
 
-# Build the Core Animation helper here rather than in Hammerspoon, where swiftc can stall the whole app.
-if [[ "${renderers}" == *core_animation* ]]; then
-    helper_source="$("${hammerspoon_cli}" -c "return require('show_space_position_webview').CORE_ANIMATION_SOURCE")"
-    helper_binary="$("${hammerspoon_cli}" -c "return require('show_space_position_webview').CORE_ANIMATION_BINARY")"
-    swiftc \
-        -O \
-        -o "${helper_binary}" \
-        "${helper_source}"
+# Build the Core Animation helper before measuring, so no round counts the compiler or waits on it.
+if [[ "${renderers}" == *"core_animation"* ]]; then
+    build_command="$("${hammerspoon_cli}" -c "return require('show_space_position_core_animation').buildCommand()")"
+    bash -c "${build_command}"
 fi
 
 hammerspoon_pid="$(pgrep -x "Hammerspoon")"
@@ -95,10 +91,10 @@ cpu_used() {
         <(echo "${after}")
 }
 
-# Print the comma-separated pids of the Core Animation helper running now, or nothing when none runs.
+# Print the comma-separated pids of every Core Animation helper running now, the live dots' own included, or nothing when none runs.
 helper_pids() {
     {
-        pgrep -f "show_space_position_core_animation " || true
+        pgrep -f "/show_space_position_core_animation_[0-9a-f]+$" || true
     } |
         paste -s -d "," -
 }

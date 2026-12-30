@@ -2,7 +2,7 @@
 -- Never draw a ring here: snapshot the elements show_space_position.lua's own code draws, or convert them to SVG as they are, so every renderer looks like the live dots.
 -- Build each moving ring's loop from frames sampled evenly through its loop seconds, so it comes back around without a seam.
 -- Copy the live frames onto a small canvas per moving ring too, so cropping can be weighed apart from WebKit.
--- Hand the sampled frames to show_space_position_core_animation.swift too, so Core Animation's render server can be weighed against both.
+-- Hand the sampled frames to the live dots' Core Animation helper too, so its render server can be weighed against both.
 
 local live = showSpacePosition
 if live == nil then
@@ -11,10 +11,7 @@ end
 
 local webviewRow = {}
 
--- Find the Core Animation helper's source beside this file, and its build in the temporary directory, where a stale build never lands in the repo; show_space_position_benchmark.sh builds it.
-local MODULE_DIR = debug.getinfo(1, 'S').source:match('^@(.*/)')
-webviewRow.CORE_ANIMATION_SOURCE = MODULE_DIR .. 'show_space_position_core_animation.swift'
-webviewRow.CORE_ANIMATION_BINARY = hs.fs.temporaryDirectory() .. 'show_space_position_core_animation'
+local coreAnimation = require('show_space_position_core_animation')
 
 -- Pad a ring's snapshot past its outermost stroke, so antialiasing at the edge never clips.
 local CROP_PAD = 2
@@ -73,24 +70,6 @@ webviewRow.RENDERERS = {
     },
 }
 
--- Return a canvas color table as { red, green, blue, alpha }, reading a white-only color as gray.
-local function rgbaOf(color)
-    local red = color.red
-    local green = color.green
-    local blue = color.blue
-    if red == nil then
-        red = color.white or 0
-        green = color.white or 0
-        blue = color.white or 0
-    end
-    return {
-        red,
-        green,
-        blue,
-        color.alpha or 1,
-    }
-end
-
 -- Name each Core Animation renderer: whether its loops hold per frame rather than ease at the display's own rate, whether it draws rings as bitmaps up front rather than as shapes the render server draws, and whether it asks the render server to tick no faster than the frames.
 webviewRow.CORE_ANIMATION_RENDERERS = {
     core_animation_bitmap = {
@@ -122,7 +101,7 @@ webviewRow.CORE_ANIMATION_RENDERERS = {
 
 -- Return the CSS rgba() for a canvas color table.
 local function cssColor(color)
-    local rgba = rgbaOf(color)
+    local rgba = coreAnimation.rgbaOf(color)
     return string.format(
         'rgba(%d, %d, %d, %.4f)',
         math.floor(rgba[1] * 255 + 0.5),
@@ -130,14 +109,6 @@ local function cssColor(color)
         math.floor(rgba[3] * 255 + 0.5),
         rgba[4]
     )
-end
-
--- Return the alpha of a canvas color table, or 1 when it names none.
-local function alphaOf(color)
-    if color == nil then
-        return 1
-    end
-    return color.alpha or 1
 end
 
 -- Return each moving ring's position in `sessions` and its loop seconds, in row order, which is the order the motion canvas draws them in.
@@ -322,40 +293,6 @@ local function flipbookHTML(
     return table.concat(lines, '\n')
 end
 
--- Return whether `element` differs anywhere across `frames` at `index`, comparing the geometry and colors a moving ring changes.
-local function elementMoves(
-    frames,
-    index
-)
-    local first = frames[1][index]
-    if first.type ~= 'arc' and first.type ~= 'circle' then
-        return false
-    end
-    for _, elements in ipairs(frames) do
-        local element = elements[index]
-        if element.type ~= first.type then
-            error('a moving ring changed element type mid-loop, which svg can not animate')
-        elseif element.radius ~= first.radius then
-            return true
-        elseif element.center.x ~= first.center.x then
-            return true
-        elseif element.center.y ~= first.center.y then
-            return true
-        elseif element.strokeWidth ~= first.strokeWidth then
-            return true
-        elseif alphaOf(element.strokeColor) ~= alphaOf(first.strokeColor) then
-            return true
-        elseif alphaOf(element.fillColor) ~= alphaOf(first.fillColor) then
-            return true
-        elseif element.startAngle ~= first.startAngle then
-            return true
-        elseif element.endAngle ~= first.endAngle then
-            return true
-        end
-    end
-    return false
-end
-
 -- Return the point at `degrees` on a circle, measured as hs.canvas measures arcs: clockwise from 12 o'clock.
 local function pointAt(
     center,
@@ -448,8 +385,8 @@ local function circleSVG(
             element.center.x,
             element.center.y,
             element.strokeWidth or 1,
-            alphaOf(element.strokeColor),
-            alphaOf(element.fillColor)
+            coreAnimation.alphaOf(element.strokeColor),
+            coreAnimation.alphaOf(element.fillColor)
         )
     end
     stops[#stops + 1] = string.format(
@@ -458,8 +395,8 @@ local function circleSVG(
         first.center.x,
         first.center.y,
         first.strokeWidth or 1,
-        alphaOf(first.strokeColor),
-        alphaOf(first.fillColor)
+        coreAnimation.alphaOf(first.strokeColor),
+        coreAnimation.alphaOf(first.fillColor)
     )
     local circle = string.format('<circle class="%s" cx="%.3f" cy="%.3f" r="%.3f" %s/>', name, first.center.x, first.center.y, first.radius, paintAttributes(first))
     local style = string.format('@keyframes %s { %s }', name, table.concat(stops, ' '))
@@ -489,9 +426,9 @@ local function arcOnlyTurns(
             return false
         elseif element.strokeWidth ~= first.strokeWidth then
             return false
-        elseif alphaOf(element.strokeColor) ~= alphaOf(first.strokeColor) then
+        elseif coreAnimation.alphaOf(element.strokeColor) ~= coreAnimation.alphaOf(first.strokeColor) then
             return false
-        elseif alphaOf(element.fillColor) ~= alphaOf(first.fillColor) then
+        elseif coreAnimation.alphaOf(element.fillColor) ~= coreAnimation.alphaOf(first.fillColor) then
             return false
         end
     end
@@ -503,7 +440,7 @@ local function turningLeader(ring)
     local frames = ring.frames
     local leader = nil
     for index = 1, #frames[1] do
-        if not elementMoves(frames, index) then
+        if not coreAnimation.elementMoves(frames, index) then
             -- Skip an element that holds still; the snapshot over the spun one draws it.
         elseif not arcOnlyTurns(frames, index) then
             return nil
@@ -540,7 +477,7 @@ local function rotateHTML(
     local moving = {}
     local still = {}
     for index, element in ipairs(frames[1]) do
-        if elementMoves(frames, index) then
+        if coreAnimation.elementMoves(frames, index) then
             if #still > 0 then
                 error('a moving element sits over a still one, which the snapshot over the spun one would hide')
             end
@@ -607,7 +544,7 @@ local function svgParts(
         local seenStill = false
         for index = 1, #ring.frames[1] do
             local element = ring.frames[1][index]
-            if not elementMoves(ring.frames, index) then
+            if not coreAnimation.elementMoves(ring.frames, index) then
                 still[#still + 1] = element
                 seenStill = true
             elseif seenStill then
@@ -821,45 +758,8 @@ function webviewRow.drawCroppedCanvases(
     end
 end
 
--- Return `element` as show_space_position_core_animation.swift reads a shape, painted as paintAttributes paints it.
-local function helperShape(element)
-    local shape = {
-        type = element.type,
-        x = element.center.x,
-        y = element.center.y,
-        radius = element.radius,
-        strokeWidth = element.strokeWidth or 1,
-        round = element.strokeCapStyle == 'round',
-    }
-    if element.type == 'arc' then
-        shape.startAngle = element.startAngle
-        shape.endAngle = element.endAngle
-    end
-    local action = element.action or 'strokeAndFill'
-    if action ~= 'fill' then
-        shape.stroke = rgbaOf(element.strokeColor or { white = 0, alpha = 1 })
-    end
-    if action ~= 'stroke' then
-        shape.fill = rgbaOf(element.fillColor or { white = 1, alpha = 1 })
-    end
-    return shape
-end
-
--- Return the Core Animation helper's binary, refusing one missing or older than its source; build it outside Hammerspoon, where swiftc can stall the whole app.
-local function coreAnimationBinary()
-    local built = hs.fs.attributes(webviewRow.CORE_ANIMATION_BINARY, 'modification')
-    local edited = hs.fs.attributes(webviewRow.CORE_ANIMATION_SOURCE, 'modification')
-    local build = string.format('swiftc -O -o "%s" "%s"', webviewRow.CORE_ANIMATION_BINARY, webviewRow.CORE_ANIMATION_SOURCE)
-    if built == nil then
-        error('build the Core Animation helper first: ' .. build)
-    elseif built < edited then
-        error('rebuild the Core Animation helper, which is older than its source: ' .. build)
-    end
-    return webviewRow.CORE_ANIMATION_BINARY
-end
-
--- Show `sessions` on `row` with its moving rings drawn by the Core Animation helper as `renderer` names; return the helper's task.
--- Keep the row's still canvases showing, which never redraw, and hand the helper each moving ring's sampled frames plus a snapshot of their still parts.
+-- Show `sessions` on `row` with its moving rings drawn by a Core Animation helper of its own as `renderer` names; return the helper, to stop it by.
+-- Keep the row's still canvases showing, which never redraw.
 function webviewRow.showCoreAnimation(
     row,
     sessions,
@@ -868,19 +768,19 @@ function webviewRow.showCoreAnimation(
     framesPerSecond
 )
     local style = webviewRow.CORE_ANIMATION_RENDERERS[renderer]
-    local binary = coreAnimationBinary()
     local startedAt = hs.timer.secondsSinceEpoch()
     local rings = movingRings(sessions)
     assignElementRanges(row, sessions, settings, rings, startedAt)
     sampleRingFrames(row, sessions, settings, rings, startedAt, framesPerSecond)
     live.drawSampleRow(row, sessions, settings, startedAt)
-    row.dotsMotion:hide()
     local rowFrame = row.dots:frame()
-    local spec = {
-        stepped = style.stepped,
-        bitmap = style.bitmap,
-        capped = style.capped,
-        framesPerSecond = framesPerSecond,
+    local helper = coreAnimation.new(function()
+        row.dotsMotion:hide()
+    end, function()
+        print('show_space_position_webview: lost the Core Animation helper; throw this measurement away')
+    end)
+    helper:draw(1, {
+        onScreen = true,
         frame = {
             x = rowFrame.x,
             y = rowFrame.y,
@@ -888,42 +788,16 @@ function webviewRow.showCoreAnimation(
             h = rowFrame.h,
         },
         level = row.dotsMotion:level(),
-        screenHeight = hs.screen.primaryScreen():fullFrame().h,
-        rings = {},
-    }
-    local still = {}
-    for _, ring in ipairs(rings) do
-        local tracks = {}
-        for index = 1, #ring.frames[1] do
-            if not elementMoves(ring.frames, index) then
-                still[#still + 1] = ring.frames[1][index]
-            elseif #still > 0 then
-                error('a moving element sits over a still one, which the snapshot over the helper would hide')
-            else
-                local track = {}
-                for frame, elements in ipairs(ring.frames) do
-                    track[frame] = helperShape(elements[index])
-                end
-                tracks[#tracks + 1] = track
-            end
-        end
-        spec.rings[#spec.rings + 1] = {
-            loopSeconds = ring.loopSeconds,
-            tracks = tracks,
-        }
-    end
-    if #still > 0 then
-        local canvas = hs.canvas.new({ x = 0, y = 0, w = rowFrame.w, h = rowFrame.h })
-        canvas:replaceElements(still)
-        spec.still = hs.fs.temporaryDirectory() .. 'show_space_position_core_animation_still.png'
-        canvas:imageFromCanvas():saveToFile(spec.still)
-        canvas:delete()
-    end
-    local specPath = hs.fs.temporaryDirectory() .. 'show_space_position_core_animation.json'
-    local file = io.open(specPath, 'w')
-    file:write(hs.json.encode(spec))
-    file:close()
-    return hs.task.new(binary, nil, { specPath }):start()
+        scale = 1,
+        style = {
+            stepped = style.stepped,
+            bitmap = style.bitmap,
+            capped = style.capped,
+            framesPerSecond = framesPerSecond,
+        },
+        rings = rings,
+    })
+    return helper
 end
 
 return webviewRow
