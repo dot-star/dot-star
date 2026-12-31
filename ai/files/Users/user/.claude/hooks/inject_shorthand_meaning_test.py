@@ -88,6 +88,12 @@ class BuildContextTest(unittest.TestCase):
             with self.subTest(prompt=prompt):
                 self.assert_injects(prompt, "`play` means")
 
+    def test_injects_the_entry_for_a_bare_question_word(self) -> None:
+        """Ensure build_context injects the what-next entry when the whole prompt is what or next, in any case."""
+        for prompt in ("what", "What", "next"):
+            with self.subTest(prompt=prompt):
+                self.assert_injects(prompt, "`what`, `next` mean")
+
     def test_injects_the_draft_entry_for_every_draft_form(self) -> None:
         """Ensure build_context injects the draft-pick entry for letter-first, number-first, paired and iterated picks."""
         for prompt in ("c2", "3c", "f4", "L2", "x1", "c2 c5", "c2 iter"):
@@ -120,7 +126,7 @@ class BuildContextTest(unittest.TestCase):
 
     def test_returns_empty_for_a_question_about_a_token(self) -> None:
         """Ensure build_context returns "" when the prompt opens with a question word."""
-        for prompt in ("what is play", "should I pick a vs b", "how does c2 work"):
+        for prompt in ("what is play", "what next", "should I pick a vs b", "how does c2 work"):
             with self.subTest(prompt=prompt):
                 self.assertEqual(build_context(prompt, "", DOC_PATH), "")
 

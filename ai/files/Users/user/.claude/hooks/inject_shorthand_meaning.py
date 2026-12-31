@@ -56,7 +56,8 @@ MEANING_END_PATTERN = re.compile(r":|\.\s")
 WHOLE_MESSAGE_HEADING = "## Whole-message tokens"
 IN_MESSAGE_HEADING = "## In-message tokens"
 
-# Read a prompt opening on one of these as a question about a token, not a use.
+# Read a prompt opening on one of these, with more words after it, as a question
+# about a token, not a use.
 QUESTION_WORDS = {
     "are",
     "can",
@@ -245,9 +246,10 @@ def match_whole(
     :param entries: Whole-message entries.
     :return: Matched entries in doc order.
     """
-    first_word = prompt.split(" ", 1)[0].lower()
-    if first_word in QUESTION_WORDS:
-        return []
+    if " " in prompt:
+        first_word = prompt.split(" ", 1)[0].lower()
+        if first_word in QUESTION_WORDS:
+            return []
     matched = []
     for entry in entries:
         for pattern in entry.patterns:

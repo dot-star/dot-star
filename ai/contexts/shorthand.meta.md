@@ -13,6 +13,8 @@ Generated from this file, so the index can't drift from it; one parse per sessio
 
 
 
+A lone word can't be asking about a token, since it names none.
+
 -
 -
 -
@@ -79,6 +81,11 @@ Generated from this file, so the index can't drift from it; one parse per sessio
     - Sessions carry no priority or severity, so the todo sort has nothing to place them by.
     -
     -
+- `todo` lists everything and leaves the choosing to the reader, where this one does the choosing. Everyday words need no memorizing.
+  - Loose ends lead because their context is still loaded, so they cost least to finish now.
+  -
+  -
+  - A padded list hides how little is open.
 -
 -
 - Closing a stalled session used to cost its objective: `cleanupPeriodDays` deletes the transcript within days, so a resumable session is only resumable for a short while. The entry is the durable copy.

@@ -13,6 +13,8 @@ The hook reads each top-level entry's backticked tokens, up to its `mean` or `me
 
 Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires only when the entire message, or one `;`-separated clause of it, is exactly that token or phrase; if the message or clause starts with a question word (what/how/why/is/should/can/does/...) it's a question *about* the token, not an invocation. A bracket-prefix offer in the previous message outranks this table, per Input in `~/.claude/CLAUDE.md`.
 
+Count a question word as opening a question only when more words follow it: a bare `what` is the token.
+
 - `y`, `ya` mean "yes" (treat as a `y/n?` style answer)
 - `n`, `no`, `nope` mean "no"
 - `res` means "resend"
@@ -79,6 +81,11 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
     - Render one row per session: a row number, then the title, then its `Last updated` date, oldest first.
     - Continue the row numbers from the todos, so a bare-number reply names one row across both groups.
     - Resume a picked session the way `banked` does.
+- `what`, `next` mean "what should I work on next?": suggest three things worth picking up in the repo we're in, my pick first per the recommended-pick rule in Output. It's a read, so don't start new work.
+  - Draw them from this session's loose ends first, then the open todos in `todo` order.
+  - Say what each one gets me in a few words, plus one line on why the pick leads.
+  - Number the rows, so a bare-number reply starts that one.
+  - Suggest fewer when fewer are open; never invent work to fill the list.
 - `bank`, `bt` mean "bank todo" (or "bank task"): bank the loose ends the conversation just named as todos, per the banking rule in Output and `~/.dot-star/ai/contexts/todo-banking.md`.
 - `cbank` means "bank a consideration": bank the point the conversation just raised as a todo whose task is to consider it, not to carry it out, per `bank`. Lead the entry with `Consider` (`Consider moving the cache into the loader`), so whoever picks it up weighs the idea and decides rather than implementing it.
 - `sbank`, `bank session`, `bank this session` mean "bank this session": offer two readings of its objective, get my pick, then save an entry to `~/.dot-star/ai/contexts/private-resume-unfinished-sessions.md`, so a new session can pick the work up after this one is gone. It's a handoff, so don't start new work or finish what's open.
