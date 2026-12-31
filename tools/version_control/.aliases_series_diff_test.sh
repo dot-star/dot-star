@@ -14,10 +14,13 @@ version_control_aliases="${checkout}/tools/version_control/.aliases.sh"
 repo="$(command mktemp -d)"
 
 # Search a private root, so a series a real session queued never answers for this one.
-DOT_STAR_SERIES_ROOT="$(command mktemp -d)"
-export DOT_STAR_SERIES_ROOT
+# Reach it through a symlink, the way /tmp/claude points at its real directory.
+scratch="$(command mktemp -d)"
+mkdir "${scratch}/state"
+ln -s "${scratch}/state" "${scratch}/root"
+export DOT_STAR_SERIES_ROOT="${scratch}/root"
 series_dir="${DOT_STAR_SERIES_ROOT}/session/series"
-trap 'rm -rf "${repo}" "${DOT_STAR_SERIES_ROOT}"' EXIT
+trap 'rm -rf "${repo}" "${scratch}"' EXIT
 
 cd "${repo}"
 git init \

@@ -1884,7 +1884,9 @@ git_series_diff() {
             series_file="${candidate}"
         fi
     done < <(
+        # Follow the root when it is a symlink, as /tmp/claude is.
         find \
+            -H \
             "${series_root}" \
             -mindepth 3 \
             -maxdepth 3 \
