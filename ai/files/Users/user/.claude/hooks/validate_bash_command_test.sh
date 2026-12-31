@@ -24,7 +24,16 @@ run_test() {
     local expect="$3"
     local out
     local actual
-    out=$(printf '%s' "${cmd}" | command jq --raw-input '{tool_input:{command:.}}' | "${HOOK}")
+
+    # Slurp the command, so one holding a newline still makes one payload.
+    out="$(
+        printf '%s' "${cmd}" |
+            command jq \
+                --raw-input \
+                --slurp \
+                '{tool_input:{command:.}}' |
+            "${HOOK}"
+    )"
     if [ -n "${out}" ]; then
         actual=$(printf '%s' "${out}" | command jq --raw-output '.hookSpecificOutput.permissionDecision')
     else
@@ -39,9 +48,12 @@ run_test() {
     fi
 }
 
-while IFS=$'\t' read -r name cmd expected; do
-    cmd="${cmd//\\n/$'\n'}"
-    cmd="${cmd//\\t/$'\t'}"
+# Split the fields on NUL, so each command reaches the hook exactly as its case spells it.
+while
+    IFS= read -r -d '' name &&
+        IFS= read -r -d '' cmd &&
+        IFS= read -r -d '' expected
+do
     if [ "${expected}" != "${last_section}" ]; then
         if [ -n "${last_section}" ]; then
             echo ""
@@ -60,7 +72,7 @@ while IFS=$'\t' read -r name cmd expected; do
         last_section="${expected}"
     fi
     run_test "${name}" "${cmd}" "${expected}"
-done < <(command jq --raw-output '.[] | [.name, .cmd, .expected] | @tsv' "${CASES}")
+done < <(command jq --raw-output0 '.[] | .name, .cmd, .expected' "${CASES}")
 
 echo ""
 echo "== Summary: ${passes} passed, ${fails} failed =="
