@@ -264,6 +264,10 @@
           {
             "command": "${HOME}/.claude/hooks/open_worktree_tab_when_agent_finishes.py SessionEnd",
             "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/quit_docker_when_reply_ends.py",
+            "type": "command"
           }
         ]
       }
@@ -371,6 +375,15 @@
         "hooks": [
           {
             "command": "${HOME}/.claude/hooks/reload_hammerspoon_when_lua_edited.py",
+            "type": "command"
+          }
+        ],
+        "matcher": ""
+      },
+      {
+        "hooks": [
+          {
+            "command": "${HOME}/.claude/hooks/quit_docker_when_reply_ends.py",
             "type": "command"
           }
         ],
