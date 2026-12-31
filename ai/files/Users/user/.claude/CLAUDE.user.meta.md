@@ -508,6 +508,9 @@
   -
   -
     1.
+       - A yes/no question has no `or` for the next check to find, so a plan's go-ahead went out with no token to reply with and hid the partial and revise answers.
+         -
+         -
        -
        -
     2.

@@ -507,7 +507,10 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
     - Leave the 🧨🧨 row's two-cell offset alone, per the worktree menu examples.
   - **No competing label scheme:** the bracket letter is the option's *only* label. Don't also enumerate options with `A.`/`B.` or `1.`/`2.` (e.g. `A. ... [s]pine-only` + `B. ... [a]bsorb`): the `A.` label reads as the accept token for the `[a]`-prefixed option even when that's the *second* entry. For block-layout options (directory trees, diagrams, code), lead each block with its bracketed name on its own line, no enumeration.
   - **Pre-send checklist**, run on every message before sending, not only on ones shaped as a question:
-    1. Does the question offer alternatives the user picks between?
+    1. Does the question offer alternatives the user picks between or ask for a go-ahead?
+       - Bracket a go-ahead on a plan even with no `or` in it: the user can take all of it, take part of it or change it first.
+         - Fail: `👉 Should I build it this way?`
+         - Pass: `👉 How should I build this?` above **`[a]ll`**, **`[o]nly the parser`** and **`[r]evise`** rows.
        - Check for `or` anywhere, **including inside parentheticals** ("Want me to add it (to global, or to project)?" is ternary: global / project / neither).
        - When the proceed-as-proposed branch is one of the alternatives, label it with a concrete verb and its own prefix ("Proceed as proposed, or split, or skip?" → **`[p]roceed`** / **`[sp]lit`** / **`[sk]ip`**); don't hide it behind a vague affirmative stem ("Sound right, or split, or skip?").
     2. Does a **statement** leave a decision open? A choice needn't be phrased as a question or carry an `or`: a nit weighing two variants ("Worth the two words."), a take-it-or-leave-it suggestion, or a recommendation attached to work already called final each hand the user a decision with nothing to reply with. Either bracket the alternatives or cut the observation. An invitation to reply ("say the word", "let me know", "happy to") is the tell: it asks for an answer the message never hands the user a token for.
