@@ -266,7 +266,7 @@
             "type": "command"
           },
           {
-            "command": "${HOME}/.claude/hooks/quit_docker_when_reply_ends.py",
+            "command": "${HOME}/.claude/hooks/quit_apps_when_reply_ends.py",
             "type": "command"
           }
         ]
@@ -383,7 +383,7 @@
       {
         "hooks": [
           {
-            "command": "${HOME}/.claude/hooks/quit_docker_when_reply_ends.py",
+            "command": "${HOME}/.claude/hooks/quit_apps_when_reply_ends.py",
             "type": "command"
           }
         ],

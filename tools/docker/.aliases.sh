@@ -91,9 +91,9 @@ alias_docker() {
     # Run docker only if is not already running.
     if (! command docker stats --no-stream &>/dev/null); then
         if [[ "${OSTYPE}" == "darwin"* ]]; then
-            # Mark the Claude session opening Docker, so its hook quits Docker when the reply ends.
+            # Record that a Claude session opened Docker, so its hook quits Docker when the reply ends.
             if [[ -n "${CLAUDE_CODE_SESSION_ID}" ]]; then
-                "${HOME}/.claude/hooks/quit_docker_when_reply_ends.py" --record
+                "${HOME}/.claude/hooks/quit_apps_when_reply_ends.py" --record "Docker"
             fi
 
             open "/Applications/Docker.app"

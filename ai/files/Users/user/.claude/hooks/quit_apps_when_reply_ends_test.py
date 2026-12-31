@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Tests for quit_docker_when_reply_ends: when a finished reply quits Docker Desktop.
+Tests for quit_apps_when_reply_ends: when a finished reply quits the apps its session opened.
 
-Runs the real hook and the real `alias_docker` against a stand-in `docker` that
-logs its arguments, so no test touches Docker Desktop.
+Runs the real hook and the real `alias_docker` against a stand-in `docker` and
+`osascript`, so no test opens or quits a real app.
 """
 
 import json
@@ -18,19 +18,26 @@ from pathlib import Path
 
 from claude_session_dir import claude_session_dir
 
-HOOK_PATH = Path(__file__).resolve().parent / "quit_docker_when_reply_ends.py"
+HOOK_PATH = Path(__file__).resolve().parent / "quit_apps_when_reply_ends.py"
 ALIASES_PATH = Path(__file__).resolve().parents[6] / "tools/docker/.aliases.sh"
 
-QUIT_CALL = "desktop stop --detach"
+# Tell Docker's own quit command apart from the standard macOS request, which breaks it.
+DOCKER_QUIT = "Docker, by its own command"
 
 # Answer `ps` with the containers file, and fail `stats` until Docker is "opened".
 FAKE_DOCKER = """#!/usr/bin/env bash
-echo "$*" >>"${FAKE_DOCKER_DIR}/calls"
 if [[ "$1" == "ps" ]]; then
-    cat "${FAKE_DOCKER_DIR}/containers"
+    cat "${SCRATCH_DIR}/containers"
+elif [[ "$*" == "desktop stop --detach" ]]; then
+    echo "Docker, by its own command" >>"${SCRATCH_DIR}/quit"
 elif [[ "$1" == "stats" ]]; then
-    [[ -e "${FAKE_DOCKER_DIR}/opened" ]]
+    [[ -e "${SCRATCH_DIR}/opened" ]]
 fi
+"""
+
+# Log the app name, the last argument the hook passes.
+FAKE_OSASCRIPT = """#!/usr/bin/env bash
+echo "${@: -1}" >>"${SCRATCH_DIR}/quit"
 """
 
 # Source the real aliases as macOS with the app installed, then run one docker command.
@@ -38,35 +45,36 @@ RUN_ALIAS = """
 OSTYPE="darwin"
 source "$1"
 require_docker() { :; }
-open() { touch "${FAKE_DOCKER_DIR}/opened"; }
+open() { touch "${SCRATCH_DIR}/opened"; }
 alias_docker run foo
 """
 
 
-class QuitDockerTest(unittest.TestCase):
-    """Test the hook end to end, from `alias_docker` opening Docker to the reply ending."""
+class QuitAppsTest(unittest.TestCase):
+    """Test the hook end to end, from an app being recorded to the reply ending."""
 
     def setUp(self) -> None:
-        """Create the stand-in docker and a home folder holding the hooks."""
+        """Create the stand-in commands and a home folder holding the hooks."""
         self.scratch = Path(tempfile.mkdtemp())
         self.session_id = uuid.uuid4().hex
         self.transcript = self.scratch / "transcript.jsonl"
         self.transcript.touch()
         (self.scratch / "containers").touch()
 
-        docker = self.scratch / "bin/docker"
-        docker.parent.mkdir()
-        docker.write_text(FAKE_DOCKER)
-        docker.chmod(0o755)
+        bin_dir = self.scratch / "bin"
+        bin_dir.mkdir()
+        for name, script in (("docker", FAKE_DOCKER), ("osascript", FAKE_OSASCRIPT)):
+            (bin_dir / name).write_text(script)
+            (bin_dir / name).chmod(0o755)
 
         (self.scratch / ".claude").mkdir()
         (self.scratch / ".claude/hooks").symlink_to(HOOK_PATH.parent)
 
         self.env = dict(os.environ)
         self.env["CLAUDE_CODE_SESSION_ID"] = self.session_id
-        self.env["FAKE_DOCKER_DIR"] = str(self.scratch)
+        self.env["SCRATCH_DIR"] = str(self.scratch)
         self.env["HOME"] = str(self.scratch)
-        self.env["PATH"] = f"{docker.parent}:{os.environ['PATH']}"
+        self.env["PATH"] = f"{bin_dir}:{os.environ['PATH']}"
 
     def tearDown(self) -> None:
         """Remove the scratch folder and the session's tmp dir."""
@@ -90,11 +98,31 @@ class QuitDockerTest(unittest.TestCase):
             check=True,
         )
 
-    def end_reply(self) -> int:
+    def record_app(
+        self,
+        app_name: str,
+    ) -> None:
+        """
+        Record an app the way a wrapper that opens it does.
+
+        :param app_name: App name to record.
+        """
+        subprocess.run(
+            [
+                sys.executable,
+                str(HOOK_PATH),
+                "--record",
+                app_name,
+            ],
+            env=self.env,
+            check=True,
+        )
+
+    def end_reply(self) -> list[str]:
         """
         Run the hook the way a finished reply does.
 
-        :return: How many times Docker has been told to quit so far.
+        :return: Every app told to quit so far, in order.
         """
         payload = {
             "hook_event_name": "Stop",
@@ -112,31 +140,45 @@ class QuitDockerTest(unittest.TestCase):
             check=True,
         )
 
-        calls = self.scratch / "calls"
-        if not calls.exists():
-            return 0
+        quit_log = self.scratch / "quit"
+        if not quit_log.exists():
+            return []
 
-        return calls.read_text().splitlines().count(QUIT_CALL)
+        return quit_log.read_text().splitlines()
+
+    def test_quits_an_app_without_a_check(self) -> None:
+        """Ensure the hook quits a recorded app that has no in-use check."""
+        self.record_app("Foo Bar")
+        self.assertEqual(self.end_reply(), ["Foo Bar"])
+
+    def test_quits_an_idle_app_beside_a_busy_one(self) -> None:
+        """Ensure the hook quits the idle app now and the busy one once it's free."""
+        self.record_app("Docker")
+        self.record_app("Foo Bar")
+        (self.scratch / "containers").write_text("1234567890ab\n")
+        self.assertEqual(self.end_reply(), ["Foo Bar"])
+        (self.scratch / "containers").write_text("")
+        self.assertEqual(self.end_reply(), ["Foo Bar", DOCKER_QUIT])
 
     def test_quits_docker_the_session_opened(self) -> None:
         """Ensure the hook quits Docker once when this session's command opened it."""
         self.run_docker_command()
-        self.assertEqual(self.end_reply(), 1)
-        self.assertEqual(self.end_reply(), 1)
+        self.assertEqual(self.end_reply(), [DOCKER_QUIT])
+        self.assertEqual(self.end_reply(), [DOCKER_QUIT])
 
     def test_leaves_docker_that_was_already_open(self) -> None:
         """Ensure the hook leaves Docker open when it was running before the command."""
         (self.scratch / "opened").touch()
         self.run_docker_command()
-        self.assertEqual(self.end_reply(), 0)
+        self.assertEqual(self.end_reply(), [])
 
     def test_waits_for_a_running_container(self) -> None:
         """Ensure the hook holds off while a container runs, then quits once it's gone."""
         self.run_docker_command()
         (self.scratch / "containers").write_text("1234567890ab\n")
-        self.assertEqual(self.end_reply(), 0)
+        self.assertEqual(self.end_reply(), [])
         (self.scratch / "containers").write_text("")
-        self.assertEqual(self.end_reply(), 1)
+        self.assertEqual(self.end_reply(), [DOCKER_QUIT])
 
     def test_waits_for_a_background_command(self) -> None:
         """Ensure the hook holds off while one of the session's background commands runs."""
@@ -166,7 +208,7 @@ class QuitDockerTest(unittest.TestCase):
             for entry in entries:
                 transcript.write(json.dumps(entry) + "\n")
 
-        self.assertEqual(self.end_reply(), 0)
+        self.assertEqual(self.end_reply(), [])
 
 
 if __name__ == "__main__":
