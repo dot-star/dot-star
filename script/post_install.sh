@@ -1,3 +1,13 @@
+# Install the named apt packages from freshly downloaded package lists.
+install_apt_packages() {
+    # Refresh first: a new machine ships with empty lists, which leave apt unable to find any package.
+    if ! sudo apt-get "update"; then
+        warn "Failed to refresh apt's package lists; some packages may not install." "sudo apt-get update"
+    fi
+
+    sudo apt-get "install" --yes "${@}"
+}
+
 bt_push "pre-OS git config"
 
 # Configure global gitignore.
@@ -264,8 +274,13 @@ elif [[ "${OSTYPE}" == "linux-gnu"* ]]; then
         fi
     done
 
+    # Check ipython by its command, so a copy installed outside apt counts.
+    if dot_star_ipython3_missing; then
+        missing_apt+=("ipython3")
+    fi
+
     if [[ ${#missing_apt[@]} -gt 0 ]]; then
-        sudo apt-get "install" --yes "${missing_apt[@]}"
+        install_apt_packages "${missing_apt[@]}"
     fi
     bt_pop # linux section
 fi
@@ -281,9 +296,6 @@ install_ipython() {
         fi
     elif [[ "${OSTYPE}" == "linux-gnu"* ]]; then
         ipython_command="ipython3"
-        if dot_star_ipython3_missing; then
-            sudo apt-get install -y ipython3
-        fi
     fi
 
     "${ipython_command}" profile create
