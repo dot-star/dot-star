@@ -25,7 +25,7 @@ chmod +x "${work_dir}/bin/bat"
 # Stand in for `glow' too, plus `tput' so the width it gets is fixed.
 cat >"${work_dir}/bin/glow" <<'EOF'
 #!/usr/bin/env bash
-echo "glow ${*}"
+echo "PAGER=${PAGER} glow ${*}"
 EOF
 chmod +x "${work_dir}/bin/glow"
 cat >"${work_dir}/bin/tput" <<'EOF'
@@ -127,7 +127,7 @@ for shell in "${shells[@]}"; do
     check "${shell}" "run_in_tty" "pretty_cat -v a.txt" $'one\ntwo\nthree'
     check "${shell}" "run_in_pipe" "pretty_cat a.txt" $'one\ntwo\nthree'
 
-    check "${shell}" "run_in_tty" "pretty_cat c.md" "glow --width=100 c.md"
+    check "${shell}" "run_in_tty" "pretty_cat c.md" "PAGER=less --RAW-CONTROL-CHARS --quit-if-one-screen glow --pager --width=100 c.md"
     check "${shell}" "run_in_tty" "pretty_cat -n c.md" "bat --style=plain -n c.md"
     check "${shell}" "run_in_tty" "pretty_cat a.txt c.md" "bat --style=plain a.txt c.md"
     check "${shell}" "run_in_pipe" "pretty_cat c.md" "# six"
