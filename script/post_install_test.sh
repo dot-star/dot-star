@@ -87,6 +87,17 @@ check "installs everything in one batch, starting from empty lists" "$(cat "${CA
 sudo apt-get install --yes foo bar'
 
 reset_machine
+install_apt_packages "foo" "unpublished" "bar"
+check "skips an unpublished package by name and installs the rest" "$(cat "${CALLS}")" 'sudo apt-get update
+warn: Skipped "unpublished": apt can'\''t install it on this release.
+sudo apt-get install --yes foo bar'
+
+reset_machine
+install_apt_packages "unpublished"
+check "installs nothing when no package is published" "$(cat "${CALLS}")" 'sudo apt-get update
+warn: Skipped "unpublished": apt can'\''t install it on this release.'
+
+reset_machine
 echo "foo" >"${LISTS}"
 UPDATE_STATUS=100
 install_apt_packages "foo"

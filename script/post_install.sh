@@ -1,11 +1,30 @@
 # Install the named apt packages from freshly downloaded package lists.
+# Skip each one this release doesn't publish, since a single unknown name makes apt install none of them.
 install_apt_packages() {
+    local package
+    local installable_packages=()
+
     # Refresh first: a new machine ships with empty lists, which leave apt unable to find any package.
     if ! sudo apt-get "update"; then
         warn "Failed to refresh apt's package lists; some packages may not install." "sudo apt-get update"
     fi
 
-    sudo apt-get "install" --yes "${@}"
+    # Ask apt with a dry run, so the answer covers dependencies too.
+    for package in "${@}"; do
+        if apt-get \
+            "install" \
+            --simulate \
+            --yes \
+            "${package}" >/dev/null 2>&1; then
+            installable_packages+=("${package}")
+        else
+            warn "Skipped \"${package}\": apt can't install it on this release." "apt-get install --simulate ${package}"
+        fi
+    done
+
+    if [[ ${#installable_packages[@]} -gt 0 ]]; then
+        sudo apt-get "install" --yes "${installable_packages[@]}"
+    fi
 }
 
 bt_push "pre-OS git config"
