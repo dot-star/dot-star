@@ -70,13 +70,10 @@ Count a question word as opening a question only when more words follow it: a ba
   - Group by channel: native memory (global `CLAUDE.md`, the project `CLAUDE.md`, any `CLAUDE.local.md` and its `@` imports, `MEMORY.md`), each `SessionStart` loader call with its `CLAUDE_*.md` files in load order, and fired `claude-mention` pointers.
   - Give each file its absolute path (the real dot-star path where it's a symlink) and its size, plus each loader call's total against the 10,000-character cap.
   - Flag a loader call near the cap, a file offloaded to a preview, or an `@` import or symlink that failed to resolve.
-- `todo`, `todos` mean "list the open todos for the repo we're in": find the file the way `~/.dot-star/ai/contexts/todo-banking.md` resolves where entries land (personal record first, then the markdown beside the work, then the repository root), then render them for scanning. It's a read, so don't start new work.
-  - Name the file in a lead line above the list.
-  - Sort the rows by priority, then severity, then the file's own pick rule when it states one, then file order. An entry missing a label sorts after every labeled entry on that scale.
-    - Sort only in the render, never in the file: a reprioritized entry then changes one label line instead of moving the whole entry.
-  - Render one row per entry in a fenced block: a row number, then labels (`P2 S3`), then the entry's first line trimmed to a subject.
-  - Number the rows `1`, `2`, `3` in rendered order, so a bare-number reply picks that entry without describing it. Numbers are positional and hold only for this render, since banking or closing an entry shifts them.
-  - Mark the top row with `❯` (the recommended-pick rule in Output).
+- `todo`, `todos` mean "list the open todos for the repo we're in": run `~/.dot-star/ai/claude/list_open_todos.py` from the repo and send its output whole in a fenced block. It's a read, so don't start new work.
+  - Add `--all` when I ask for every todo, the low-priority ones with no objective included.
+  - Treat each group as an objective, most important first, from `todo_objectives.md` at the root of the repo holding the todo files. When I switch focus, reorder that file's list and leave every todo's labels alone.
+  - Take a bare-number reply as that row. Numbers are positional and hold only for this render, since banking or closing an entry shifts them.
   - List this repo's banked sessions in their own group below the todos: every entry `banked` reads whose `Where` label names this repo in any form (its path, a symlink to it, its URL or its bare name). Leave the group out when none match.
     - Render one row per session: a row number, then the title, then its `Last updated` date, oldest first.
     - Continue the row numbers from the todos, so a bare-number reply names one row across both groups.

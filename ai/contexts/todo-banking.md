@@ -52,6 +52,17 @@ Match a heading case-insensitively (`# todo`, `## TODO`, `## Todo`) and append t
 | S4 | Cosmetic |
 | S5 | No defect; a feature that doesn't exist yet |
 
+**Name the objective of every entry at P2 or better** when the repo holding the todo file has a `todo_objectives.md` at its root: add an `O: slug` line beneath the two labels, as the entry's new last line, with the slug taken from that file. Rendered example:
+
+```
+- [ ] Shrink the home page images
+  P2
+  S3
+  O: speed
+```
+
+- Leave the line off when no objective fits and say so when reporting the entry; never add an objective unasked.
+
 A file whose entries don't yet carry labels gets both tables added above its entries in the same edit, so a bare `P2` reads to the next person; its existing entries stay unlabeled until a backfill of their own.
 
 **Backstop for a missed label**, covering each `- [ ]` entry of a `todo.md`:

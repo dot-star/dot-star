@@ -52,6 +52,17 @@ Whoever picks the task up months later redoes the counts and the plan against th
 |
 |
 
+Priority ranks an entry within its project; the objective ranks it across projects, which is what `list_open_todos.py` groups by. Entries below P2 can wait for one until they move up, so a long backlog needs no backfill.
+
+```
+
+
+
+
+```
+
+- The list of objectives is a statement of what matters, which only the user can make. An entry with none still shows at the bottom of the list.
+
 
 
 
