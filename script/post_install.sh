@@ -123,8 +123,8 @@ if [[ "${OSTYPE}" == "darwin"* ]]; then
         wget
     )
     casks=(
+        gcloud-cli
         ghostty
-        google-cloud-sdk
         hammerspoon
     )
 
