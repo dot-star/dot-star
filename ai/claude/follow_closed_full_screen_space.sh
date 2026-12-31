@@ -19,9 +19,9 @@
 # you moved on to another window leaves you there. Without one, the focused window
 # counts as the closing one.
 #
-# Skips silently where it can't apply (no Hammerspoon installed, no terminal app
-# to match). Fails loudly when Hammerspoon is installed but can't run the hop,
-# since that is a missing `hs.ipc`, a stopped app or a missing bootstrap block.
+# Skips silently where it can't apply (Hammerspoon not installed or not running,
+# no terminal app to match). Fails loudly when Hammerspoon is running but can't
+# run the hop, since that is a missing `hs.ipc` or a missing bootstrap block.
 #
 # Logs every skip and hop, this script's and Hammerspoon's, to one file, each
 # tagged with the script that asked and the claude session above it:
@@ -115,6 +115,10 @@ if [[ "${OSTYPE}" != "darwin"* ]]; then
 elif [[ ! -x "${hammerspoon_cli}" ]]; then
     log "${mode} [${caller}]: skipped: no Hammerspoon client at ${hammerspoon_cli}"
     exit 0
+elif ! pgrep -x "Hammerspoon" >/dev/null; then
+    # Skip quietly, since quitting Hammerspoon is a choice rather than a fault.
+    log "${mode} [${caller}]: skipped: Hammerspoon isn't running"
+    exit 0
 fi
 
 # Read the terminal's bundle id off the variable macOS hands every process an
@@ -157,6 +161,6 @@ if ! "${hammerspoon_cli}" \
     -q \
     -c "require('follow_closed_full_screen_space'); return followClosedFullScreenSpace.${lua_function}('${terminal_bundle_id}', ${closing_window_id}, '${caller}')" >/dev/null; then
     log "${mode} ${terminal_bundle_id} [${caller}]: failed: Hammerspoon couldn't run the hop"
-    echo "Couldn't run the full-screen follow through Hammerspoon. Check it's running with the dot-star bootstrap block and require('hs.ipc') in ~/.hammerspoon/init.lua (./install.sh adds both), then reload its config." >&2
+    echo "Couldn't run the full-screen follow through Hammerspoon. Check ~/.hammerspoon/init.lua has the dot-star bootstrap block and require('hs.ipc') (./install.sh adds both), then reload its config." >&2
     exit 1
 fi

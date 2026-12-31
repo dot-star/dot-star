@@ -16,10 +16,10 @@
 # skip once focus has left the window that session recorded at SessionStart, so
 # a close that already moved you on never minimizes the window you moved to.
 #
-# Skips silently where minimizing can't apply (no Hammerspoon installed, no
-# terminal app to match). Fails loudly when Hammerspoon is installed but its
-# client can't reach it, since that is a missing `hs.ipc`, a stopped app or a
-# line of init.lua ahead of `hs.ipc` that errored on load.
+# Skips silently where minimizing can't apply (Hammerspoon not installed or not
+# running, no terminal app to match). Fails loudly when Hammerspoon is running
+# but its client can't reach it, since that is a missing `hs.ipc` or a line of
+# init.lua ahead of `hs.ipc` that errored on load.
 #
 # Logs each run's inputs and outcome to minimize_own_window.log in the claude
 # state folder, so a minimize that hit the wrong window can be traced.
@@ -36,6 +36,10 @@ log() {
 hammerspoon_cli="/Applications/Hammerspoon.app/Contents/Frameworks/hs/hs"
 
 if [[ "${OSTYPE}" != "darwin"* || ! -x "${hammerspoon_cli}" ]]; then
+    exit 0
+elif ! pgrep -x "Hammerspoon" >/dev/null; then
+    # Skip quietly, since quitting Hammerspoon is a choice rather than a fault.
+    log "skipped: Hammerspoon isn't running"
     exit 0
 fi
 
@@ -124,8 +128,8 @@ return moved .. 'minimized ' .. describe(window)
 "
 )"; then
     log "failed: Hammerspoon couldn't run the minimize"
-    echo "Couldn't minimize through Hammerspoon. Check it's running with require('hs.ipc') in ~/.hammerspoon/init.lua (./install.sh adds it), then reload its config." >&2
-    echo "If it is, a line of init.lua ahead of require('hs.ipc') may have errored on load; the Hammerspoon console (its menu bar icon > Console) shows the error." >&2
+    echo "Couldn't minimize through Hammerspoon. Check ~/.hammerspoon/init.lua has require('hs.ipc') (./install.sh adds it), then reload its config." >&2
+    echo "If it does, a line of init.lua ahead of require('hs.ipc') may have errored on load; the Hammerspoon console (its menu bar icon > Console) shows the error." >&2
     exit 1
 fi
 
