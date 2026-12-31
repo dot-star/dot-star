@@ -154,9 +154,9 @@ function move_to(dir)
                 {x = screen_x, y = screen_y, w = two_thirds_screen_width, h = full_screen_height},
             },
             ['right'] = {
-                {x = one_half_screen_width, y = screen_y, w = one_half_screen_width, h = full_screen_height},
-                {x = two_thirds_screen_width, y = screen_y, w = one_third_screen_width, h = full_screen_height},
-                {x = one_third_screen_width, y = screen_y, w = two_thirds_screen_width, h = full_screen_height},
+                {x = screen_x + one_half_screen_width, y = screen_y, w = one_half_screen_width, h = full_screen_height},
+                {x = screen_x + two_thirds_screen_width, y = screen_y, w = one_third_screen_width, h = full_screen_height},
+                {x = screen_x + one_third_screen_width, y = screen_y, w = two_thirds_screen_width, h = full_screen_height},
             },
             ['top-left'] = {
                 {x = screen_x, y = screen_y, w = one_half_screen_width, h = one_half_screen_height},
@@ -164,9 +164,9 @@ function move_to(dir)
                 {x = screen_x, y = screen_y, w = one_third_screen_width, h = one_half_screen_height},
             },
             ['top-right'] = {
-                {x = one_half_screen_width, y = screen_y, w = one_half_screen_width, h = one_half_screen_height},
-                {x = one_third_screen_width, y = screen_y, w = two_thirds_screen_width, h = one_half_screen_height},
-                {x = two_thirds_screen_width, y = screen_y, w = one_third_screen_width, h = one_half_screen_height},
+                {x = screen_x + one_half_screen_width, y = screen_y, w = one_half_screen_width, h = one_half_screen_height},
+                {x = screen_x + one_third_screen_width, y = screen_y, w = two_thirds_screen_width, h = one_half_screen_height},
+                {x = screen_x + two_thirds_screen_width, y = screen_y, w = one_third_screen_width, h = one_half_screen_height},
             },
             ['bottom-left'] = {
                 {x = screen_x, y = screen_y + one_half_screen_height, w = one_half_screen_width, h = one_half_screen_height},
@@ -174,36 +174,36 @@ function move_to(dir)
                 {x = screen_x, y = screen_y + one_half_screen_height, w = one_third_screen_width, h = one_half_screen_height},
             },
             ['bottom-right'] = {
-                {x = one_half_screen_width, y = screen_y + one_half_screen_height, w = one_half_screen_width, h = one_half_screen_height},
-                {x = one_third_screen_width, y = screen_y + one_half_screen_height, w = two_thirds_screen_width, h = one_half_screen_height},
-                {x = two_thirds_screen_width, y = screen_y + one_half_screen_height, w = one_third_screen_width, h = one_half_screen_height},
+                {x = screen_x + one_half_screen_width, y = screen_y + one_half_screen_height, w = one_half_screen_width, h = one_half_screen_height},
+                {x = screen_x + one_third_screen_width, y = screen_y + one_half_screen_height, w = two_thirds_screen_width, h = one_half_screen_height},
+                {x = screen_x + two_thirds_screen_width, y = screen_y + one_half_screen_height, w = one_third_screen_width, h = one_half_screen_height},
             },
             ['first-third'] = {
-                {x = 0, y = 0, w = one_third_screen_width, h = full_screen_height},
+                {x = screen_x, y = screen_y, w = one_third_screen_width, h = full_screen_height},
             },
             ['second-third'] = {
-                {x = one_third_screen_width, y = 0, w = one_third_screen_width, h = full_screen_height},
+                {x = screen_x + one_third_screen_width, y = screen_y, w = one_third_screen_width, h = full_screen_height},
             },
             ['third-third'] = {
-                {x = two_thirds_screen_width, y = 0, w = one_third_screen_width, h = full_screen_height},
+                {x = screen_x + two_thirds_screen_width, y = screen_y, w = one_third_screen_width, h = full_screen_height},
             },
             ['first-two-thirds'] = {
-                {x = 0, y = 0, w = two_thirds_screen_width, h = full_screen_height},
+                {x = screen_x, y = screen_y, w = two_thirds_screen_width, h = full_screen_height},
             },
             ['last-two-thirds'] = {
-                {x = one_third_screen_width, y = 0, w = two_thirds_screen_width, h = full_screen_height},
+                {x = screen_x + one_third_screen_width, y = screen_y, w = two_thirds_screen_width, h = full_screen_height},
             },
             ['middle-half'] = {
-                {x = one_fourth_screen_width, y = 0, w = one_half_screen_width, h = full_screen_height},
+                {x = screen_x + one_fourth_screen_width, y = screen_y, w = one_half_screen_width, h = full_screen_height},
             },
             ['middle-two-thirds'] = {
-                {x = one_sixth_screen_width, y = 0, w = two_thirds_screen_width, h = full_screen_height},
+                {x = screen_x + one_sixth_screen_width, y = screen_y, w = two_thirds_screen_width, h = full_screen_height},
             },
             ['left-third'] = {
-                {x = one_sixth_screen_width, y = 0, w = one_third_screen_width, h = full_screen_height},
+                {x = screen_x + one_sixth_screen_width, y = screen_y, w = one_third_screen_width, h = full_screen_height},
             },
             ['right-third'] = {
-                {x = one_half_screen_width, y = 0, w = one_third_screen_width, h = full_screen_height},
+                {x = screen_x + one_half_screen_width, y = screen_y, w = one_third_screen_width, h = full_screen_height},
             },
         }
 
