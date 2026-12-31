@@ -117,8 +117,13 @@ Generated from this file, so the index can't drift from it; one parse per sessio
   - The session guesses its own objective, and a wrong guess is easier to spot beside a second one than alone.
     - Two wordings of one goal leave nothing to pick between.
   - A wrong objective gets corrected only while the conversation that corrects it still exists.
+    - A pick approves only what was on screen, so the subject has to be there before the answer.
+      - "Bank" is shorthand a log reader doesn't know. The title keeps its full detail because the entry has to stand alone.
+      -
     -
     -
+    - An entry left uncommitted trips the session-start check in every later session. A second question costs a turn for a choice already made.
+      - Several sessions bank into the same file, so committing the whole file could sweep in another session's entry under the wrong subject.
     -
     -
   - Two entries for one objective drift apart and both read as open.

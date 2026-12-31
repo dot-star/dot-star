@@ -117,8 +117,13 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
   - Show two readings of what I'm after, numbered `1` and `2`, likeliest first. Give each its own title, objective, done when and next step, then show the remaining labels once beneath both.
     - Make the readings differ in the goal itself (the literal ask against the larger aim behind it), never only in wording.
   - Ask `Bank which one?` with **`[1]`** and **`[2]`** stacked beneath it, each followed by its title, and stop there. Write nothing until I answer.
+    - Show the commit subject each pick would use on its own line beneath that pick's title, drafted per `~/.claude/styles/commit-message-style.md`.
+      - Word it `Add task to <goal>`, the goal being that pick's title trimmed to its load-bearing words: title `Speed up the nightly export so it ends before work`, subject `Add task to speed up nightly export`.
+      - Open on `Update task to` instead when the pick updates an existing entry.
     - On `y` or `1`, append the entry with reading 1.
     - On `2`, append the entry with reading 2.
+    - Commit the saved entry right after either pick with that pick's subject verbatim. The pick approves the subject, so skip the `commit` skill.
+      - Commit only this session's entry, in the repo its real path sits in. Leave anything else pending there and name it in the reply.
     - On `n`, write nothing and ask what I'm after.
     - On a correction, redraft and ask again.
   - Update the existing entry when this session resumed one or an entry matches its title and objective, never a second copy. Ask me when the match is unclear.
