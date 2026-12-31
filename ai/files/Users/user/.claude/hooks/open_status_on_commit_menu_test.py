@@ -19,6 +19,7 @@ from unittest import mock
 import open_status_on_commit_menu
 from open_status_on_commit_menu import PROMPT_ROWS
 from open_status_on_commit_menu import forget_window
+from open_status_on_commit_menu import open_status_tab
 from open_status_on_commit_menu import rows_needed
 from open_status_on_commit_menu import window_file
 
@@ -172,6 +173,34 @@ class StopTest(unittest.TestCase):
         """Ensure the Stop branch leaves the window alone when Ghostty isn't the active app."""
         self.run_stop(front_window=None)
         self.open_status_tab.assert_not_called()
+
+
+class OpenStatusTabTest(unittest.TestCase):
+    """Test the `open_status_tab` function."""
+
+    @mock.patch.object(open_status_on_commit_menu, "log")
+    @mock.patch.object(open_status_on_commit_menu, "controlling_tty", return_value="/dev/ttys003")
+    @mock.patch.object(open_status_on_commit_menu, "run_osascript", return_value="opened")
+    def test_names_claudes_terminal_so_the_script_skips_it(
+        self,
+        mock_run_osascript: mock.MagicMock,
+        *_: mock.MagicMock,
+    ) -> None:
+        """Ensure open_status_tab hands the script claude's tty when looking for a terminal in the directory."""
+        open_status_tab(window_id="1234", directory="/tmp")
+        self.assertEqual(mock_run_osascript.call_args.args[1], ["1234", "/tmp", "", "/dev/ttys003"])
+
+    @mock.patch.object(open_status_on_commit_menu, "log")
+    @mock.patch.object(open_status_on_commit_menu, "controlling_tty", return_value=None)
+    @mock.patch.object(open_status_on_commit_menu, "run_osascript")
+    def test_opens_nothing_without_a_tty(
+        self,
+        mock_run_osascript: mock.MagicMock,
+        *_: mock.MagicMock,
+    ) -> None:
+        """Ensure open_status_tab opens nothing when claude's terminal is unknown."""
+        open_status_tab(window_id="1234", directory="/tmp")
+        mock_run_osascript.assert_not_called()
 
 
 if __name__ == "__main__":

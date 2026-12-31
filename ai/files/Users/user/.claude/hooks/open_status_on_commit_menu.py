@@ -14,7 +14,7 @@ the view:
   "tab"   -> a background tab, as Cmd+T would, after which the tab selected
              before is reselected. Shows the first-prompt `s` in place of the
              listing, since a full-height tab has room for it. Left alone when
-             the window already has a second tab.
+             another terminal of the window already sits in that directory.
 
 Ghostty can't split at a given size or report a pane's rows, so the split mode
 nudges the divider and re-reads claude's own tty until the top pane leaves the
@@ -364,11 +364,20 @@ def open_status_tab(
     directory: str,
 ) -> None:
     """
-    Open a background tab showing `s`, unless the session window already has a second tab.
+    Open a background tab showing `s`, unless another terminal of the window already sits in the directory.
+
+    Compares directories rather than counting tabs, since the window also holds
+    tabs on other work (e.g. a finished agent's worktree).
 
     :param window_id: Ghostty id of the session's window.
     :param directory: Directory the tab opens in (e.g. a worktree root).
     """
+    tty = controlling_tty()
+
+    if tty is None:
+        log("no tty for claude's terminal; status tab skipped")
+        return
+
     # Type nothing, so the tab shows the first-prompt `s` (tools/zsh/.aliases.sh).
     initial_input = ""
     outcome = run_osascript(
@@ -381,9 +390,14 @@ def open_status_tab(
                     return "window " & windowId & " gone; nothing opened"
                 end if
                 set targetWindow to item 1 of targetWindows
-                if (count of tabs of targetWindow) > 1 then
-                    return "window " & windowId & " already has a second tab; left alone"
-                end if
+                repeat with openTerminal in terminals of targetWindow
+                    -- Skip claude's own terminal, which reports the same directory.
+                    if tty of openTerminal is not item 4 of argv then
+                        if working directory of openTerminal is item 2 of argv then
+                            return "window " & windowId & " already has a terminal in " & (item 2 of argv) & "; left alone"
+                        end if
+                    end if
+                end repeat
                 -- Record what was in front around the new tab, so a window or Space jump shows in the log.
                 set frontBefore to (id of front window) & " (Ghostty frontmost: " & (frontmost as text) & ")"
                 set previousTab to selected tab of targetWindow
@@ -400,7 +414,7 @@ def open_status_tab(
             end tell
         end run
         """,
-        [window_id, directory, initial_input],
+        [window_id, directory, initial_input, tty],
         "open status tab",
     )
 
