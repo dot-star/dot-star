@@ -530,7 +530,9 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
     11. Does the message lay out two or more candidate versions of one change? It needs a 👯 **`[v]ersions`** row, per the versions rule below.
     12. Is this the second or later round of options for the same wording, name or idea? It needs a 🖼️ **`[r]eframe`** row, per the reframe rule below.
     13. Does the message offer two or more ways something could behave or look day to day? It needs a 🧪 **`[e]xperiments`** row, per the experiments rule below.
-- When a message hands the user a command to run themselves (a `! <command>` line, or a command paired with "run this"), offer 📎 **`[cb]`** to put it on the clipboard. Typing the command out by hand is the cost that offer removes, so the trigger is the user being the one who runs it: a command Claude already ran, or one quoted while explaining something, gets no row.
+- When a message hands the user a command to run themselves (a `! <command>` line, or a command paired with "run this"), offer 📎 **`[cb]`** to put it on the clipboard.
+  - Typing the command out by hand is the cost that offer removes, so the trigger is the user being the one who runs it.
+  - Skip the row for a command Claude already ran, or one quoted while explaining something.
   - **Default to `!` so Claude sees the output:** hand the command as `! <command>` for this session's prompt. Send it to a new terminal only when it can't run at that prompt: it reads the keyboard (a `read` prompt, a password, a full-screen program like `vim`) or never exits (`wf`).
     - Pre-answer a prompt whose only job is a check the user already did (`printf 'y\n' | bash <script>.sh` once its dry run was reviewed), so the command stays at this prompt.
   - **Pin every handed-over command to the checkout it targets:** a `!` command runs in the main checkout the session launched from, never in this session's worktree, and a new terminal opens wherever it opens. Write each command so it means the same thing from any directory: `git -C <absolute worktree path>`, absolute paths and full commit hashes, never a bare `HEAD`, a bare branch name or a relative path.

@@ -531,6 +531,8 @@
     12. Mirrors item 11: a rule standing alone outside this list gets applied only when remembered.
     13. Mirrors item 12: a rule standing alone outside this list gets applied only when remembered.
 -
+  -
+  -
   - A `!` command's output lands in the conversation, so Claude can verify the result (a deploy landed, a test passed) without the user pasting it back; a new terminal hides the run and turns the check into a round trip. A `!` command runs with no keyboard attached, so a `read` prompt, password ask or full-screen program gets nothing and silently skips or hangs, and a command that never exits would pin the session's prompt.
     - A confirmation prompt guarding a dry run exists only so a human reviews the dry run. Once the user has reviewed it in the conversation, the prompt has done its job, and answering it ahead of time keeps the run visible instead of exiling it to a terminal just to type one letter.
   - Claude runs its own commands inside the worktree, so a `HEAD` or relative path looks right from where Claude sits and resolves against a different checkout once the user runs it. A push built on `HEAD` from the main checkout sends local `main` to the PR branch, which empties the PR and makes GitHub auto-close it; reopening fails until the real commits are pushed back.
