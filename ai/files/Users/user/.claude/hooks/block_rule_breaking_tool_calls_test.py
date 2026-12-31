@@ -742,6 +742,18 @@ class HookContractTest(unittest.TestCase):
         )
         self.assertEqual(output, "")
 
+    def test_denies_shell_rule_break(self) -> None:
+        """Ensure the hook denies a command only the shell rules catch."""
+        output = self.run_hook(
+            payload={
+                "cwd": REPO,
+                "session_id": SESSION_ID,
+                "tool_input": {"command": "git log --oneline | head -20"},
+                "tool_name": "Bash",
+            }
+        )
+        self.assertEqual(json.loads(output)["hookSpecificOutput"]["permissionDecision"], "deny")
+
     def test_reminds_without_permission_decision(self) -> None:
         """Ensure the hook passes a leading-`cd` reminder as context alone, leaving any prompt in place."""
         output = self.run_hook(

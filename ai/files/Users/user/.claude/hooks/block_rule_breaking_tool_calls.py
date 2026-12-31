@@ -7,6 +7,9 @@ tested from strings); this script only reads the payload and, when a rule needs
 session history, the transcript. Bash calls get every rule; Write and Edit calls
 get the temp-path rule only.
 
+`block_rule_breaking_tool_calls_shell_rules.py` holds the rules that need no
+session history, only the Bash command itself.
+
 A Bash call that writes into a code file also gets the one-time code-style
 block `remind_style_guide.sh` gives a session's first Edit or Write, since that
 hook's matcher never sees a file written through Bash.
@@ -30,6 +33,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from block_rule_breaking_tool_calls_parse import parse_command
 from block_rule_breaking_tool_calls_rules import Decision
 from block_rule_breaking_tool_calls_rules import SessionContext
 from block_rule_breaking_tool_calls_rules import ToolCall
@@ -37,7 +41,9 @@ from block_rule_breaking_tool_calls_rules import decide_bash
 from block_rule_breaking_tool_calls_rules import decide_file_write
 from block_rule_breaking_tool_calls_rules import paths_filled_by_command
 from block_rule_breaking_tool_calls_rules import repo_name
+from block_rule_breaking_tool_calls_rules import strongest
 from block_rule_breaking_tool_calls_rules import touched_paths_from_tool_calls
+from block_rule_breaking_tool_calls_shell_rules import check_native_flag_pipes
 from record_pending_paths_when_commit_all_requested_rules import handed_over_paths_file
 from transcript_entries import entry_prompts
 
@@ -445,6 +451,22 @@ def build_output(decision: Decision) -> dict[str, Any]:
     }
 
 
+def decide_shell(command: str) -> list[Decision]:
+    """
+    Returns every verdict the shell rules reach for a Bash command.
+
+    :param command: Command as submitted by the Bash tool call.
+    :return: Verdicts, empty when none fires or the command can't be parsed.
+    """
+    parsed = parse_command(command=command)
+    if parsed is None:
+        return []
+
+    decisions: list[Decision] = []
+    decisions.extend(check_native_flag_pipes(parsed=parsed))
+    return decisions
+
+
 def decide(payload: dict[str, Any]) -> Decision | None:
     """
     Returns the verdict for one hook payload.
@@ -472,7 +494,12 @@ def decide(payload: dict[str, Any]) -> Decision | None:
             needs_transcript=needs_transcript,
             needs_branches=needs_branches,
         )
-        decision = decide_bash(command=command, context=context)
+        decisions = decide_shell(command=command)
+        session_decision = decide_bash(command=command, context=context)
+        if session_decision is not None:
+            decisions.append(session_decision)
+
+        decision = strongest(decisions=decisions)
         if decision is not None and decision.verdict == "deny":
             # Leave the code-style block for a write that runs, since it fires once per session.
             return decision

@@ -142,7 +142,7 @@
   - `gh api <endpoint> --jq '.content | @base64d'`, not `gh api <endpoint> --jq '.content' | base64 --decode`. jq's `@base64d` swallows the newlines GitHub wraps the payload in, so no un-wrapping stage is needed either.
   - `gh api <endpoint> --jq '<filter>'`, not `gh api <endpoint> | jq '<filter>'`. gh runs the same jq over the response.
   - `git log --oneline --max-count=20`, not `git log --oneline | head -20`. Only `--oneline` makes the two equivalent: `head` counts lines where `--max-count` counts commits.
-  - `block_pipe_over_native_flag.sh` denies the `gh api` and `git log` cases as a backstop. The preference is broader than what that hook checks, so apply it wherever a command already carries the flag.
+  - `block_rule_breaking_tool_calls.py` denies the `gh api` and `git log` cases as a backstop. The preference is broader than what that hook checks, so apply it wherever a command already carries the flag.
 - Keep a long-running command's progress visible: run it with `run_in_background` and no trailing `| tail` or `| head`, then read its output file partway through (or watch it with Monitor) to report how far it got.
   - Trim a long log after the run instead, by reading the finished output file with `tail`.
   - `block_trimmed_background_output.sh` denies a background command where any command in its `;`, `&&` or `||` chain ends in a `tail` or `head` stage, as a backstop.

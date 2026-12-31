@@ -185,10 +185,6 @@
             "type": "command"
           },
           {
-            "command": "${HOME}/.claude/hooks/block_pipe_over_native_flag.sh",
-            "type": "command"
-          },
-          {
             "command": "${HOME}/.claude/hooks/block_trimmed_background_output.sh",
             "type": "command"
           },
