@@ -68,6 +68,8 @@ Each subject must:
 
 Skip Draft and Pick when the user's reply already names a draft: a `c<N>`, `p<N>`, or `L<N>` reply (or its number-first form, `<N>c`) to a worktree menu picks the `[cN]` subject rendered under that menu's commit row. Take that subject verbatim and go straight to Commit; re-listing would ask a question they've answered. Only a bare `c` (or any other unnumbered commit request) gets the list below.
 
+Skip Draft and Pick too when the style guide fixes the whole subject (`Prune done todo`). Take that subject verbatim and go straight to Commit.
+
 - Render the top 5 drafts as a 💾 `[cN]` tree in chat, best-first, each row its token then its full subject (`├─ **`[c1]`** Reject uploads larger than 10 MB`).
   - Never render a token without its subject (`[c1] (commit with draft 1)`), or as a second list restating a numbered one.
 - Stop and wait for the user's reply.

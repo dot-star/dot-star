@@ -16,7 +16,7 @@
   - Past todo-tick subjects drifted across `Check off`, `Mark ... done` and `Tick`; naming the rivals lets a reviewer catch the drift by sight. `Mark off` was the first candidate, set aside for `Mark ... done`.
 - The commit that did the work already names it, and so does the `Mark <todo> done` tick; the later deletion is housekeeping, so its subject only has to say which kind of housekeeping it is.
   - The `commit` skill scores a self-contained, concrete subject highest, which ranks the version naming the todo above the plain one; showing the losing form catches that pull by sight.
-  - With the wording fixed there is nothing to choose between, so extra drafts only make the reader reject them. Stated here because the menu and the skill both read this guide before drafting.
+  - With the wording fixed there is nothing left to pick, so asking costs a reply and buys nothing. Asking for the sweep already authorized the deletion, and the commit stays local. Going first keeps the prune out of a series menu, where it shows as a `✅ K of M` row. Promote and land still wait for a pick.
 -
 -
   -
