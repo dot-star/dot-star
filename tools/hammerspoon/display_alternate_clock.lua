@@ -342,19 +342,7 @@ local function scheduleClockTick()
 end
 scheduleClockTick()
 
--- Watch for addition or removal of a monitor and update positioning.
-local current_screen_count = 0
-alternateClock.screenWatcher = hs.screen.watcher.new(function()
-    -- print(string.format('current screen count: %s', current_screen_count))
-    local screen_count = #hs.screen.allScreens()
-    -- print(string.format('number of screens now: %s', screen_count))
-    if screen_count ~= current_screen_count then
-        -- print('layout changed')
-        current_screen_count = screen_count
-        update_clock_position()
-    else
-        -- print('layout did not change')
-    end
-end):start()
+-- Re-place the clock on every screen change, since a new resolution or arrangement can move the corner while the number of screens stays the same.
+alternateClock.screenWatcher = hs.screen.watcher.new(update_clock_position):start()
 
 return alternateClock
