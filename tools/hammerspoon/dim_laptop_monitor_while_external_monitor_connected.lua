@@ -1,7 +1,8 @@
--- Turn the laptop screen off while an external monitor is connected, then restore its brightness once the monitor is gone.
--- Name one monitor to react to it alone, in an optional ~/.hammerspoon/dim_laptop_monitor_while_external_monitor_connected_config.lua:
+-- Turn the laptop screen off while the saved external monitor is connected, then restore its brightness once the monitor is gone.
+-- Save the first external monitor ever found, most likely the desk one, so a later one (a projector, a television) leaves the laptop screen on.
+-- Edit ~/.hammerspoon/dim_laptop_monitor_while_external_monitor_connected_config.lua to pick another, or leave the name out to react to every monitor:
 --   return {
---       external_monitor_name = 'Example Monitor',
+--       external_monitor_name = "Example Monitor",
 --   }
 
 local CONFIG_MODULE = 'dim_laptop_monitor_while_external_monitor_connected_config'
@@ -20,27 +21,50 @@ local LAPTOP_MONITOR_MIN_RESTORED_BRIGHTNESS = 1 - 2 / BRIGHTNESS_KEY_TAPS_TO_DA
 -- Hold the watcher and the timer in the table this module returns, which require() keeps, so garbage collection can't stop them.
 local laptopMonitorDimmer = {}
 
--- Return the monitor name the config sets, or nil without a config. Check that the file exists rather than catching require's error, so a broken config still reports.
-local function configuredMonitorName()
-    if package.searchpath(CONFIG_MODULE, package.path) == nil then
-        return nil
+-- Check that the config exists rather than catching require's error, so a broken config still reports and never gets overwritten.
+local function hasConfig()
+    return package.searchpath(CONFIG_MODULE, package.path) ~= nil
+end
+
+-- Write the config naming the monitor to react to from now on.
+local function saveExternalMonitor(screenName)
+    if screenName == '' then
+        print('new external monitor detected but not saved: it has no name')
+        return
     end
-    return require(CONFIG_MODULE).external_monitor_name
+
+    local configPath = hs.configdir .. '/' .. CONFIG_MODULE .. '.lua'
+    local file, openError = io.open(configPath, 'w')
+    if file == nil then
+        print(string.format('new external monitor detected but not saved: "%s" (%s)', screenName, openError))
+        return
+    end
+    file:write('return {\n')
+    file:write(string.format('    external_monitor_name = %q,\n', screenName))
+    file:write('}\n')
+    file:close()
+    print(string.format('new external monitor detected and saved: "%s"', screenName))
 end
 
 local function isLaptopMonitor(screenName)
     return screenName:match(LAPTOP_MONITOR_NAME_PATTERN) ~= nil
 end
 
-local function isExternalMonitor(screenName)
-    local monitorName = configuredMonitorName()
-    if isLaptopMonitor(screenName) then
-        return false
-    elseif monitorName == nil then
+-- Return whether this external monitor turns the laptop screen off, saving it when it's the first one found.
+local function isDimmingMonitor(screenName)
+    if not hasConfig() then
+        saveExternalMonitor(screenName)
         return true
-    else
-        return screenName == monitorName
     end
+
+    local savedName = require(CONFIG_MODULE).external_monitor_name
+    if savedName == nil then
+        return true
+    elseif savedName == screenName then
+        return true
+    end
+    print(string.format('unsaved external monitor detected: "%s" (saved: "%s")', screenName, savedName))
+    return false
 end
 
 local function turnOffLaptopMonitor()
@@ -92,19 +116,19 @@ end
 
 function laptopMonitorDimmer.update()
     local laptopScreenOn = false
-    local externalMonitorFound = false
+    local dimmingMonitorFound = false
     for _, screen in ipairs(hs.screen.allScreens()) do
         -- Treat a screen macOS gives no name as a blank one, so it can't stop the check with an error.
         local screenName = screen:name() or ''
         if isLaptopMonitor(screenName) then
             laptopScreenOn = screen:getBrightness() ~= 0.0
-        elseif isExternalMonitor(screenName) then
-            externalMonitorFound = true
+        elseif isDimmingMonitor(screenName) then
+            dimmingMonitorFound = true
         end
     end
-    print(string.format('laptop screen on: %s, external monitor found: %s', laptopScreenOn, externalMonitorFound))
+    print(string.format('laptop screen on: %s, dimming monitor found: %s', laptopScreenOn, dimmingMonitorFound))
 
-    if not externalMonitorFound then
+    if not dimmingMonitorFound then
         -- Cancel first, so an unplug inside the delay doesn't black out the only screen left.
         cancelPendingDim()
         restoreLaptopMonitor()

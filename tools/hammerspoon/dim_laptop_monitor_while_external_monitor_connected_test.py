@@ -5,7 +5,7 @@ Tests that the laptop screen goes dark only while the right external monitor is 
 Each test loads `dim_laptop_monitor_while_external_monitor_connected.lua` in a
 plain `lua` with `dim_laptop_monitor_while_external_monitor_connected_test_stub.lua`
 standing in for Hammerspoon, plus a temporary folder standing in for
-`~/.hammerspoon/`, where the optional config file lives.
+`~/.hammerspoon/`, where the config file naming the saved monitor lives.
 """
 
 import subprocess
@@ -17,11 +17,11 @@ HAMMERSPOON_DIR = Path(__file__).resolve().parent
 CONFIG_FILE_NAME = "dim_laptop_monitor_while_external_monitor_connected_config.lua"
 NAMED_MONITOR_CONFIG = "return { external_monitor_name = 'Named Monitor' }"
 
-# Load the stub before the dimmer, which reads `hs` as it loads, and mute the dimmer's own messages.
+# Load the stub before the dimmer, which reads `hs` as it loads, and send the dimmer's log to stderr, apart from what the steps report.
 LOAD_STEPS = [
     "package.path = arg[1] .. '/?.lua;' .. arg[2] .. '/?.lua'",
     "reportLine = print",
-    "print = function() end",
+    "print = function(line) io.stderr:write(line, '\\n') end",
     "require('dim_laptop_monitor_while_external_monitor_connected_test_stub')",
     "require('dim_laptop_monitor_while_external_monitor_connected')",
 ]
@@ -70,8 +70,8 @@ def brightness_after(
 class MonitorChoiceTest(unittest.TestCase):
     """Test which external monitors turn the laptop screen off."""
 
-    def test_any_monitor_dims_without_config(self) -> None:
-        """Ensure update turns the laptop screen off for any external monitor when no config exists."""
+    def test_first_monitor_dims(self) -> None:
+        """Ensure update turns the laptop screen off for the first external monitor when no config exists."""
         self.assertEqual(
             brightness_after(
                 config=None,
@@ -125,6 +125,62 @@ class MonitorChoiceTest(unittest.TestCase):
         result = run_dimmer(config="return {", steps=["attachMonitors({ 'Some Monitor' })"])
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(CONFIG_FILE_NAME, result.stderr)
+
+
+class SaveTest(unittest.TestCase):
+    """Test how the first external monitor found gets saved."""
+
+    def test_first_monitor_is_saved(self) -> None:
+        """Ensure update writes the monitor's exact name to the config when no config exists."""
+        result = run_dimmer(
+            config=None,
+            steps=[
+                "attachMonitors({ 'Some \"Quoted\" Monitor' })",
+                f"reportLine(dofile(arg[2] .. '/{CONFIG_FILE_NAME}').external_monitor_name)",
+            ],
+        )
+        self.assertEqual(result.stdout, 'Some "Quoted" Monitor\n', result.stderr)
+        self.assertIn('new external monitor detected and saved: "Some "Quoted" Monitor"', result.stderr)
+
+    def test_later_monitor_leaves_laptop_lit(self) -> None:
+        """Ensure update leaves the laptop screen on when a second monitor follows the saved one."""
+        self.assertEqual(
+            brightness_after(
+                config=None,
+                steps=[
+                    "attachMonitors({ 'First Monitor' })",
+                    "endDelay()",
+                    "attachMonitors({})",
+                    "attachMonitors({ 'Second Monitor' })",
+                    "endDelay()",
+                ],
+            ),
+            1,
+        )
+
+    def test_later_monitor_is_logged(self) -> None:
+        """Ensure update logs each unsaved monitor when others are attached beside the saved one."""
+        result = run_dimmer(
+            config=None,
+            steps=["attachMonitors({ 'First Monitor', 'Second Monitor', 'Third Monitor' })"],
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('unsaved external monitor detected: "Second Monitor" (saved: "First Monitor")', result.stderr)
+        self.assertIn('unsaved external monitor detected: "Third Monitor" (saved: "First Monitor")', result.stderr)
+
+    def test_unwritable_config_still_dims(self) -> None:
+        """Ensure update still turns the laptop screen off when the config can't be written."""
+        self.assertEqual(
+            brightness_after(
+                config=None,
+                steps=[
+                    "hs.configdir = '/nonexistent'",
+                    "attachMonitors({ 'Some Monitor' })",
+                    "endDelay()",
+                ],
+            ),
+            0,
+        )
 
 
 class RestoreTest(unittest.TestCase):

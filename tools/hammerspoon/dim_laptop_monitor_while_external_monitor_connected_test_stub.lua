@@ -29,6 +29,7 @@ local function newScreen(name)
 end
 
 hs = {
+    configdir = arg[2],
     screen = {
         allScreens = function()
             local screens = {}
