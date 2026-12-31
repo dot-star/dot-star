@@ -97,7 +97,7 @@ Count a question word as opening a question only when more words follow it: a ba
     ## <Verb-first title>
 
     - **Objective:** <what we're trying to get done and why>
-    - **Done when:** <how to tell it's finished>
+    - **Done when:** <how to tell it's finished, by outcome rather than by file or setting>
     - **Stands at:**
       - <one short bullet per fact>
     - **Next step:** <the first thing to do on resume>
@@ -114,6 +114,7 @@ Count a question word as opening a question only when more words follow it: a ba
     ```
 
     - Break a label drawn with a nested bullet onto nested bullets even when it holds one fact.
+    - Give every item that can change on its own (a file, key, setting or PR) its own bullet, never an inline list.
     - Start both dates on the same day. A re-bank moves `Last updated` and leaves `Created` alone.
     - Describe pending edits under `Stands at`: what they built, what's still wrong and that they'll need redoing.
     - Open `Next step` by asking me what's happened since, when this conversation doesn't say.
@@ -121,9 +122,13 @@ Count a question word as opening a question only when more words follow it: a ba
   - Give a session its own file instead when it holds a plan we worked out together (choices I made or research that's slow to redo): `private-resume-unfinished-session-<thing>.md` beside the shared one, `<thing>` naming the objective in a few words.
     - Count one next step as no plan, so it stays a shared entry.
     - Count advice you could write again from the objective as no plan, however many steps it lists, so it stays a note in the shared entry.
-    - Write the same entry, then a `## Plan` section holding the plan in full: its steps, the reasons behind them and what got ruled out.
-    - Open the section on `**Status:** agreed` or `**Status:** draft`, by whether I signed off on the plan.
-    - Show the filename and the plan in the draft, so I can send it to the shared file instead.
+    - Write the same entry without `Next step`, then a `## Design` section and a `## Steps` section.
+      - Hold in `## Design` what we're building, the reasons behind it and what got ruled out.
+        - Open it on `**Status:** agreed` or `**Status:** draft`, by whether I signed off on the plan. Add nothing after that word.
+      - Hold in `## Steps` every step as a checkbox (`- [ ] <Verb-first step>`), grouped by repo when the work spans several.
+        - Track progress only there: leave out of `Stands at` anything a box already shows.
+        - Read the first unticked box as the next step wherever a rule here names `Next step`.
+    - Show the filename, design and steps in the draft, so I can send it to the shared file instead.
     - Create the file beside the shared one's real path (`readlink -f`), then link it into `~/.dot-star/ai/contexts/` under the same name.
   - Show two readings of what I'm after, numbered `1` and `2`, likeliest first. Give each its own title, objective, done when and next step, then show the remaining labels once beneath both.
     - Make the readings differ in the goal itself (the literal ask against the larger aim behind it), never only in wording.
@@ -138,6 +143,8 @@ Count a question word as opening a question only when more words follow it: a ba
     - On `n`, write nothing and ask what I'm after.
     - On a correction, redraft and ask again.
   - Update the existing entry when this session resumed one or an entry matches its title and objective, never a second copy. Ask me when the match is unclear.
+    - Edit only the lines whose facts changed: tick a box, add a line or delete one that's no longer true. Never reword a line that still holds.
+    - Move a file still holding a `## Plan` section to `## Design` and `## Steps` first, as its own commit (`Clean up <thing> plan into design and steps`).
   - Read `git status --porcelain` for the pending edits and leave the worktree, branch and edits exactly as they are.
     - Warn me in one line above the question when those edits would be slow to redo, so I can commit them first.
   - Edit the file at its real path (`readlink -f`), touching only this session's entry, since other sessions bank into the same file.

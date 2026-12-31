@@ -114,6 +114,7 @@ A lone word can't be asking about a token, since it names none.
     ```
 
     - A new fact then diffs as one added line.
+    - Swapping one item then touches one short line instead of the whole sentence around it.
     - Entries can outlive the year, so the dates carry it.
     - A file list means nothing once the worktree is gone; what the edits taught still saves the next session from the same problem.
     - A step written as if nothing happened sends the next session over ground already covered.
@@ -121,8 +122,12 @@ A lone word can't be asking about a token, since it names none.
   - A plan sits in no commit, so it goes for good with the transcript. In the shared file it would bury the short entries around it.
     -
     - Generic steps saved as a plan get followed in order on resume, when the first move should be asking what has changed since.
-    - A plan cut down to its steps gets its rejected paths retried.
-    - An unlabeled draft reads as a decision and gets followed as one.
+    - The two change at different speeds: a design moves only when a decision does, where steps move every session. Mixed in one section, finished work gets recorded by rewording the plan.
+      - A plan cut down to its steps gets its rejected paths retried.
+        - An unlabeled draft reads as a decision and gets followed as one. A note after the word goes stale and needs rewording at the next re-bank.
+      - Finishing a step then diffs as one ticked box.
+        - A fact kept in two places costs two edits each time it changes and lets the copies drift apart.
+        - A separate `Next step` line would need rewriting each time a box gets ticked.
     -
     - The session-start check flags a personal doc that has no link.
   - The session guesses its own objective, and a wrong guess is easier to spot beside a second one than alone.
@@ -138,6 +143,8 @@ A lone word can't be asking about a token, since it names none.
     -
     -
   - Two entries for one objective drift apart and both read as open.
+    - Redrafting the whole entry on each re-bank buries the news under rewording.
+    - The one big reshaping diff stays apart from the update, so the update shows only its news.
   - Banking is a pause, so it never decides what happens to pending work.
     - The entry keeps a description of the edits, never the edits themselves.
   -
