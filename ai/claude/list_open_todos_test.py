@@ -83,8 +83,10 @@ Never lose an upload
 Areas: what's left outside the goals (--all lists every todo)
   Keep the code tidy (1)
     5. P2 S4  root                    Rename the deploy script
+
   Look sharp (2)
     6. P2 S4  web                     Trim the footer
+    7. P3 S5  root                    Add a dark theme
 
 1 more open with no priority label
 Unknown goal "sped" on: Trim the footer
@@ -152,6 +154,24 @@ class ListOpenTodosTest(unittest.TestCase):
         with open(full_path, mode="w", encoding="utf-8") as fixture_file:
             fixture_file.write(text)
 
+    def write_numbered_todos(
+        self,
+        count: int,
+        priority: int,
+    ) -> None:
+        """
+        Replaces the root todo file with numbered todos, all in one area.
+
+        :param count: How many to write.
+        :param priority: Priority each one carries (e.g. 3 for P3).
+        """
+        lines = ["# Todo", ""]
+        for number in range(1, count + 1):
+            lines.append(f"- [ ] Sweep room {number}")
+            lines.append(f"  P{priority}")
+            lines.append("  S3")
+        self.write(path="host/todo.md", text="\n".join(lines) + "\n")
+
     def list_todos(
         self,
         directory: str,
@@ -174,14 +194,31 @@ class ListOpenTodosTest(unittest.TestCase):
         """Ensure list_open_todos lists urgent todos, then goals in file order, then what's left per area."""
         self.assertEqual(self.list_todos(directory=self.host, options=[]), EXPECTED_LISTING)
 
+    def test_long_area_ends_on_hidden_count(self) -> None:
+        """Ensure list_open_todos cuts a long area short and counts the rest when --all is absent."""
+        self.write_numbered_todos(count=12, priority=3)
+        output = self.list_todos(directory=self.host, options=[])
+        self.assertIn("  Keep the code tidy (12)\n", output)
+        self.assertIn("Sweep room 10\n       (2 more)\n\n  Look sharp (1)\n", output)
+        self.assertNotIn("Sweep room 11", output)
+
+    def test_full_area_has_no_hidden_count(self) -> None:
+        """Ensure list_open_todos leaves the hidden count off when an area's todos all fit."""
+        self.write_numbered_todos(count=10, priority=3)
+        output = self.list_todos(directory=self.host, options=[])
+        self.assertIn("Sweep room 10\n\n  Look sharp (1)\n", output)
+
+    def test_long_area_keeps_due_soon_todos(self) -> None:
+        """Ensure list_open_todos shows every todo due soon when its area runs long."""
+        self.write_numbered_todos(count=12, priority=2)
+        output = self.list_todos(directory=self.host, options=[])
+        self.assertIn("Sweep room 12\n\n  Look sharp (1)\n", output)
+
     def test_all_expands_areas(self) -> None:
-        """Ensure list_open_todos lists an area's low-priority todos when --all is passed."""
+        """Ensure list_open_todos lists every todo in a long area when --all is passed."""
+        self.write_numbered_todos(count=12, priority=3)
         output = self.list_todos(directory=self.host, options=["--all"])
-        self.assertIn(
-            "  Look sharp (2)\n    6. P2 S4  web                     Trim the footer\n"
-            "    7. P3 S5  root                    Add a dark theme",
-            output,
-        )
+        self.assertIn("Sweep room 12\n\n  Look sharp (1)\n", output)
 
     def test_unowned_file_counts_as_no_area(self) -> None:
         """Ensure list_open_todos still shows a todo when no area owns its file."""

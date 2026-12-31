@@ -17,7 +17,7 @@ its file. A repo with no objectives file gets one flat list.
 Usage:
     list_open_todos.py [--all] [<directory>]
 
-    --all lists every entry left in the areas, not only those at P2 or better.
+    --all lists every entry left in the areas, not only the first few of each.
 
 Example:
     list_open_todos.py ~/Projects/foo
@@ -44,6 +44,9 @@ URGENT_PRIORITY = 1
 
 # Show an entry outside every goal once it's due soon, so a count never hides it.
 DUE_SOON_PRIORITY = 2
+
+# Show enough of each area to pick from without letting a long one crowd out the rest.
+AREA_ROWS = 10
 
 # Fit a row on one line of a wide terminal.
 HEAD_CHARS = 80
@@ -88,10 +91,11 @@ class Todo:
 
 @dataclass
 class Group:
-    """One titled run of rows."""
+    """One titled run of rows, and how many more it leaves out."""
 
     title: str
     todos: list[Todo]
+    hidden_count: int
 
 
 def load_hook() -> ModuleType:
@@ -277,13 +281,13 @@ def group_goals(
     :param goals: Ranked goals by slug, from `parse_objectives`.
     :return: The urgent group, then one per goal; and the todos in neither.
     """
-    urgent = Group(title="Urgent", todos=[])
+    urgent = Group(title="Urgent", todos=[], hidden_count=0)
     group_by_slug: dict[str, Group] = {}
     for slug, goal in goals.items():
         title = goal.name
         if goal.done_when:
             title += f" (done when {goal.done_when})"
-        group_by_slug[slug] = Group(title=title, todos=[])
+        group_by_slug[slug] = Group(title=title, todos=[], hidden_count=0)
     rest: list[Todo] = []
     for todo in todos:
         if todo.priority <= URGENT_PRIORITY:
@@ -305,7 +309,8 @@ def group_areas(
 
     :param todos: Todos no goal lists, already sorted.
     :param areas: Areas by slug, from `parse_objectives`.
-    :param show_all: True shows every todo, not only those due soon.
+    :param show_all: True shows every todo; False shows each area's first
+        `AREA_ROWS`, plus any others due soon.
     :return: One group per area holding any, then those with no known area.
     """
     members_by_slug: dict[str, list[Todo]] = {}
@@ -326,9 +331,17 @@ def group_areas(
         for todo in members:
             if show_all:
                 shown.append(todo)
+            elif len(shown) < AREA_ROWS:
+                shown.append(todo)
             elif todo.priority <= DUE_SOON_PRIORITY:
                 shown.append(todo)
-        groups.append(Group(title=f"{name} ({len(members):,})", todos=shown))
+        groups.append(
+            Group(
+                title=f"{name} ({len(members):,})",
+                todos=shown,
+                hidden_count=len(members) - len(shown),
+            )
+        )
     return groups
 
 
@@ -356,12 +369,12 @@ def render(
     areas: Iterable[Group],
 ) -> str:
     """
-    Renders the groups as numbered rows, then the areas packed beneath one heading.
+    Renders the groups as numbered rows, then the areas beneath one heading.
 
     Rows number straight through, so one number names one row.
 
     :param groups: Groups in display order. Empty ones are left out.
-    :param areas: Area groups; one with no rows still shows its count.
+    :param areas: Area groups; one that leaves rows out ends on how many.
     :return: The list as text.
     """
     lines: list[str] = []
@@ -375,10 +388,14 @@ def render(
             lines.append(render_row(todo=todo, number=number))
     area_lines: list[str] = []
     for area in areas:
+        if area_lines:
+            area_lines.append("")
         area_lines.append(f"  {area.title}")
         for todo in area.todos:
             number += 1
             area_lines.append(render_row(todo=todo, number=number))
+        if area.hidden_count > 0:
+            area_lines.append(f"       ({area.hidden_count:,} more)")
     if area_lines:
         lines.extend(["", "Areas: what's left outside the goals (--all lists every todo)", *area_lines])
     return "\n".join(lines).strip("\n")
@@ -427,7 +444,7 @@ def main() -> None:
     todos, unlabeled_count = read_todos(paths=paths, root=root, areas=areas)
     warnings: list[str] = []
     if objectives is None:
-        print(render(groups=[Group(title="Open todos", todos=todos)], areas=[]))
+        print(render(groups=[Group(title="Open todos", todos=todos, hidden_count=0)], areas=[]))
     else:
         goal_groups, rest = group_goals(todos=todos, goals=objectives.goals)
         area_groups = group_areas(todos=rest, areas=areas, show_all=arguments.show_all)
