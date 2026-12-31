@@ -60,7 +60,7 @@ Count a question word as opening a question only when more words follow it: a ba
 - `tell` means "deliver it to that session yourself": send whatever the last message set up for another Claude session (a brief, a handoff, a launch command, a reply to relay) with `SendMessage`, instead of handing it to me to paste.
   - Send to the session the last message named. With none named, run `ListAgents` and pick the live session in the repo the work belongs to; ask whenever more than one is live there.
   - Resolve a session id (or id prefix) to its name before sending, since `ListAgents` lists names, never ids:
-    - Run `~/.claude/hooks/resolve_session_id_to_name.sh <id>` and send to the name it prints.
+    - Run `~/.claude/hooks/resolve_session_to_name.sh <id>` and send to the name it prints.
     - Call it unreachable only after that lookup comes up empty.
   - Send the brief's full text, never a summary, with `notify_when_idle: true` so the result comes back here.
   - Never hand over work this session was blocked from; route it back to me instead.

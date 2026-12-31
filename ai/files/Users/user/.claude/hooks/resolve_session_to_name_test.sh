@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Tests for resolve_session_id_to_name.sh.
+# Tests for resolve_session_to_name.sh.
 # Points HOME at fixture registry files and asserts what the resolver prints
 # and whether it exits cleanly for each id it is handed.
 #
-# Run: bash ai/files/Users/user/.claude/hooks/resolve_session_id_to_name_test.sh
+# Run: bash ai/files/Users/user/.claude/hooks/resolve_session_to_name_test.sh
 
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-RESOLVER="${SCRIPT_DIR}/resolve_session_id_to_name.sh"
+RESOLVER="${SCRIPT_DIR}/resolve_session_to_name.sh"
 
 # Stop when the resolver is missing, since every failure case would pass.
 if [[ ! -x "${RESOLVER}" ]]; then

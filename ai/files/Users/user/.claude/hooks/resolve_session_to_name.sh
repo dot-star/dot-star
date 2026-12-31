@@ -5,7 +5,7 @@
 # address it: ListAgents lists sessions by name, never by id.
 #
 # Usage:
-#   resolve_session_id_to_name.sh 1234567
+#   resolve_session_to_name.sh 1234567
 #
 # Exits nonzero with a reason on stderr:
 #   1 - Report bad usage.
@@ -21,9 +21,9 @@ if [[ "$#" -ne 1 ]]; then
 fi
 
 # Lowercase with tr: macOS ships bash 3.2, which lacks ${var,,}.
-prefix="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+reference="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
 
-if [[ -z "${prefix}" ]]; then
+if [[ -z "${reference}" ]]; then
     echo "Empty session id" >&2
     exit 1
 fi
@@ -46,7 +46,7 @@ for registry in "${HOME}/.claude/sessions/"*".json"; do
             "${registry}"
     )
 
-    if [[ "${session_id}" != "${prefix}"* ]]; then
+    if [[ "${session_id}" != "${reference}"* ]]; then
         continue
     elif ! kill -0 "${pid}" 2>/dev/null; then
         continue
@@ -57,10 +57,10 @@ for registry in "${HOME}/.claude/sessions/"*".json"; do
 done
 
 if [[ "${#matches[@]}" -eq 0 ]]; then
-    echo "No live session id starts with \"${prefix}\"" >&2
+    echo "No live session id starts with \"${reference}\"" >&2
     exit 2
 elif [[ "${#matches[@]}" -gt 1 ]]; then
-    echo "Several live session ids start with \"${prefix}\"; give more of the id:" >&2
+    echo "Several live session ids start with \"${reference}\"; give more of the id:" >&2
     for index in "${!matches[@]}"; do
         echo "- \"${names[${index}]}\" (${matches[${index}]})" >&2
     done

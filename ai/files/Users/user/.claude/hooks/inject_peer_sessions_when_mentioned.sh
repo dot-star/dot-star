@@ -23,7 +23,7 @@ source "${script_dir}/claude_session_dir.inc.sh"
 )
 
 # Echo one line per id-shaped prompt token that names a live session, or the resolver's reason when it can't pick one.
-resolve_session_ids_in_prompt() {
+resolve_sessions_in_prompt() {
     local lowered
     local token
     local resolution
@@ -38,7 +38,7 @@ resolve_session_ids_in_prompt() {
             continue
         fi
 
-        if resolution="$("${script_dir}/resolve_session_id_to_name.sh" "${token}" 2>&1)"; then
+        if resolution="$("${script_dir}/resolve_session_to_name.sh" "${token}" 2>&1)"; then
             exit_code=0
         else
             exit_code="$?"
@@ -58,10 +58,10 @@ resolve_session_ids_in_prompt() {
 # Return success when the prompt points at a session other than this one.
 mentions_peer_session() {
     local prompt="$1"
-    local session_id_resolutions="$2"
+    local session_resolutions="$2"
     local lowered
 
-    if [[ -n "${session_id_resolutions}" ]]; then
+    if [[ -n "${session_resolutions}" ]]; then
         return 0
     fi
 
@@ -106,9 +106,9 @@ names_live_session() {
     return 1
 }
 
-session_id_resolutions="$(resolve_session_ids_in_prompt "${prompt}")"
+session_resolutions="$(resolve_sessions_in_prompt "${prompt}")"
 
-if ! mentions_peer_session "${prompt}" "${session_id_resolutions}"; then
+if ! mentions_peer_session "${prompt}" "${session_resolutions}"; then
     exit 0
 fi
 
@@ -181,9 +181,9 @@ else
     context+="${rows}"
 fi
 
-if [[ -n "${session_id_resolutions}" ]]; then
+if [[ -n "${session_resolutions}" ]]; then
     context+=$'\nSession ids in the prompt:'
-    context+=$'\n'"${session_id_resolutions}"
+    context+=$'\n'"${session_resolutions}"
 fi
 
 if [[ -n "${problems}" ]]; then
