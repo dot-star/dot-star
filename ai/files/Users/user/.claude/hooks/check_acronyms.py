@@ -41,6 +41,7 @@ WHITELIST = {
     "AM",
     "API",
     "AWS",
+    "BMI",
     "BMP",
     "BSD",
     "CD",
