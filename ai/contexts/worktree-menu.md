@@ -63,7 +63,7 @@ Loaded on demand: the Output section of `~/.claude/CLAUDE.md` points here before
     - Hang each commit's tree off its own label row under the commit row, with that commit's drafts nested one level deeper. A flat run of six drafts under one row reads as six candidates for a single commit, however the numbers split.
       - Name the commit in its label:
         - What it holds.
-        - Outside a series, the repo or worktree.
+        - Outside a series, the repo's directory name (`notes-repo`, never `the personal repo`) or the worktree's name.
         - In a series, whether it's staged or unstaged and its `cN` to view it.
       - Nest with a `│` + 1 U+3000 continuation under every label row but the last, and 1 U+3000 + 1 regular space under the last, so each draft glyph lands under its label's first letter.
     - Number the drafts globally unique across the message (`[c1]`-`[c3]` for the first commit, `[c4]`-`[c6]` for the second), so a single `c<N>` names one draft of one commit.

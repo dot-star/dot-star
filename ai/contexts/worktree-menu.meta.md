@@ -63,7 +63,7 @@
     -
       -
         -
-        -
+        - A described repo leaves the reader approving a commit without knowing where it lands.
         - The label has to say how to see each commit's diff, since only the first one is in the index: `cN` shows commit N's diff, staged or not.
       -
     -
