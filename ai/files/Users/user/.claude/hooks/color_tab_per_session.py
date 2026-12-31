@@ -86,7 +86,7 @@ HUE_CANDIDATES = 24
 # Wash the tab background at this saturation and value: dark enough to keep
 # light text readable, saturated enough to read as a color rather than as gray.
 TINT_SATURATION = 0.55
-TINT_VALUE = 0.15
+TINT_VALUE = 0.30
 
 # Paint the status bar brighter than the tab, since it covers one row rather
 # than the whole window.
