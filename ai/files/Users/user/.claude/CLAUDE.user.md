@@ -616,6 +616,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - 🔍 active exploration / reading / searching (before the answer is in hand): `🔍 Grepping for callers of `do_thing` across the repo.`
   - 🕵 finding / result / "turns out" (after the search lands): `🕵 Found it. The cause is in script.py:42.`
   - 🛠️ action / intent ("Let me...", "I'll..."): `🛠️ Let me work from a worktree.`
+  - ✋ hands off (a live test that typing, clicking or tab switching would spoil; its own line before the test starts, naming what to leave alone and until when): `✋ Hands off the keyboard and mouse until I reply: I'm watching which tab stays selected.`
   - 🛬 land / ship / merge: `🛬 Landing branch foo into local master.`
   - 📦 fold / squash into an existing commit: `📦 Folding this into the reverse-lookup commit.`
   - 👉 question to user / need clarification: `👉 Should this also rebase, or just fast-forward?` Fires only when the sentence asks for a reply. An acknowledgment opener (`Good catch.` → 🧠, `Got it.` → 💡) and an action opener (`Let me check...`, `I'll...` → 🛠️) are never 👉, even when a tool call follows; never collapse a `🧠 Good catch. 🛠️ Let me check...` pair under one 👉.

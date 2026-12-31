@@ -616,6 +616,7 @@
   -
   -
   -
+  - A hands-off request tucked behind a 🛠️ line reads as narration, so the user keeps typing and spoils the test. A raised palm says stop at a glance, before the sentence is read.
   -
   -
   -
