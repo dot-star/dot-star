@@ -373,6 +373,10 @@
     - Seeing every option at once shows the spread and the outliers, but neighbors color the judgment.
     - Judging one option alone, where it will actually sit, is how the final call gets made; the rounds keep a yes from being a commitment until the field narrows.
     -
+    - The script already knows the answer when the last round ends, so having the user carry it back to the chat adds a step that decides nothing.
+      -
+      - A finished background command wakes the session on its own, where a file alone sits unread until the next prompt. A leftover file from an earlier run would end the wait at once with the old winner.
+      - Finishing the rounds is the decision, so asking again brings back the round trip this removes.
     -
     -
   -

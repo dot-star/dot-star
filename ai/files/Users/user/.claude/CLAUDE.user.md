@@ -373,6 +373,10 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
     - Write a lineup script that draws every option under its number, stacked, for comparing the range side by side.
     - Write an elimination-round script that shows one option at a time in its real context (the real output around it), asks yes or no and repeats rounds over the kept options until one is left.
     - Hand each over as `wf <script>` so each edit redraws it and let the user reply with the winner's number.
+    - Have the elimination-round script tell this session the winner, so the user never has to type it.
+      - End the script by writing the winner's number and name to a `<name>_winner` file in the session tmp dir.
+      - Delete any old `<name>_winner` file, then wait for the new one with `run_in_background` (`until [[ -s <file> ]]; do sleep 1; done; cat <file>`) before handing the script over.
+      - Treat the winner that comes back as the user's pick and carry on with it.
     - Let chat samples ride along as a quick look, never in place of the script.
     - Keep these options out of `AskUserQuestion` entirely.
   - Describing the difference in words and expecting the user to mentally render it forces a wasted round-trip.
