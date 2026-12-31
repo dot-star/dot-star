@@ -21,8 +21,8 @@ Skipped, so a tab always has something to review:
 
   - An agent without its own worktree.
   - A worktree with no uncommitted changes and no commits of its own.
-  - A worktree some tab of the window already sits in, since an agent stops once
-    per resume.
+  - A worktree another terminal of the window already sits in, since an agent
+    stops once per resume.
 
 Ghostty only: other emulators lack the scripting to open a tab. A failure must
 never break Claude, so each fails soft and is recorded to the log it shares with
@@ -50,16 +50,20 @@ from terminal_tty import controlling_tty
 OPEN_TABS_SCRIPT = """
 on run argv
     set windowId to item 1 of argv
+    set claudeTty to item 2 of argv
     set openedCount to 0
     tell application "Ghostty"
         set targetWindow to item 1 of (every window whose id is windowId)
         set previousTab to selected tab of targetWindow
-        repeat with worktreeDir in rest of argv
+        repeat with worktreeDir in items 3 thru -1 of argv
             set worktreePath to worktreeDir as text
             set alreadyOpen to false
             repeat with openTerminal in terminals of targetWindow
-                if working directory of openTerminal is worktreePath then
-                    set alreadyOpen to true
+                -- Skip claude's own terminal, which reports whichever worktree the session last named.
+                if tty of openTerminal is not claudeTty then
+                    if working directory of openTerminal is worktreePath then
+                        set alreadyOpen to true
+                    end if
                 end if
             end repeat
             if not alreadyOpen then
@@ -204,7 +208,7 @@ def open_tabs(worktrees: list[str]) -> bool:
 
     outcome = run_osascript(
         script=OPEN_TABS_SCRIPT,
-        args=[window_id, *worktrees],
+        args=[window_id, tty, *worktrees],
         action="open agent worktree tabs",
     )
 

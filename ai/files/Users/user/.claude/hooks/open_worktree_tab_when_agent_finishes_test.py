@@ -23,6 +23,7 @@ from open_worktree_tab_when_agent_finishes import has_work_to_review
 from open_worktree_tab_when_agent_finishes import queue_file
 
 SESSION_ID = "12345678-90ab-cdef-1234-567890abcdef"
+SESSION_TTY = "/dev/ttys003"
 SESSION_WINDOW = "tab-group-1234"
 OTHER_WINDOW = "tab-group-5678"
 
@@ -104,7 +105,7 @@ class HasWorkToReviewTest(WorktreeTestCase):
 
 
 @patch.dict(os.environ, {"TERM_PROGRAM": "ghostty"})
-@patch.object(open_worktree_tab_when_agent_finishes, "controlling_tty", return_value="/dev/ttys003")
+@patch.object(open_worktree_tab_when_agent_finishes, "controlling_tty", return_value=SESSION_TTY)
 @patch.object(open_worktree_tab_when_agent_finishes, "ghostty_window_for_tty", return_value=SESSION_WINDOW)
 @patch.object(open_worktree_tab_when_agent_finishes, "front_window_id")
 @patch.object(open_worktree_tab_when_agent_finishes, "run_osascript", return_value="opened 1")
@@ -150,7 +151,7 @@ class MainTest(WorktreeTestCase):
         self.run_hook(event_name="SubagentStop", metadata={"worktreePath": str(self.worktree)})
         self.assertEqual(
             mock_run_osascript.call_args.kwargs["args"],
-            [SESSION_WINDOW, str(self.worktree)],
+            [SESSION_WINDOW, SESSION_TTY, str(self.worktree)],
         )
         self.assertEqual(queue_file(session_id=SESSION_ID).read_text(), "")
 
@@ -169,7 +170,7 @@ class MainTest(WorktreeTestCase):
         self.run_hook(event_name="UserPromptSubmit", metadata={})
         self.assertEqual(
             mock_run_osascript.call_args.kwargs["args"],
-            [SESSION_WINDOW, str(self.worktree)],
+            [SESSION_WINDOW, SESSION_TTY, str(self.worktree)],
         )
 
     def test_holds_a_worktree_once(
