@@ -54,12 +54,14 @@ pretty_cat() {
     if [[ ! -t 1 ]]; then
         command cat "${@}"
     elif can_render_markdown "${@}"; then
-        # Page only what overflows the screen, the way bat does; glow's own pager opens for short files too.
-        # Pin the width to the terminal; glow otherwise wraps at its own narrower default.
+        # Page only what overflows the screen, the way bat does.
+        # Pin the width; glow otherwise wraps at its own default.
+        # Close off stdin; glow otherwise reads it over the file.
         PAGER="less --RAW-CONTROL-CHARS --quit-if-one-screen" glow \
             --pager \
             --width="$(tput cols)" \
-            "${1}"
+            "${1}" \
+            <"/dev/null"
     elif [[ -n "${bat_cmd}" ]]; then
         "${bat_cmd}" --style=plain "${@}"
     else

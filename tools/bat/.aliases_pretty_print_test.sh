@@ -26,6 +26,9 @@ chmod +x "${work_dir}/bin/bat"
 cat >"${work_dir}/bin/glow" <<'EOF'
 #!/usr/bin/env bash
 echo "PAGER=${PAGER} glow ${*}"
+if read -r -t 1 line; then
+    echo "glow read stdin: ${line}"
+fi
 EOF
 chmod +x "${work_dir}/bin/glow"
 cat >"${work_dir}/bin/tput" <<'EOF'
@@ -128,6 +131,7 @@ for shell in "${shells[@]}"; do
     check "${shell}" "run_in_pipe" "pretty_cat a.txt" $'one\ntwo\nthree'
 
     check "${shell}" "run_in_tty" "pretty_cat c.md" "PAGER=less --RAW-CONTROL-CHARS --quit-if-one-screen glow --pager --width=100 c.md"
+    check "${shell}" "run_in_tty" "echo x | pretty_cat c.md" "PAGER=less --RAW-CONTROL-CHARS --quit-if-one-screen glow --pager --width=100 c.md"
     check "${shell}" "run_in_tty" "pretty_cat -n c.md" "bat --style=plain -n c.md"
     check "${shell}" "run_in_tty" "pretty_cat a.txt c.md" "bat --style=plain a.txt c.md"
     check "${shell}" "run_in_pipe" "pretty_cat c.md" "# six"
