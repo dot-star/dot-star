@@ -61,8 +61,8 @@ SHOWN_ENTRIES = 3
 # Cap each head: older entries pack their whole detail into the head line.
 HEAD_CHARS = 100
 
-# Sort an entry with no severity label after every labeled one.
-UNLABELED_SEVERITY = 9
+# Sort an entry missing a label after every labeled one on that scale.
+UNLABELED = 9
 
 HEAD_PATTERN = re.compile(r"^- (\[[ x]\] )?(.+)$")
 LABEL_PATTERN = re.compile(r"^\s+([PS])([0-5])\s*$")
@@ -73,7 +73,7 @@ MAP_ROW_PATTERN = re.compile(r"^\|\s*`([^`]+)`.*\|\s*`([^`]+)`\s*\|\s*$")
 
 @dataclass
 class Entry:
-    """One open, labeled todo entry."""
+    """One open todo entry; a scale it carries no label for reads `UNLABELED`."""
 
     head: str
     priority: int
@@ -124,16 +124,16 @@ def scope_todo_text(
     return "\n".join(scoped_lines)
 
 
-def parse_entries(
+def parse_open_entries(
     path: str,
     text: str,
 ) -> list[Entry]:
     """
-    Parses the open, priority-labeled entries out of one todo file.
+    Parses every open entry out of one todo file, labeled or not.
 
     :param path: Path to report for each entry.
     :param text: The todo file's contents.
-    :return: Entries whose head isn't checked off and that carry a `P#` line.
+    :return: Entries whose head isn't checked off, in file order.
     """
     entries: list[Entry] = []
     head = ""
@@ -142,14 +142,14 @@ def parse_entries(
     labels: dict[str, int] = {}
 
     def close_entry() -> None:
-        if not is_open or "P" not in labels:
+        if not is_open:
             return
         else:
             entries.append(
                 Entry(
                     head=head,
-                    priority=labels["P"],
-                    severity=labels.get("S", UNLABELED_SEVERITY),
+                    priority=labels.get("P", UNLABELED),
+                    severity=labels.get("S", UNLABELED),
                     path=path,
                     line=head_line,
                 )
@@ -172,6 +172,25 @@ def parse_entries(
             is_open = False
             labels = {}
     close_entry()
+    return entries
+
+
+def parse_entries(
+    path: str,
+    text: str,
+) -> list[Entry]:
+    """
+    Parses the open, priority-labeled entries out of one todo file.
+
+    :param path: Path to report for each entry.
+    :param text: The todo file's contents.
+    :return: Entries whose head isn't checked off and that carry a `P#` line.
+    """
+    entries: list[Entry] = []
+    for entry in parse_open_entries(path=path, text=text):
+        if entry.priority == UNLABELED:
+            continue
+        entries.append(entry)
     return entries
 
 
@@ -342,7 +361,7 @@ def build_context(
         )
         for entry in due[:SHOWN_ENTRIES]:
             relative = os.path.relpath(entry.path, base_dir)
-            severity = "" if entry.severity == UNLABELED_SEVERITY else f" S{entry.severity}"
+            severity = "" if entry.severity == UNLABELED else f" S{entry.severity}"
             lines.append(f"- P{entry.priority}{severity}: {shorten(entry.head)} ({relative}:{entry.line})")
         closing_lines.append(f"📋 {count} open {noun} at P{MAX_PRIORITY} or better; say `todo` to see them.")
     if sweepable:
