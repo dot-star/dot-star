@@ -111,7 +111,6 @@ alias_docker() {
 
 alias attach="docker attach"
 alias dc="alias_docker"
-alias doc="alias_docker"
 alias docker="alias_docker"
 alias img="clear; docker images; echo; docker ps -a"
 alias pause="docker pause"
