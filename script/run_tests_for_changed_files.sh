@@ -162,10 +162,17 @@ export log_dir
 # Run up to one suite per CPU at once through xargs rather than `&` jobs,
 # which bash starts with SIGINT ignored, so a suite that tests Ctrl+C sees it.
 max_jobs="$(getconf _NPROCESSORS_ONLN)"
+
+# Yield the CPU to interactive work, so a shell opened mid-commit still starts fast.
+low_priority=()
+if command -v taskpolicy >/dev/null; then
+    low_priority=(taskpolicy -c "utility")
+fi
+
 for ((index = 0; index < ${#selected_suites[@]}; index++)); do
     printf '%s\0%s\0' "${index}" "${selected_suites[index]}"
 done |
-    xargs \
+    ${low_priority[@]+"${low_priority[@]}"} xargs \
         -0 \
         -n 2 \
         -r \
