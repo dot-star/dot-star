@@ -3933,6 +3933,22 @@ local function handlePageDotsMouse(
     end
 end
 
+-- Give `pair` the canvases its dots draw on.
+function SESSION_DOT.createCanvases(pair)
+    pair.dots = newPageDots()
+    pair.dotsMotion = newPageDotsMotion()
+    pair.dotsHover = newPageDotsHover()
+    pair.objectiveBubble = newObjectiveBubble()
+    pair.countdown = COUNTDOWN.new()
+    pair.focusArrow = BAND.newFocusArrow()
+    pair.dots:canvasMouseEvents(true, true, true, true)
+
+    -- Map the pointer back to full-size coordinates, since the canvas reports it in its own shrunken ones.
+    pair.dots:mouseCallback(function(_, message, _, x, y)
+        handlePageDotsMouse(pair, message, x / pair.dotsScale, y / pair.dotsScale)
+    end)
+end
+
 -- Give the focused Space its own pair on first visit; only a reorder of Spaces ever flips a pair's visibility.
 local function renderEdgeBars(
     index,
@@ -3974,12 +3990,6 @@ local function renderEdgeBars(
             top = newBand(color),
             bottom = newBand(color),
             swipeHint = newSwipeHint(),
-            dots = newPageDots(),
-            dotsMotion = newPageDotsMotion(),
-            dotsHover = newPageDotsHover(),
-            objectiveBubble = newObjectiveBubble(),
-            countdown = COUNTDOWN.new(),
-            focusArrow = BAND.newFocusArrow(),
             color = color,
             cycleColor = cycleColor,
             -- Name the row to the helper by a number no later pair reuses, so a late reply about a deleted row never lands on its replacement.
@@ -3987,11 +3997,7 @@ local function renderEdgeBars(
             helperShows = false,
             fullScreen = spaceTypes.of(focused) == 'fullscreen',
         }
-        pair.dots:canvasMouseEvents(true, true, true, true)
-        -- Map the pointer back to full-size coordinates, since the canvas reports it in its own shrunken ones.
-        pair.dots:mouseCallback(function(_, message, _, x, y)
-            handlePageDotsMouse(pair, message, x / pair.dotsScale, y / pair.dotsScale)
-        end)
+        SESSION_DOT.createCanvases(pair)
         edgeBarsBySpace[focused] = pair
     end
 
@@ -4857,19 +4863,27 @@ showSpacePosition.wakeWatcher:start()
 
 -- Redraw when focus moves to another window, which no Space event reports, so the frame follows it.
 -- Poll rather than subscribe, since hs.window.filter delivered focus events late and dropped some.
-showSpacePosition.lastFocusedWindowKey = WINDOW_DOT.focusedKey()
-showSpacePosition.focusTimer = hs.timer.doEvery(WINDOW_DOT.FOCUS_POLL_SECONDS, function()
-    local focusedWindowKey = WINDOW_DOT.focusedKey()
-    if focusedWindowKey == showSpacePosition.lastFocusedWindowKey then
-        return
-    end
-    showSpacePosition.lastFocusedWindowKey = focusedWindowKey
-    render()
-end)
+function WINDOW_DOT.startFocusTimer()
+    showSpacePosition.lastFocusedWindowKey = WINDOW_DOT.focusedKey()
+    showSpacePosition.focusTimer = hs.timer.doEvery(WINDOW_DOT.FOCUS_POLL_SECONDS, function()
+        local focusedWindowKey = WINDOW_DOT.focusedKey()
+        if focusedWindowKey == showSpacePosition.lastFocusedWindowKey then
+            return
+        end
+        showSpacePosition.lastFocusedWindowKey = focusedWindowKey
+        render()
+    end)
+end
+
 -- Create the hooks' folder if no session has yet, so the watcher has something to watch.
-hs.fs.mkdir(SESSION_STATE_DIR)
-showSpacePosition.sessionStateWatcher = hs.pathwatcher.new(SESSION_STATE_DIR, renderSessionStates)
-showSpacePosition.sessionStateWatcher:start()
+function SESSION_DOT.startStateWatcher()
+    hs.fs.mkdir(SESSION_STATE_DIR)
+    showSpacePosition.sessionStateWatcher = hs.pathwatcher.new(SESSION_STATE_DIR, renderSessionStates)
+    showSpacePosition.sessionStateWatcher:start()
+end
+
+WINDOW_DOT.startFocusTimer()
+SESSION_DOT.startStateWatcher()
 
 -- Group the Option lift's helpers in one table, keeping the chunk under Lua's limit of 200 locals.
 local DOTS_LIFT = {}
