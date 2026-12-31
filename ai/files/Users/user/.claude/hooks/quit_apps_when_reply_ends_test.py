@@ -32,6 +32,13 @@ elif [[ "$*" == "desktop stop --detach" ]]; then
     echo "Docker, by its own command" >>"${SCRATCH_DIR}/quit"
 elif [[ "$1" == "stats" ]]; then
     [[ -e "${SCRATCH_DIR}/opened" ]]
+elif [[ "$2" == "cut_off" ]]; then
+    # Have another session quit Docker while this command runs.
+    CLAUDE_CODE_SESSION_ID="${OTHER_SESSION_ID}" "${HOME}/.claude/hooks/quit_apps_when_reply_ends.py" --record "Docker"
+    echo "{\\"session_id\\": \\"${OTHER_SESSION_ID}\\"}" | "${HOME}/.claude/hooks/quit_apps_when_reply_ends.py"
+    exit 7
+elif [[ "$2" == "broken" ]]; then
+    exit 7
 fi
 """
 
@@ -46,7 +53,7 @@ OSTYPE="darwin"
 source "$1"
 require_docker() { :; }
 open() { touch "${SCRATCH_DIR}/opened"; }
-alias_docker run foo
+alias_docker run "$2"
 """
 
 
@@ -57,6 +64,7 @@ class QuitAppsTest(unittest.TestCase):
         """Create the stand-in commands and a home folder holding the hooks."""
         self.scratch = Path(tempfile.mkdtemp())
         self.session_id = uuid.uuid4().hex
+        self.other_session_id = uuid.uuid4().hex
         self.transcript = self.scratch / "transcript.jsonl"
         self.transcript.touch()
         (self.scratch / "containers").touch()
@@ -73,30 +81,58 @@ class QuitAppsTest(unittest.TestCase):
         self.env = dict(os.environ)
         self.env["CLAUDE_CODE_SESSION_ID"] = self.session_id
         self.env["SCRATCH_DIR"] = str(self.scratch)
+        self.env["OTHER_SESSION_ID"] = self.other_session_id
         self.env["HOME"] = str(self.scratch)
         self.env["PATH"] = f"{bin_dir}:{os.environ['PATH']}"
 
     def tearDown(self) -> None:
         """Remove the scratch folder and the session's tmp dir."""
         shutil.rmtree(self.scratch)
-        session_dir = claude_session_dir(self.session_id)
-        if session_dir is not None:
-            shutil.rmtree(session_dir, ignore_errors=True)
+        for session_id in (self.session_id, self.other_session_id):
+            session_dir = claude_session_dir(session_id)
+            if session_dir is not None:
+                shutil.rmtree(session_dir, ignore_errors=True)
 
     def run_docker_command(self) -> None:
-        """Run a docker command through the real `alias_docker`."""
-        subprocess.run(
+        """Run a docker command that succeeds through the real `alias_docker`."""
+        self.assertEqual(self.run_container("foo").returncode, 0)
+
+    def run_container(
+        self,
+        name: str,
+    ) -> subprocess.CompletedProcess[str]:
+        """
+        Run a container through the real `alias_docker`.
+
+        :param name: Container the stand-in docker acts out (e.g. "foo", "broken", "cut_off").
+        :return: The finished command.
+        """
+        return subprocess.run(
             [
                 "bash",
                 "-c",
                 RUN_ALIAS,
                 "_",
                 str(ALIASES_PATH),
+                name,
             ],
             env=self.env,
             capture_output=True,
-            check=True,
+            text=True,
+            check=False,
         )
+
+    def logged_events(self) -> list[str]:
+        """
+        Read the log.
+
+        :return: Every event logged so far, in order.
+        """
+        events: list[str] = []
+        for line in (self.scratch / ".claude/quit_apps.jsonl").read_text().splitlines():
+            events.append(json.loads(line)["event"])
+
+        return events
 
     def record_app(
         self,
@@ -177,6 +213,28 @@ class QuitAppsTest(unittest.TestCase):
         self.run_docker_command()
         self.assertEqual(self.end_reply(), [DOCKER_QUIT])
         self.assertEqual(self.end_reply(), [DOCKER_QUIT])
+
+    def test_logs_opening_waiting_and_quitting(self) -> None:
+        """Ensure the hook logs each step, so a session can trace what closed an app."""
+        self.run_docker_command()
+        (self.scratch / "containers").write_text("1234567890ab\n")
+        self.end_reply()
+        (self.scratch / "containers").write_text("")
+        self.end_reply()
+        self.assertEqual(self.logged_events(), ["opened", "kept: in use", "quit"])
+
+    def test_explains_a_command_cut_off_by_another_session(self) -> None:
+        """Ensure a failed command names the session that quit Docker under it, keeping its exit code."""
+        result = self.run_container("cut_off")
+        self.assertEqual(result.returncode, 7)
+        self.assertIn("Docker was quit at", result.stderr)
+        self.assertIn(self.other_session_id, result.stderr)
+
+    def test_stays_silent_when_a_command_fails_by_itself(self) -> None:
+        """Ensure a failed command says nothing about quitting when nothing quit Docker."""
+        result = self.run_container("broken")
+        self.assertEqual(result.returncode, 7)
+        self.assertNotIn("was quit", result.stderr)
 
     def test_leaves_docker_that_was_already_open(self) -> None:
         """Ensure the hook leaves Docker open when it was running before the command."""

@@ -119,7 +119,17 @@ alias_docker() {
         fi
     fi
 
+    local started_epoch
+    started_epoch="$(date +%s)"
     command docker "${@}"
+    local docker_status=$?
+
+    # Tell a Claude session when its command failed because another session quit Docker.
+    if [[ "${docker_status}" -ne 0 && -n "${CLAUDE_CODE_SESSION_ID}" ]]; then
+        "${HOME}/.claude/hooks/quit_apps_when_reply_ends.py" --explain "Docker" "${started_epoch}"
+    fi
+
+    return "${docker_status}"
 }
 
 alias attach="docker attach"

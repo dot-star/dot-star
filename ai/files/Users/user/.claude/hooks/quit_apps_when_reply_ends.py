@@ -13,18 +13,25 @@ background commands runs or the app's own check says it is in use. Runs at
 session end as well, since an interrupted reply never stops. No later stop
 follows that one, so it skips the wait for background commands.
 
+Logs every opening, wait and quit to `~/.claude/quit_apps.jsonl`, since one
+session can quit an app another is using. A wrapper whose command failed runs
+this script with `--explain`, which prints the quit that cut the command off.
+
 Usage:
     Wired in settings.json as a Stop and a SessionEnd hook.
     quit_apps_when_reply_ends.py --record <app_name>
+    quit_apps_when_reply_ends.py --explain <app_name> <command_start_epoch>
 
 Example:
     quit_apps_when_reply_ends.py --record "Docker"
+    quit_apps_when_reply_ends.py --explain "Docker" 1767225600
 """
 
 import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from claude_session_dir import claude_session_dir
@@ -32,6 +39,8 @@ from deny_prune_mark_while_background_tasks_run_rules import running_commands
 from transcript_entries import load_entries
 
 OPENED_APPS_FILE_NAME = "opened_apps"
+
+LOG_PATH = Path.home() / ".claude" / "quit_apps.jsonl"
 
 # Give up on a command that hangs, so it never holds up the end of a reply.
 COMMAND_TIMEOUT_SECONDS = 10
@@ -61,6 +70,61 @@ def opened_apps_path_for(session_id: object) -> Path | None:
         return None
 
     return session_dir / OPENED_APPS_FILE_NAME
+
+
+def log_event(
+    event: str,
+    app_name: str,
+    session_id: object,
+) -> None:
+    """
+    Appends one event to the log.
+
+    :param event: What happened (e.g. "opened", "quit", "kept: in use").
+    :param app_name: App it happened to (e.g. "Docker").
+    :param session_id: Session that caused it.
+    """
+    entry = {
+        "app": app_name,
+        "epoch": int(time.time()),
+        "event": event,
+        "session_id": session_id,
+        "time": time.strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with LOG_PATH.open("a") as log:
+        log.write(json.dumps(entry) + "\n")
+
+
+def explain_quit(
+    app_name: str,
+    since_epoch: int,
+) -> None:
+    """
+    Prints the latest quit of an app since a command started, or nothing when it wasn't quit.
+
+    :param app_name: App the command needed (e.g. "Docker").
+    :param since_epoch: When the command started, in seconds since 1970.
+    """
+    if not LOG_PATH.exists():
+        return
+
+    for line in reversed(LOG_PATH.read_text().splitlines()):
+        entry = json.loads(line)
+        if entry["epoch"] < since_epoch:
+            return
+        elif entry["app"] != app_name:
+            continue
+        elif entry["event"] != "quit":
+            continue
+
+        print(
+            f"{app_name} was quit at {entry['time']}, while this command ran: "
+            f"Claude session {entry['session_id']} had opened it and was done. "
+            f"Run the command again to reopen it. Log: {LOG_PATH}",
+            file=sys.stderr,
+        )
+        return
 
 
 def has_running_container() -> bool:
@@ -167,13 +231,16 @@ def record_opening(app_name: str) -> None:
 
     :param app_name: App name as macOS knows it (e.g. "Docker").
     """
-    opened_apps_path = opened_apps_path_for(os.environ.get("CLAUDE_CODE_SESSION_ID"))
+    session_id = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    opened_apps_path = opened_apps_path_for(session_id)
     if opened_apps_path is None:
         return
 
     opened_apps_path.parent.mkdir(parents=True, exist_ok=True)
     with opened_apps_path.open("a") as opened_apps:
         opened_apps.write(f"{app_name}\n")
+
+    log_event(event="opened", app_name=app_name, session_id=session_id)
 
 
 def quit_apps_opened_here() -> None:
@@ -186,20 +253,30 @@ def quit_apps_opened_here() -> None:
     if not isinstance(payload, dict):
         return
 
-    opened_apps_path = opened_apps_path_for(payload.get("session_id"))
+    session_id = payload.get("session_id")
+    opened_apps_path = opened_apps_path_for(session_id)
     if opened_apps_path is None:
         return
     elif not opened_apps_path.exists():
         return
 
+    app_names = sorted(set(opened_apps_path.read_text().splitlines()))
     if payload.get("hook_event_name") != "SessionEnd" and has_background_command(payload.get("transcript_path")):
+        for app_name in app_names:
+            log_event(event="kept: background command running", app_name=app_name, session_id=session_id)
         return
 
     still_open: list[str] = []
-    for app_name in sorted(set(opened_apps_path.read_text().splitlines())):
+    for app_name in app_names:
         if is_in_use(app_name):
+            log_event(event="kept: in use", app_name=app_name, session_id=session_id)
             still_open.append(app_name)
-        elif not quit_app(app_name):
+            continue
+
+        # Log before quitting, so a command the quit cuts off already finds the entry.
+        log_event(event="quit", app_name=app_name, session_id=session_id)
+        if not quit_app(app_name):
+            log_event(event="kept: quit request hung", app_name=app_name, session_id=session_id)
             still_open.append(app_name)
 
     if still_open:
@@ -209,9 +286,11 @@ def quit_apps_opened_here() -> None:
 
 
 def main() -> None:
-    """Record an app this session opened, or quit the recorded ones as a hook."""
+    """Record an app this session opened, explain a quit, or quit the recorded apps as a hook."""
     if sys.argv[1:2] == ["--record"]:
         record_opening(sys.argv[2])
+    elif sys.argv[1:2] == ["--explain"]:
+        explain_quit(app_name=sys.argv[2], since_epoch=int(sys.argv[3]))
     else:
         quit_apps_opened_here()
 
