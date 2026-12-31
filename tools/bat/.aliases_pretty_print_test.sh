@@ -22,6 +22,23 @@ echo "bat ${*}"
 EOF
 chmod +x "${work_dir}/bin/bat"
 
+# End the session on end of output by raising: the pty module in macOS's own Python otherwise waits forever.
+cat >"${work_dir}/run_in_pty.py" <<'EOF'
+import os
+import pty
+import sys
+
+
+def read_output(fd: int) -> bytes:
+    output = os.read(fd, 1024)
+    if not output:
+        raise OSError("end of output")
+    return output
+
+
+pty.spawn(sys.argv[1:], master_read=read_output)
+EOF
+
 printf 'one\ntwo\nthree\n' >"${work_dir}/a.txt"
 printf 'four\nfive\n' >"${work_dir}/b.txt"
 
@@ -33,7 +50,7 @@ run_in_tty() {
     (
         cd "${work_dir}"
         PATH="${work_dir}/bin:${PATH}" python3 \
-            -c 'import pty, sys; pty.spawn(sys.argv[1:])' \
+            "${work_dir}/run_in_pty.py" \
             "${shell}" \
             -c "source '${bat_aliases}'; ${command}" \
             </dev/null
@@ -82,6 +99,9 @@ two_file_banner+=$'\n'
 two_file_banner+=$'\n==> b.txt <=='
 two_file_banner+=$'\nbat --line-range=:3 --paging=never --style=plain b.txt'
 
+# Expect what plain head itself prints for a zero count: macOS's refuses it where GNU's prints nothing.
+plain_head_zero_lines="$(command head -n 0 "${work_dir}/a.txt" 2>&1 || true)"
+
 # Test zsh too where it's installed, since both shells source the aliases.
 shells=("bash")
 if command -v "zsh" &>/dev/null; then
@@ -102,7 +122,7 @@ for shell in "${shells[@]}"; do
     check "${shell}" "run_in_tty" "pretty_head --lines 2 a.txt" "bat --line-range=:2 --paging=never --style=plain a.txt"
     check "${shell}" "run_in_tty" "pretty_head -n 3 a.txt b.txt" "${two_file_banner}"
     check "${shell}" "run_in_tty" "pretty_head -c 3 a.txt" "one"
-    check "${shell}" "run_in_tty" "pretty_head -n 0 a.txt" ""
+    check "${shell}" "run_in_tty" "pretty_head -n 0 a.txt" "${plain_head_zero_lines}"
     check "${shell}" "run_in_tty" "printf 'x\ny\n' | pretty_head -n 1" "x"
     check "${shell}" "run_in_pipe" "pretty_head -n 1 a.txt" "one"
 done
