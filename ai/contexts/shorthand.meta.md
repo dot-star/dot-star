@@ -75,6 +75,7 @@ A lone word can't be asking about a token, since it names none.
   - A priority only compares todos within one project, so a list spanning projects needs the goals to say which comes first. An area gives every other todo a home, so nothing drops out of sight. Moving one line there switches focus without relabeling anything.
   -
   - A banked session is unfinished work on the repo too, so a list of what's open that skips it reads as complete when it isn't. Other repos' sessions stay out, since `banked` already lists them all.
+    - The group reads as this repo's work, so a session that only cites a file here looks misfiled. `Where` holds every place a session touches, so a label alone can't tell the repo being changed from one being mentioned.
     - Sessions carry no priority or severity, so the todo sort has nothing to place them by.
     -
     -

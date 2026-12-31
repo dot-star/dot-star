@@ -74,7 +74,8 @@ Count a question word as opening a question only when more words follow it: a ba
   - Add `--all` when I ask for every todo, the low-priority ones outside every goal included.
   - Read the groups as goals, most important first, then areas holding what no goal covers. Both come from `todo_objectives.md` at the root of the repo holding the todo files. When I switch focus, reorder that file's goals and leave every todo's labels alone.
   - Take a bare-number reply as that row. Numbers are positional and hold only for this render, since banking or closing an entry shifts them.
-  - List this repo's banked sessions in their own group below the todos: every entry `banked` reads whose `Where` label names this repo in any form (its path, a symlink to it, its URL or its bare name). Leave the group out when none match.
+  - List this repo's banked sessions in their own group below the todos: every entry `banked` reads whose objective needs a change in this repo, named by a `Where` label in any form (its path, a symlink to it, its URL or its bare name). Leave the group out when none match.
+    - Leave out an entry whose objective is met in another repo, even when a `Where` label names a file here (one cited for an open question or a note).
     - Render one row per session: a row number, then the title, then its `Last updated` date, oldest first.
     - Continue the row numbers from the todos, so a bare-number reply names one row across both groups.
     - Resume a picked session the way `banked` does.
