@@ -74,6 +74,10 @@
             "type": "command"
           },
           {
+            "command": "${HOME}/.claude/hooks/remind_when_todo_lacks_labels.py",
+            "type": "command"
+          },
+          {
             "command": "${HOME}/.claude/hooks/remind_when_todo_leads_with_non_verb.py",
             "type": "command"
           }

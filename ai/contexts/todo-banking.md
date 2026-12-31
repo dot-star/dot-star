@@ -57,6 +57,7 @@ A file whose entries don't yet carry labels gets both tables added above its ent
 **Backstop for a missed label**, covering each `- [ ]` entry of a `todo.md`:
 
 - `inject_open_todos.py` (a `SessionStart` hook) counts every unlabeled entry and offers 🏷️ **`[la]bel`**; on that pick, add the missing lines in place and leave each entry where it sits.
+- `remind_when_todo_lacks_labels.py` (a `PostToolUse` hook) flags an entry an `Edit` or `Write` just left unlabeled; label it before moving on.
 
 **Retire a finished entry in two commits, never one:** check it off where the work lands, then delete the line later in a commit of its own. A box that goes `[ ]` to `[x]` in the same diff as the work ties the work to the task it closes. A line that vanishes in that diff reads as a dropped task, and the record of what got done goes with it.
 

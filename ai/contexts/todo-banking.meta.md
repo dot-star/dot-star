@@ -57,6 +57,7 @@ Whoever picks the task up months later redoes the counts and the plan against th
 
 
 - It reads the files at rest, so it catches an entry however it got there: typed by hand, written by a script or pulled from another machine.
+- The context that decides a label is freshest right after the write, so flagging it then beats guessing at the next session's start.
 
 
 
