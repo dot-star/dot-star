@@ -16,8 +16,18 @@ SCRIPT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "list_ope
 
 OBJECTIVES_TEXT = """# Todo objectives
 
+## Goals
+
 - speed: Load pages faster
+  - Done when: the home page loads in a second
 - safety: Never lose an upload
+
+## Areas
+
+- upkeep: Keep the code tidy
+  - Default for: todo.md
+- looks: Look sharp
+  - Default for: web_todo/todo.md
 """
 
 ROOT_TODO_TEXT = """# Todo
@@ -25,21 +35,23 @@ ROOT_TODO_TEXT = """# Todo
 - [ ] Retry a failed upload
   P2
   S1
-  O: safety
+  G: safety
 - [ ] Cache the home page
   P3
   S3
-  O: speed
+  G: speed
+  A: looks
 - [ ] Fix the crash on launch
   P1
   S1
-  O: safety
+  G: safety
 - [ ] Rename the deploy script
   P2
   S4
 - [ ] Add a dark theme
   P3
   S5
+  A: looks
 - [ ] Pick a logo
 """
 
@@ -48,11 +60,11 @@ WORKSPACE_TODO_TEXT = """# Todo
 - [ ] Shrink the images
   P2
   S3
-  O: speed
+  G: speed
 - [ ] Trim the footer
   P2
   S4
-  O: sped
+  G: sped
 """
 
 
@@ -61,19 +73,21 @@ PICK_MARKER = "\N{HEAVY RIGHT-POINTING ANGLE QUOTATION MARK ORNAMENT}"
 EXPECTED_LISTING = f"""Urgent
 {PICK_MARKER}   1. P1 S1  root                    Fix the crash on launch
 
-Load pages faster
+Load pages faster (done when the home page loads in a second)
     2. P2 S3  web                     Shrink the images
     3. P3 S3  root                    Cache the home page
 
 Never lose an upload
     4. P2 S1  root                    Retry a failed upload
 
-No objective (+1 below P2; --all lists them)
+Areas: what's left outside the goals (--all lists every todo)
+  Keep the code tidy (1)
     5. P2 S4  root                    Rename the deploy script
+  Look sharp (2)
     6. P2 S4  web                     Trim the footer
 
 1 more open with no priority label
-Unknown objective "sped" on: Trim the footer
+Unknown goal "sped" on: Trim the footer
 """
 
 
@@ -156,20 +170,31 @@ class ListOpenTodosTest(unittest.TestCase):
             options=options,
         )
 
-    def test_groups_follow_objective_order(self) -> None:
-        """Ensure list_open_todos puts urgent todos first, then each objective in file order."""
+    def test_goals_then_areas(self) -> None:
+        """Ensure list_open_todos lists urgent todos, then goals in file order, then what's left per area."""
         self.assertEqual(self.list_todos(directory=self.host, options=[]), EXPECTED_LISTING)
 
-    def test_all_lists_low_priority_unassigned(self) -> None:
-        """Ensure list_open_todos shows low-priority todos with no objective when --all is passed."""
+    def test_all_expands_areas(self) -> None:
+        """Ensure list_open_todos lists an area's low-priority todos when --all is passed."""
         output = self.list_todos(directory=self.host, options=["--all"])
-        self.assertIn("Add a dark theme", output)
-        self.assertNotIn("below P2", output)
+        self.assertIn(
+            "  Look sharp (2)\n    6. P2 S4  web                     Trim the footer\n"
+            "    7. P3 S5  root                    Add a dark theme",
+            output,
+        )
+
+    def test_unowned_file_counts_as_no_area(self) -> None:
+        """Ensure list_open_todos still shows a todo when no area owns its file."""
+        self.write(path="host/todo_objectives.md", text="## Goals\n\n- speed: Load pages faster\n")
+        output = self.list_todos(directory=self.host, options=[])
+        self.assertIn("  No area (", output)
+        self.assertIn("Rename the deploy script", output)
+        self.assertIn('Unknown area "looks" on: Add a dark theme', output)
 
     def test_mapped_repo_lists_only_its_workspace(self) -> None:
-        """Ensure list_open_todos reads only the workspace, ranked by its host's objectives, for a mapped repo."""
+        """Ensure list_open_todos reads only the workspace, ranked by its host's goals, for a mapped repo."""
         output = self.list_todos(directory=self.mapped, options=[])
-        self.assertIn(f"Load pages faster\n{PICK_MARKER}   1. P2 S3  web", output)
+        self.assertIn(f"a second)\n{PICK_MARKER}   1. P2 S3  web", output)
         self.assertNotIn("Fix the crash on launch", output)
 
     def test_flat_list_without_objectives(self) -> None:
@@ -178,7 +203,7 @@ class ListOpenTodosTest(unittest.TestCase):
         output = self.list_todos(directory=self.host, options=[])
         self.assertTrue(output.startswith(f"Open todos\n{PICK_MARKER}   1. P1 S1"))
         self.assertIn("Add a dark theme", output)
-        self.assertNotIn("Unknown objective", output)
+        self.assertNotIn("Unknown", output)
 
 
 if __name__ == "__main__":

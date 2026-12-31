@@ -71,8 +71,8 @@ Count a question word as opening a question only when more words follow it: a ba
   - Give each file its absolute path (the real dot-star path where it's a symlink) and its size, plus each loader call's total against the 10,000-character cap.
   - Flag a loader call near the cap, a file offloaded to a preview, or an `@` import or symlink that failed to resolve.
 - `todo`, `todos` mean "list the open todos for the repo we're in": run `~/.dot-star/ai/claude/list_open_todos.py` from the repo and send its output whole in a fenced block. It's a read, so don't start new work.
-  - Add `--all` when I ask for every todo, the low-priority ones with no objective included.
-  - Treat each group as an objective, most important first, from `todo_objectives.md` at the root of the repo holding the todo files. When I switch focus, reorder that file's list and leave every todo's labels alone.
+  - Add `--all` when I ask for every todo, the low-priority ones outside every goal included.
+  - Read the groups as goals, most important first, then areas holding what no goal covers. Both come from `todo_objectives.md` at the root of the repo holding the todo files. When I switch focus, reorder that file's goals and leave every todo's labels alone.
   - Take a bare-number reply as that row. Numbers are positional and hold only for this render, since banking or closing an entry shifts them.
   - List this repo's banked sessions in their own group below the todos: every entry `banked` reads whose `Where` label names this repo in any form (its path, a symlink to it, its URL or its bare name). Leave the group out when none match.
     - Render one row per session: a row number, then the title, then its `Last updated` date, oldest first.

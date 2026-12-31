@@ -25,7 +25,7 @@ Match a heading case-insensitively (`# todo`, `## TODO`, `## Todo`) and append t
 
 **Keep the head line short and put the detail beneath it**, so each change touches one short line in the diff. The head line names the task and carries any checkbox; context, steps and findings go on indented lines below it, ahead of the labels (see the example below). Give a rechecked fact (a version, a disk reading, a `seen` date) its own line.
 
-**Label every entry on two scales**, one label per line as the entry's last lines, so retuning one leaves the other's line untouched in the diff. `P#` is priority, when the task gets worked. `S#` is severity, how much the problem hurts while it sits there. The two are independent: a cosmetic label that takes one line to fix earns a high priority at a low severity, and a real annoyance nobody but the developer hits stays low priority. Assign both while banking, weighting priority toward effort-to-payoff (a cheap fix with a visible result ranks high even when trivial); the labels are a starting point the user corrects by hand, never a record of a decision. Rendered example:
+**Label every entry on two scales**, one label per line at the entry's end, so retuning one leaves the other's line untouched in the diff. `P#` is priority, when the task gets worked. `S#` is severity, how much the problem hurts while it sits there. The two are independent: a cosmetic label that takes one line to fix earns a high priority at a low severity, and a real annoyance nobody but the developer hits stays low priority. Assign both while banking, weighting priority toward effort-to-payoff (a cheap fix with a visible result ranks high even when trivial); the labels are a starting point the user corrects by hand, never a record of a decision. Rendered example:
 
 ```
 - [ ] Fix the settings button needing two taps to open the modal
@@ -52,16 +52,20 @@ Match a heading case-insensitively (`# todo`, `## TODO`, `## Todo`) and append t
 | S4 | Cosmetic |
 | S5 | No defect; a feature that doesn't exist yet |
 
-**Name the objective of every entry at P2 or better** when the repo holding the todo file has a `todo_objectives.md` at its root: add an `O: slug` line beneath the two labels, as the entry's new last line, with the slug taken from that file. Rendered example:
+**File every entry under a goal or an area** when the repo holding the todo file has a `todo_objectives.md` at its root: add up to two lines beneath the `P#` and `S#` labels, `G: slug` then `A: slug`, with the slugs taken from that file. Rendered example:
 
 ```
 - [ ] Shrink the home page images
   P2
   S3
-  O: speed
+  G: speed
+  A: looks
 ```
 
-- Leave the line off when no objective fits and say so when reporting the entry; never add an objective unasked.
+- Add the `G:` line only when finishing the entry moves that goal toward its `Done when:`.
+- Add the `A:` line only when the entry belongs to a different area than the one listing its file under `Default for:`.
+- List a new todo file under one area's `Default for:` in the same edit that creates the file.
+- Never add, rename or reorder a goal or an area unasked.
 
 A file whose entries don't yet carry labels gets both tables added above its entries in the same edit, so a bare `P2` reads to the next person; its existing entries stay unlabeled until a backfill of their own.
 

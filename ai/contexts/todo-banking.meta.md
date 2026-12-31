@@ -52,16 +52,20 @@ Whoever picks the task up months later redoes the counts and the plan against th
 |
 |
 
-Priority ranks an entry within its project; the objective ranks it across projects, which is what `list_open_todos.py` groups by. Entries below P2 can wait for one until they move up, so a long backlog needs no backfill.
+Priority ranks an entry within its project; the goal ranks it across projects, which is what `list_open_todos.py` groups by. The area is where an entry waits until a goal wants it, so most entries never carry a goal.
 
 ```
 
 
 
 
+
 ```
 
-- The list of objectives is a statement of what matters, which only the user can make. An entry with none still shows at the bottom of the list.
+- A goal has a finish line, so an entry that's merely on the same topic would keep it from ever finishing.
+- The default covers most entries, so a label marks only the exception.
+- A file no area owns lands its entries under "No area", which says nothing about what they're for.
+- The goals and areas state what matters, which only the user can decide.
 
 
 
