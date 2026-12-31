@@ -529,6 +529,7 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
     10. Do the stacked options carry parentheticals? Run the menu through `align_menu_parens.py` and send its output, per the alignment rule above. Padding typed by hand is the common miss: one space after every label, or an example's spacing sized for that example's labels.
     11. Does the message lay out two or more candidate versions of one change? It needs a 👯 **`[v]ersions`** row, per the versions rule below.
     12. Is this the second or later round of options for the same wording, name or idea? It needs a 🖼️ **`[r]eframe`** row, per the reframe rule below.
+    13. Does the message offer two or more ways something could behave or look day to day? It needs a 🧪 **`[e]xperiments`** row, per the experiments rule below.
 - When a message hands the user a command to run themselves (a `! <command>` line, or a command paired with "run this"), offer 📎 **`[cb]`** to put it on the clipboard. Typing the command out by hand is the cost that offer removes, so the trigger is the user being the one who runs it: a command Claude already ran, or one quoted while explaining something, gets no row.
   - **Default to `!` so Claude sees the output:** hand the command as `! <command>` for this session's prompt. Send it to a new terminal only when it can't run at that prompt: it reads the keyboard (a `read` prompt, a password, a full-screen program like `vim`) or never exits (`wf`).
     - Pre-answer a prompt whose only job is a check the user already did (`printf 'y\n' | bash <script>.sh` once its dry run was reviewed), so the command stays at this prompt.
@@ -555,6 +556,13 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - **Mini repos, never worktrees or loose copies:** `git worktree add` registers on the real repo (`git worktree list`, sweep tooling, `wtd` semantics), where a mini repo is self-contained and cleanup is `rm -r`. A loose copy diffs as nothing, since one-arg `d <file>` routes to `rc_diff`, which only diffs a tracked path.
   - **Open a tab per version:** run `~/.dot-star/ai/claude/open_version_tabs.sh <version_dir> [<version_dir> ...]` once every directory is built; focus stays on this session's tab.
   - **Hand back the paths**, one absolute path per line with a one-phrase gloss of what that candidate changes (`(update existing entry: 13+, 9-)`), then re-offer the pick as bracket options. Add a 📎 **`[cb]`** for the `cd` into the first one only when the tab script exits 1 (outside Ghostty).
+- Let the user try a behavior before settling on it: when a message offers two or more ways something could behave or look day to day (how long a tooltip waits, which way a list sorts), offer 🧪 **`[e]xperiments`** beneath the list to build the ones worth keeping behind one switch.
+  - Name the kept options and the default in the parenthetical: `(build 1 and 3 behind one switch, default 1)`.
+    - Leave out an option that's clearly worse, so the switch holds only real contenders.
+    - Default to the recommended pick; a reply naming other options or another default wins.
+  - Make switching one command that takes effect without a code edit and is remembered across restarts. Extend the project's existing switch when it has one (`space_position_experiment` in dot-star's Hammerspoon module).
+  - Hand back the switch command for each kept option, marking the default.
+  - Skip the row for a choice made once (a name, a commit subject, a data format), where there's nothing to switch between later.
 - When a message offers a second or later round of options for the same wording, name or idea, offer 🖼️ **`[r]eframe`** `(same point, new angles)` beneath the list.
   - Skip it on a first round, where the current angle hasn't been tried yet.
   - Read the `rf` entry in `~/.dot-star/ai/contexts/shorthand.md` when the row gets picked and apply it from there, never from memory.

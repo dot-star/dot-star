@@ -529,6 +529,7 @@
     10.
     11. Mirrors item 9: the versions rule stood alone outside this list, so it got applied only when remembered and the row went missing from messages that laid out candidate edits.
     12. Mirrors item 11: a rule standing alone outside this list gets applied only when remembered.
+    13. Mirrors item 12: a rule standing alone outside this list gets applied only when remembered.
 -
   - A `!` command's output lands in the conversation, so Claude can verify the result (a deploy landed, a test passed) without the user pasting it back; a new terminal hides the run and turns the check into a round trip. A `!` command runs with no keyboard attached, so a `read` prompt, password ask or full-screen program gets nothing and silently skips or hangs, and a command that never exits would pin the session's prompt.
     - A confirmation prompt guarding a dry run exists only so a human reviews the dry run. Once the user has reviewed it in the conversation, the prompt has done its job, and answering it ahead of time keeps the run visible instead of exiling it to a terminal just to type one letter.
@@ -555,6 +556,13 @@
   -
   - Typing a `cd` per candidate is the step left between building the repos and reading their diffs; a tab per repo leaves only `d`. Focus returns to the session's tab so the reply carrying the paths stays in view.
   -
+- Some choices can't be judged from a description, only by living with the result, so picking one up front is a guess. A switch lets the user rule out the clear losers now and change their mind later without another build.
+  - The row is a proposal the user can accept with one letter, so it has to say exactly what gets built.
+    - Every kept option is code to build, test and maintain.
+    - The default is what runs if the user never touches the switch, so it has to be the best guess.
+  - An option that needs a code edit to change is just a constant: the user has to come back to a session to try the next one.
+  - The user can only try the others if the commands are in front of them.
+  - A row on every list is noise the reader learns to skip.
 - Asking for another round is the sign that the angle may be the problem rather than the wording, which more options at the same angle can't fix.
   - A row on every list is noise the reader learns to skip.
   - One definition serves both the row and the typed token, so the two can't drift. A picked letter reaches the shorthand hook as a bare `r`, which the hook reads as retry, so the `rf` entry never gets injected on that path.
