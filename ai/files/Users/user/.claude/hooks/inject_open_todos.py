@@ -6,12 +6,16 @@ Open todos otherwise show only when asked (the `todo` shorthand), so a fresh
 session never learns they exist. On a fresh start (never a resume or compact,
 which would re-pitch a session mid-task), read the repo's todo files, keep the
 open entries labeled P2 or better and inject a short note: the count, the top
-few heads and how the first reply should mention them. Stay silent when no
-entry qualifies.
+few heads and how the first reply should mention them. Stay silent when nothing
+is due, unlabeled or ready to prune.
 
 Count the checked-off entries too, so the first reply can offer the prune that
 `todo-banking.md` calls for. Count an `[x]` only once it's committed: the prune
 lands in its own commit after the work, never inside it.
+
+Count the open `- [ ]` entries of a `todo.md` missing a label too, so an entry
+typed by hand or added by a script still gets one. Other markdown is left out: a
+bare checkbox there is usually a checklist step.
 
 Todo files resolve the way banking does (`ai/contexts/todo-banking.md`): a repo
 the personal todo map lists reads its mapped workspace; any other repo reads its
@@ -21,8 +25,7 @@ only inside a TODO heading's section, where banking writes. Code fences never
 count, so a format example in a doc never reads as a todo.
 
 An entry is a top-level `- ` bullet followed by an indented `P#` line. A `- [x]`
-head is done and skipped; a checkbox with no label is a checklist item, not a
-todo.
+head is done and skipped; a checkbox with no label never counts as due.
 
 Usage:
     Wired as a SessionStart hook in settings.json; reads the hook payload as
@@ -40,6 +43,7 @@ import subprocess
 import sys
 from collections.abc import Iterable
 from collections.abc import Mapping
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -80,6 +84,7 @@ class Entry:
     severity: int
     path: str
     line: int
+    has_checkbox: bool
 
 
 def scope_todo_text(
@@ -139,6 +144,7 @@ def parse_open_entries(
     head = ""
     head_line = 0
     is_open = False
+    has_checkbox = False
     labels: dict[str, int] = {}
 
     def close_entry() -> None:
@@ -152,6 +158,7 @@ def parse_open_entries(
                     severity=labels.get("S", UNLABELED),
                     path=path,
                     line=head_line,
+                    has_checkbox=has_checkbox,
                 )
             )
 
@@ -164,6 +171,7 @@ def parse_open_entries(
             head = head_match.group(2).strip()
             head_line = number
             is_open = checkbox != "[x] "
+            has_checkbox = checkbox is not None
             labels = {}
         elif label_match:
             labels[label_match.group(1)] = int(label_match.group(2))
@@ -192,6 +200,30 @@ def parse_entries(
             continue
         entries.append(entry)
     return entries
+
+
+def find_unlabeled_entries(
+    path: str,
+    text: str,
+) -> list[Entry]:
+    """
+    Finds the open checkbox entries of a `todo.md` missing a priority or severity label.
+
+    :param path: The todo file's path; any name but `todo.md` finds nothing.
+    :param text: The file's contents, scoped by `scope_todo_text` or not.
+    :return: Entries missing either label, in file order.
+    """
+    if os.path.basename(path) != TODO_FILE_NAME:
+        return []
+    unlabeled: list[Entry] = []
+    for entry in parse_open_entries(path=path, text=scope_todo_text(path=path, text=text)):
+        if not entry.has_checkbox:
+            continue
+        elif entry.priority == UNLABELED:
+            unlabeled.append(entry)
+        elif entry.severity == UNLABELED:
+            unlabeled.append(entry)
+    return unlabeled
 
 
 def read_map(map_path: str) -> dict[str, str]:
@@ -336,6 +368,7 @@ def shorten(head: str) -> str:
 def build_context(
     entries: Iterable[Entry],
     done_by_path: Mapping[str, int],
+    unlabeled: Sequence[Entry],
     base_dir: str,
 ) -> str | None:
     """
@@ -343,12 +376,13 @@ def build_context(
 
     :param entries: Every open, labeled entry in the session's todo files.
     :param done_by_path: Committed checked-off entries per todo file, from `count_committed_done`.
+    :param unlabeled: Every open entry missing a label, from `find_unlabeled_entries`.
     :param base_dir: Directory each entry's path is reported against.
-    :return: The note, or None when nothing is P2 or better and nothing awaits a prune.
+    :return: The note, or None when nothing is P2 or better, awaits a prune or lacks a label.
     """
     due = [entry for entry in entries if entry.priority <= MAX_PRIORITY]
     sweepable = {path: count for path, count in done_by_path.items() if count > 0}
-    if not due and not sweepable:
+    if not due and not sweepable and not unlabeled:
         return None
     lines: list[str] = []
     closing_lines: list[str] = []
@@ -375,6 +409,21 @@ def build_context(
             ""
         )
         closing_lines.append(f"🧹 {done_count} done {done_noun} ready to prune; reply **`[s]weep`** to sweep them.")
+    if unlabeled:
+        unlabeled_count = len(unlabeled)
+        unlabeled_noun = "todo" if unlabeled_count == 1 else "todos"
+        locations: list[str] = []
+        for entry in unlabeled:
+            locations.append(f"{os.path.relpath(entry.path, base_dir)}:{entry.line}")
+        lines.append(
+            f"Unlabeled todos: {unlabeled_count} open {unlabeled_noun} missing a `P#` or `S#` line "
+            f"({', '.join(locations)}). On `la`, label each one in place per the label rule in "
+            "`~/.dot-star/ai/contexts/todo-banking.md`."
+            ""
+        )
+        closing_lines.append(
+            f"🏷️ {unlabeled_count} {unlabeled_noun} missing a label; reply **`[la]bel`** to label them.",
+        )
     lines.append(
         "In the first reply only: when the first prompt asks for something else, answer it, "
         "then close with one line each:"
@@ -402,12 +451,19 @@ def main() -> None:
     base_dir, paths = resolve_todo_files(cwd=cwd, workspace_by_repo=workspace_by_repo)
     entries: list[Entry] = []
     done_by_path: dict[str, int] = {}
+    unlabeled: list[Entry] = []
     for path in paths:
         with open(path, encoding="utf-8") as todo_file:
             text = scope_todo_text(path=path, text=todo_file.read())
         entries.extend(parse_entries(path=path, text=text))
         done_by_path[path] = count_committed_done(path=path, text=text)
-    context = build_context(entries=entries, done_by_path=done_by_path, base_dir=base_dir)
+        unlabeled.extend(find_unlabeled_entries(path=path, text=text))
+    context = build_context(
+        entries=entries,
+        done_by_path=done_by_path,
+        unlabeled=unlabeled,
+        base_dir=base_dir,
+    )
     if context is None:
         return
     output = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}

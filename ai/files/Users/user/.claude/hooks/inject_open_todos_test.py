@@ -15,6 +15,7 @@ import unittest
 from inject_open_todos import build_context
 from inject_open_todos import count_committed_done
 from inject_open_todos import done_heads
+from inject_open_todos import find_unlabeled_entries
 from inject_open_todos import parse_entries
 from inject_open_todos import read_map
 from inject_open_todos import resolve_todo_files
@@ -197,12 +198,14 @@ class BuildContextTest(unittest.TestCase):
     def test_returns_none_without_due_entries(self) -> None:
         """Ensure build_context stays silent when nothing is P2 or better."""
         entries = parse_entries(path="todo.md", text="- [ ] Foo\n  P3\n  S2\n")
-        self.assertIsNone(build_context(entries=entries, done_by_path={}, base_dir="."))
+        self.assertIsNone(build_context(entries=entries, done_by_path={}, unlabeled=[], base_dir="."))
 
     def test_orders_by_priority_then_severity(self) -> None:
         """Ensure build_context lists P1 first and breaks a P tie by S."""
         text = "- [ ] Bar\n  P2\n  S3\n- [ ] Baz\n  P2\n  S1\n- [ ] Foo\n  P1\n  S4\n"
-        context = build_context(entries=parse_entries(path="todo.md", text=text), done_by_path={}, base_dir=".")
+        context = build_context(
+            entries=parse_entries(path="todo.md", text=text), done_by_path={}, unlabeled=[], base_dir="."
+        )
         assert context is not None
         picks = [line.split(": ", 1)[1].split(" (")[0] for line in context.splitlines() if line.startswith("- ")]
         self.assertEqual(picks, ["Foo", "Baz", "Bar"])
@@ -210,18 +213,75 @@ class BuildContextTest(unittest.TestCase):
     def test_counts_every_due_entry(self) -> None:
         """Ensure build_context counts due entries beyond the ones it shows."""
         text = "".join(f"- [ ] Foo {number}\n  P2\n  S3\n" for number in range(5))
-        context = build_context(entries=parse_entries(path="todo.md", text=text), done_by_path={}, base_dir=".")
+        context = build_context(
+            entries=parse_entries(path="todo.md", text=text), done_by_path={}, unlabeled=[], base_dir="."
+        )
         assert context is not None
         self.assertIn("5 open todos at P2 or better", context)
 
     def test_offers_sweep_without_due_entries(self) -> None:
         """Ensure build_context offers the sweep when committed done entries wait but nothing is due."""
         entries = parse_entries(path="todo.md", text="- [ ] Foo\n  P3\n  S2\n")
-        context = build_context(entries=entries, done_by_path={"todo.md": 2, "bar/todo.md": 0}, base_dir=".")
+        context = build_context(
+            entries=entries, done_by_path={"todo.md": 2, "bar/todo.md": 0}, unlabeled=[], base_dir="."
+        )
         assert context is not None
         self.assertIn("2 checked-off todos already committed (todo.md: 2)", context)
         self.assertIn("reply **`[s]weep`**", context)
         self.assertNotIn("📋", context)
+
+    def test_offers_labeling_without_due_entries(self) -> None:
+        """Ensure build_context offers labeling when an entry lacks a label but nothing is due."""
+        unlabeled = find_unlabeled_entries(path="todo.md", text="- [ ] Foo\n")
+        context = build_context(entries=[], done_by_path={}, unlabeled=unlabeled, base_dir=".")
+        assert context is not None
+        self.assertIn("(todo.md:1)", context)
+        self.assertIn("🏷️ 1 todo missing a label; reply **`[la]bel`**", context)
+        self.assertNotIn("📋", context)
+
+
+class FindUnlabeledEntriesTest(unittest.TestCase):
+    """Test the `find_unlabeled_entries` function."""
+
+    def find_heads(
+        self,
+        path: str,
+        text: str,
+    ) -> list[str]:
+        """
+        Returns the heads find_unlabeled_entries reports.
+
+        :param path: Path to hand it.
+        :param text: File contents to hand it.
+        :return: Each reported entry's head.
+        """
+        heads: list[str] = []
+        for entry in find_unlabeled_entries(path=path, text=text):
+            heads.append(entry.head)
+        return heads
+
+    def test_finds_entry_without_labels(self) -> None:
+        """Ensure find_unlabeled_entries skips labeled, done and plain-bullet entries."""
+        text = TODO_TEXT + "- Foo without a checkbox\n"
+        self.assertEqual(self.find_heads(path="todo.md", text=text), ["Check the trailing period"])
+
+    def test_finds_entry_missing_one_label(self) -> None:
+        """Ensure find_unlabeled_entries reports an entry carrying only one of the two labels."""
+        text = "- [ ] Foo\n  P2\n- [ ] Bar\n  S3\n- [ ] Baz\n  P2\n  S3\n"
+        self.assertEqual(self.find_heads(path="todo.md", text=text), ["Foo", "Bar"])
+
+    def test_reads_labels_past_a_blank_line(self) -> None:
+        """Ensure find_unlabeled_entries accepts labels below detail set off by blank lines."""
+        text = "- [ ] Foo\n\n  - Detail\n\n  P2\n  S3\n"
+        self.assertEqual(self.find_heads(path="todo.md", text=text), [])
+
+    def test_skips_fenced_example(self) -> None:
+        """Ensure find_unlabeled_entries skips an entry inside a code fence."""
+        self.assertEqual(self.find_heads(path="todo.md", text="```\n- [ ] Foo\n```\n"), [])
+
+    def test_skips_other_markdown(self) -> None:
+        """Ensure find_unlabeled_entries leaves a CLAUDE.md checklist alone."""
+        self.assertEqual(self.find_heads(path="CLAUDE.md", text="## TODO\n\n- [ ] Foo\n"), [])
 
 
 class DoneHeadsTest(unittest.TestCase):
@@ -320,6 +380,7 @@ class MainTest(unittest.TestCase):
             context = json.loads(output)["hookSpecificOutput"]["additionalContext"]
             self.assertIn("2 open todos at P2 or better", context)
             self.assertIn("- P1 S4: Rename the deploy script (todo.md:14)", context)
+            self.assertIn("1 open todo missing a `P#` or `S#` line (todo.md:13)", context)
 
     def test_reads_todo_section_of_claude_md(self) -> None:
         """Ensure the hook reports a CLAUDE.md TODO entry at its real line."""

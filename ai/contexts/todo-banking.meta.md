@@ -56,6 +56,10 @@ Whoever picks the task up months later redoes the counts and the plan against th
 
 
 
+- It reads the files at rest, so it catches an entry however it got there: typed by hand, written by a script or pulled from another machine.
+
+
+
 1.
 2.
    -
