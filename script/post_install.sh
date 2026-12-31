@@ -270,6 +270,65 @@ elif [[ "${OSTYPE}" == "linux-gnu"* ]]; then
     bt_pop # linux section
 fi
 
+bt_push "ipython"
+install_ipython() {
+    # Run ipython by the name each platform installs it under: Ubuntu's package only ships `ipython3`.
+    local ipython_command="ipython"
+    if [[ "${OSTYPE}" == "darwin"* ]]; then
+        if ! command -v ipython >/dev/null; then
+            brew install ipython
+            brew link --overwrite ipython
+        fi
+    elif [[ "${OSTYPE}" == "linux-gnu"* ]]; then
+        ipython_command="ipython3"
+        if dot_star_ipython3_missing; then
+            sudo apt-get install -y ipython3
+        fi
+    fi
+
+    "${ipython_command}" profile create
+    local config_file=~/.ipython/profile_default/ipython_config.py
+    local header="# Begin dot-star ipython config."
+    local footer="# End dot-star ipython config."
+    local managed_lines=(
+        "c.TerminalInteractiveShell.confirm_exit = False"
+        "c.TerminalInteractiveShell.editing_mode = 'vi'"
+        "c.TerminalInteractiveShell.editor = 'vi'"
+    )
+
+    # Drop any prior managed block AND any bare duplicates of managed lines
+    # left over from when the install just `>>`-appended them every run.
+    # `|`-delimited because BSD awk rejects newlines in `-v` values.
+    local managed_joined
+    managed_joined="$(
+        IFS='|'
+        echo "${managed_lines[*]}"
+    )"
+    local tmp_config="${config_file}.tmp"
+    awk \
+        -v header="${header}" \
+        -v footer="${footer}" \
+        -v managed="${managed_joined}" '
+        BEGIN {
+            n = split(managed, arr, "|")
+            for (i = 1; i <= n; i++) drop[arr[i]] = 1
+        }
+        $0 == header { in_block = 1; next }
+        $0 == footer { in_block = 0; next }
+        in_block { next }
+        $0 in drop { next }
+        { print }
+    ' "${config_file}" >"${tmp_config}" && mv "${tmp_config}" "${config_file}"
+
+    {
+        echo "${header}"
+        printf '%s\n' "${managed_lines[@]}"
+        echo "${footer}"
+    } >>"${config_file}"
+}
+install_ipython
+bt_pop
+
 bt_push "pip upgrade"
 
 # Skip an externally managed interpreter: its package manager ships pip and
