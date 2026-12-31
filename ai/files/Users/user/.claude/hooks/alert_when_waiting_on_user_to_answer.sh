@@ -51,4 +51,6 @@ ring_bell_in_claude_pane() {
 }
 
 ring_bell_in_claude_pane
-"${HOME}/.claude/hooks/play_chime_unless_recent.py" "Glass"
+
+# Pass the hook payload on through stdin, which nothing above reads.
+"${HOME}/.claude/hooks/chime_when_waiting_on_user_by_urgency.py"
