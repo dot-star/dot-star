@@ -130,6 +130,12 @@ Count a question word as opening a question only when more words follow it: a ba
         - Read the first unticked box as the next step wherever a rule here names `Next step`.
     - Show the filename, design and steps in the draft, so I can send it to the shared file instead.
     - Create the file beside the shared one's real path (`readlink -f`), then link it into `~/.dot-star/ai/contexts/` under the same name.
+  - Run this check on every draft before showing it and on every update before committing it, fixing each miss first:
+    1. Every part of `## Design` that takes work has a box in `## Steps`.
+    2. Every box matches the repo's current default branch: ticked only when the work landed there.
+    3. Every decision is one I made or agreed to. Move anything else to `Open question`.
+    4. Every name in the entry (a file, setting or secret) matches the code as it stands.
+    5. The entry stands alone, per the rule at the top of this list.
   - Show two readings of what I'm after, numbered `1` and `2`, likeliest first. Give each its own title, objective, done when and next step, then show the remaining labels once beneath both.
     - Make the readings differ in the goal itself (the literal ask against the larger aim behind it), never only in wording.
   - Ask `Bank which one?` with **`[1]`** and **`[2]`** stacked beneath it, each followed by its title, and stop there. Write nothing until I answer.

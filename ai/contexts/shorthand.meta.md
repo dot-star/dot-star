@@ -130,6 +130,12 @@ A lone word can't be asking about a token, since it names none.
         - A separate `Next step` line would need rewriting each time a box gets ticked.
     -
     - The session-start check flags a personal doc that has no link.
+  - Each rule here is easy to follow alone and easy to miss while writing; only a list gets run against the finished draft. An update skips the draft, so it needs its own pass.
+    1. Progress is tracked only in the boxes, so design work without one gets missed on resume.
+    2. A box ticked from memory hides work that never landed, and an open one gets landed work redone.
+    3. A suggestion filed as a decision gets followed without ever being weighed.
+    4. A later change can rename what the design describes, and the resumed session builds to the old name.
+    5. What feels obvious mid-session is exactly what the next session can't see.
   - The session guesses its own objective, and a wrong guess is easier to spot beside a second one than alone.
     - Two wordings of one goal leave nothing to pick between.
   - A wrong objective gets corrected only while the conversation that corrects it still exists.
