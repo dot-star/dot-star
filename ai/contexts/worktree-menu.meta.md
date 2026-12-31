@@ -60,7 +60,11 @@
     - The stand-in is the only place promote, land and close show their reply shape, so it has to show one number per tree or it understates the pick.
   - Dropped `staged` because a series' later commits are unstaged yet still get trees.
     - A series in one worktree is the same problem as commits spread over several: more than one commit is on the table, so each needs its own subjects. Showing only the staged one hid that a second commit was coming and left no way to name it in the same reply.
-    - The label has to say how to see each commit's diff, since only the first one is in the index: `cN` shows commit N's diff, staged or not.
+    -
+      -
+        -
+        -
+        - The label has to say how to see each commit's diff, since only the first one is in the index: `cN` shows commit N's diff, staged or not.
       -
     -
     -
