@@ -1,6 +1,16 @@
-# Give ov the keys less uses, for git_pager.sh.
-# Copied from the KeyBind section of `ov --generate-config=less`, with space
-# moved from next_section to page_down to match less.
+# Configure ov for git_pager.sh.
+
+# Color the pinned file name row to stand out from added and removed lines.
+General:
+    Style:
+        SectionLine:
+            Background: "#ffd700"
+            Bold: true
+            Foreground: "#000000"
+
+# Give ov the keys less uses. Copied from the KeyBind section of
+# `ov --generate-config=less`, with space moved from next_section to page_down to
+# match less.
 KeyBind:
     align_format:
         - "ctrl+alt+f"

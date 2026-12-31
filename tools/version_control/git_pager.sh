@@ -35,15 +35,19 @@ if [[ "${diff_style}" == "words" ]]; then
         --section-delimiter "^diff --"
 fi
 
-# Pin delta's hunk header (`• path:line:`) with the rule beneath it. Match the
-# headings delta's own navigation does, so n and N still jump between files.
+# Pin delta's hunk header (`• path:line:`). Match the headings delta's own
+# navigation does, so n and N still jump between files.
 ov_command+=(
     --pattern "^(commit|added:|removed:|renamed:|Δ|•)"
     --regexp-search
     --section-delimiter "^•"
-    --section-header-num 2
 )
 
 # Quote by hand, since macOS's bash garbles non-ASCII characters under %q.
 printf -v quoted_ov_command "'%s' " "${ov_command[@]}"
-exec delta --pager "${quoted_ov_command}"
+
+# Drop delta's box around the header, which splits a long header into lines ov
+# can't tell belong together, so ov pins and colors every wrapped row.
+exec delta \
+    --hunk-header-decoration-style "none" \
+    --pager "${quoted_ov_command}"

@@ -42,7 +42,7 @@ run_pager() {
 }
 
 output="$(run_pager "with_ov" "")"
-expect_contains "line diff renders with delta" "${output}" "delta --pager"
+expect_contains "line diff renders with delta" "${output}" "delta --hunk-header-decoration-style none --pager"
 expect_contains "line diff pins the hunk header" "${output}" "'--section-delimiter' '^•'"
 
 output="$(run_pager "with_ov" "words")"
