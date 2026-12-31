@@ -22,20 +22,20 @@ echo "bat ${*}"
 EOF
 chmod +x "${work_dir}/bin/bat"
 
-# Stand in for `glow' too, plus `tput' so the width it gets is fixed.
+# Stand in for `glow' too, plus `less' so what glow printed comes out bare.
 cat >"${work_dir}/bin/glow" <<'EOF'
 #!/usr/bin/env bash
-echo "PAGER=${PAGER} glow ${*}"
+echo "glow ${*}"
 if read -r -t 1 line; then
     echo "glow read stdin: ${line}"
 fi
 EOF
 chmod +x "${work_dir}/bin/glow"
-cat >"${work_dir}/bin/tput" <<'EOF'
+cat >"${work_dir}/bin/less" <<'EOF'
 #!/usr/bin/env bash
-echo "100"
+cat "${@: -1}"
 EOF
-chmod +x "${work_dir}/bin/tput"
+chmod +x "${work_dir}/bin/less"
 
 # End the session on end of output by raising: the pty module in macOS's own Python otherwise waits forever.
 cat >"${work_dir}/run_in_pty.py" <<'EOF'
@@ -130,8 +130,8 @@ for shell in "${shells[@]}"; do
     check "${shell}" "run_in_tty" "pretty_cat -v a.txt" $'one\ntwo\nthree'
     check "${shell}" "run_in_pipe" "pretty_cat a.txt" $'one\ntwo\nthree'
 
-    check "${shell}" "run_in_tty" "pretty_cat c.md" "PAGER=less --RAW-CONTROL-CHARS --quit-if-one-screen glow --pager --style=${checkout}/tools/glow/style.json --width=100 c.md"
-    check "${shell}" "run_in_tty" "echo x | pretty_cat c.md" "PAGER=less --RAW-CONTROL-CHARS --quit-if-one-screen glow --pager --style=${checkout}/tools/glow/style.json --width=100 c.md"
+    check "${shell}" "run_in_tty" "pretty_cat c.md" "glow --style=${checkout}/tools/glow/style.json --width=80 c.md"
+    check "${shell}" "run_in_tty" "echo x | pretty_cat c.md" "glow --style=${checkout}/tools/glow/style.json --width=80 c.md"
     check "${shell}" "run_in_tty" "pretty_cat -n c.md" "bat --style=plain -n c.md"
     check "${shell}" "run_in_tty" "pretty_cat a.txt c.md" "bat --style=plain a.txt c.md"
     check "${shell}" "run_in_pipe" "pretty_cat c.md" "# six"

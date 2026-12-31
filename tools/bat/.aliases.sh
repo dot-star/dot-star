@@ -8,8 +8,8 @@ find_bat_command() {
     fi
 }
 
-# Find the style relative to this file, so a worktree loads its own copy (zsh names the sourced file in $0).
-markdown_style_file="$(builtin cd "$(dirname "${BASH_SOURCE[0]:-${0}}")/../glow" >/dev/null && pwd)/style.json"
+# Find the pager relative to this file, so a worktree runs its own copy (zsh names the sourced file in $0).
+markdown_pager="$(builtin cd "$(dirname "${BASH_SOURCE[0]:-${0}}")/../glow" >/dev/null && pwd)/page_rendered_markdown.py"
 
 # Check that the arguments are one markdown file and `glow' is there to render it.
 can_render_markdown() {
@@ -57,15 +57,7 @@ pretty_cat() {
     if [[ ! -t 1 ]]; then
         command cat "${@}"
     elif can_render_markdown "${@}"; then
-        # Page only what overflows the screen, the way bat does.
-        # Pin the width; glow otherwise wraps at its own default.
-        # Close off stdin; glow otherwise reads it over the file.
-        PAGER="less --RAW-CONTROL-CHARS --quit-if-one-screen" glow \
-            --pager \
-            --style="${markdown_style_file}" \
-            --width="$(tput cols)" \
-            "${1}" \
-            <"/dev/null"
+        python3 "${markdown_pager}" "${1}"
     elif [[ -n "${bat_cmd}" ]]; then
         "${bat_cmd}" --style=plain "${@}"
     else
