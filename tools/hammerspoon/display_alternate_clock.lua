@@ -9,6 +9,16 @@ PST_time_command = "TZ='America/Los_Angeles' date '+%a %b %e %H:%M' | perl -pe '
 -- Keep the main screen's width private to this file, so another file's global of the same name can't move the clock.
 local full_screen_width
 
+-- Size each of the clock's two rows.
+local ROW_HEIGHT = 19
+local ROW_WIDTH = 220
+
+-- Clear the menu bar on a desktop.
+local DESKTOP_CLOCK_TOP = 24
+
+-- Hold the watchers and the tick timer in the table this module returns, which require() keeps, so garbage collection can't stop them.
+local alternateClock = {}
+
 function update_clock_position()
     -- print('update_clock_position')
 
@@ -21,36 +31,22 @@ function update_clock_position()
     full_screen_width = local_main_screen_coords.w
     -- print(string.format('full_screen_width: %s', full_screen_width))
 
-    h = 19
-    w = 220
-
-    x = full_screen_width - w
-    y = 24
-    -- print(string.format('x: %s', x))
-    -- print(string.format('y: %s', y))
-
     eachClockPair(function(a, b, pair)
         a:frame({
             x = clockLeft(pair),
             y = clockTop(pair),
-            h = h,
-            w = w,
+            h = ROW_HEIGHT,
+            w = ROW_WIDTH,
         })
 
         b:frame({
             x = clockLeft(pair),
-            y = clockTop(pair) + h,
-            h = h,
-            w = w,
+            y = clockTop(pair) + ROW_HEIGHT,
+            h = ROW_HEIGHT,
+            w = ROW_WIDTH,
         })
     end)
 end
-
-h = 19
-w = 252
-
-x = 0
-y = 0
 
 textAlignment = 'right'
 
@@ -86,8 +82,8 @@ function newClockRow(
     local row = hs.canvas.new{
         x = rowX,
         y = rowY,
-        h = h,
-        w = w,
+        h = ROW_HEIGHT,
+        w = ROW_WIDTH,
     }
     row[1] = {
         -- Prod transparent:
@@ -139,25 +135,25 @@ end
 function clockTop(pair)
     if titleBarClockInset(pair) ~= nil then
         -- Center both rows in the title bar's height, level with the dots.
-        return (TITLE_BAR_HEIGHT - 2 * h) / 2
+        return (TITLE_BAR_HEIGHT - 2 * ROW_HEIGHT) / 2
     elseif not pair.fullScreen then
-        return y
+        return DESKTOP_CLOCK_TOP
     end
     return FULL_SCREEN_CLOCK_TOP
 end
 
 -- Return the clock's width, so show_space_position can make room for it beside the dots.
 function alternateClockWidth()
-    return w
+    return ROW_WIDTH
 end
 
 -- Return the left edge of `pair`'s rows: flush right, or left of what the page dots keep in the title bar.
 function clockLeft(pair)
     local inset = titleBarClockInset(pair)
     if inset == nil then
-        return x
+        return full_screen_width - ROW_WIDTH
     end
-    return full_screen_width - inset - w
+    return full_screen_width - inset - ROW_WIDTH
 end
 
 clockHovered = false
@@ -216,8 +212,7 @@ local function clockContains(point)
 end
 
 -- Hide the clock while the pointer is over it by watching the pointer, since rows with their own mouse events would swallow clicks meant for what's behind them.
--- Hold the tap in a global so garbage collection can't stop it.
-clockHoverWatcher = hs.eventtap.new({
+alternateClock.hoverWatcher = hs.eventtap.new({
     hs.eventtap.event.types.mouseMoved,
     hs.eventtap.event.types.leftMouseDragged,
 }, function(event)
@@ -302,7 +297,7 @@ function showClockOnFocusedSpace()
         fullScreen = hs.spaces.spaceType(focused) == 'fullscreen',
     }
     pair.a = newClockRow(clockLeft(pair), clockTop(pair))
-    pair.b = newClockRow(clockLeft(pair), clockTop(pair) + h)
+    pair.b = newClockRow(clockLeft(pair), clockTop(pair) + ROW_HEIGHT)
     pair.a[2].text = pst_text
     pair.b[2].text = est_text
     pair.a:show()
@@ -320,8 +315,8 @@ local CLOSED_SPACE_SETTLE_SECONDS = 1
 -- Hold the pending re-check, so a burst of switches runs it once.
 local clockSettleTimer = nil
 
--- Hold the watcher in a global so garbage collection can't stop it.
-spacesWatcher = hs.spaces.watcher.new(function()
+-- Follow the focus to each Space it lands on.
+alternateClock.spacesWatcher = hs.spaces.watcher.new(function()
     showClockOnFocusedSpace()
 
     -- Check again once macOS settles, so a Space that closed during the switch loses its pair.
@@ -340,7 +335,7 @@ local CLOCK_TICK_SLACK_SECONDS = 0.1
 -- Tick at each minute's start, so the clock turns over with the minute rather than up to a tick late.
 local function scheduleClockTick()
     local delay = 60 - hs.timer.secondsSinceEpoch() % 60 + CLOCK_TICK_SLACK_SECONDS
-    t = hs.timer.doAfter(delay, function()
+    alternateClock.tickTimer = hs.timer.doAfter(delay, function()
         update_clock_time()
         scheduleClockTick()
     end)
@@ -348,10 +343,10 @@ end
 scheduleClockTick()
 
 -- Watch for addition or removal of a monitor and update positioning.
-current_screen_count = 0
-screenWatcher = hs.screen.watcher.new(function()
+local current_screen_count = 0
+alternateClock.screenWatcher = hs.screen.watcher.new(function()
     -- print(string.format('current screen count: %s', current_screen_count))
-    screen_count = #hs.screen.allScreens()
+    local screen_count = #hs.screen.allScreens()
     -- print(string.format('number of screens now: %s', screen_count))
     if screen_count ~= current_screen_count then
         -- print('layout changed')
@@ -361,3 +356,5 @@ screenWatcher = hs.screen.watcher.new(function()
         -- print('layout did not change')
     end
 end):start()
+
+return alternateClock
