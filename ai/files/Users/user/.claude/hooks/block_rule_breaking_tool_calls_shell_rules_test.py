@@ -3,7 +3,7 @@
 Tests for block_rule_breaking_tool_calls_shell_rules: which command spellings each rule stops.
 
 Each `*_DENIED` and `*_ALLOWED` table holds one case per row, led by a label the
-failure message shows.
+failure message shows. A `BUILD_FLAGS_DENIED` row ends on the installed build that rejects the flag.
 """
 
 import unittest
@@ -11,6 +11,7 @@ import unittest
 from block_rule_breaking_tool_calls_parse import ParsedCommand
 from block_rule_breaking_tool_calls_parse import parse_command
 from block_rule_breaking_tool_calls_shell_rules import check_background_trim
+from block_rule_breaking_tool_calls_shell_rules import check_build_flags
 from block_rule_breaking_tool_calls_shell_rules import check_native_flag_pipes
 
 NATIVE_FLAG_PIPES_DENIED = [
@@ -75,6 +76,31 @@ BACKGROUND_TRIM_ALLOWED = [
     ("background command whose trim feeds a later stage", "make build | tail -40 | grep error", True),
     ("background tail of a file, not a trim", "tail -f server.log", True),
     ("background chain with no trim", "make build || make clean", True),
+]
+
+BUILD_FLAGS_DENIED = [
+    ("date -j -f parses a date the BSD way", 'date -j -f "%Y-%m-%d" 2026-06-30 "+%A %b %e"', "GNU"),
+    ("date -jf bundles the same flags into one cluster", 'date -jf "%Y-%m-%d" 2026-06-30', "GNU"),
+    ("date -v adjusts the date the BSD way", 'date -u -v+1d "+%F"', "GNU"),
+    ("stat -f takes a BSD format string", 'stat -f "%z" README.md', "GNU"),
+    ("stat -Lf bundles the format flag into a cluster", "stat -Lf %z README.md", "GNU"),
+    ("sed --quiet is a GNU long flag", 'sed --quiet "1,5p" file', "BSD"),
+    ("awk --field-separator is a GNU long flag", 'awk --field-separator=, "{print \\$1}" file', "BSD"),
+    ("xargs --max-args is a GNU long flag", "xargs --max-args=1 echo", "BSD"),
+]
+
+BUILD_FLAGS_ALLOWED = [
+    ("date --date is the GNU spelling", 'date --date=2026-06-30 "+%A %b %e"'),
+    ("date -d is the short GNU spelling", 'date -d "2026-06-30" +%F'),
+    ("stat --format is the GNU spelling", 'stat --format="%s" README.md'),
+    ("stat -f without a format string asks GNU for filesystem info", "stat -f /"),
+    ("sed -n is the short flag both builds accept", 'sed -n "1,5p" file'),
+    ("sed -i takes the BSD empty suffix", 'sed -i "" -e s/a/b/ file'),
+    ("sed downstream of a pipe keeps its short flag", "git log --oneline | sed -n 1p"),
+    ("git log --date is not the date command", 'git log --date=iso --pretty=format:"%ad %s"'),
+    ("grep takes long flags on both builds", "grep --recursive --files-with-matches foo ."),
+    ("a pattern holding the BSD flag letters is not a flag", "grep --recursive --files-with-matches jv ."),
+    ("a word ending in date is not the date command", "echo updated -v"),
 ]
 
 
@@ -152,6 +178,53 @@ class BackgroundTrimTest(unittest.TestCase):
         """Ensure check_background_trim denies a trim fed by a whole `( ... )`."""
         parsed = parse(command="(make clean; make build) | tail -40")
         self.assertEqual(len(check_background_trim(parsed=parsed, run_in_background=True)), 1)
+
+
+class BuildFlagsTest(unittest.TestCase):
+    """Test the `check_build_flags` function."""
+
+    def test_denies_flag_installed_build_rejects(self) -> None:
+        """Ensure check_build_flags denies each flag the installed build has no spelling for."""
+        for label, command, build in BUILD_FLAGS_DENIED:
+            with self.subTest(label):
+                decisions = check_build_flags(parsed=parse(command=command), read_build=lambda _tool, b=build: b)
+                self.assertEqual(len(decisions), 1)
+
+    def test_allows_flag_on_its_own_build(self) -> None:
+        """Ensure check_build_flags allows the same flags once the other build is installed."""
+        other_builds = {
+            "BSD": "GNU",
+            "GNU": "BSD",
+        }
+        for label, command, build in BUILD_FLAGS_DENIED:
+            with self.subTest(label):
+                other_build = other_builds[build]
+                decisions = check_build_flags(parsed=parse(command=command), read_build=lambda _tool, b=other_build: b)
+                self.assertEqual(decisions, [])
+
+    def test_allows_flags_any_build_takes(self) -> None:
+        """Ensure check_build_flags allows the remaining commands whichever build is installed."""
+        for build in ("BSD", "GNU"):
+            for label, command in BUILD_FLAGS_ALLOWED:
+                with self.subTest(label, build=build):
+                    decisions = check_build_flags(parsed=parse(command=command), read_build=lambda _tool, b=build: b)
+                    self.assertEqual(decisions, [])
+
+    def test_allows_mention_in_text(self) -> None:
+        """Ensure check_build_flags allows a quoted mention of a flag."""
+        parsed = parse(command="echo 'use sed --quiet here'")
+        self.assertEqual(check_build_flags(parsed=parsed, read_build=lambda _tool: "BSD"), [])
+
+    def test_denies_flag_inside_substitution(self) -> None:
+        """Ensure check_build_flags reads the command a `$( ... )` runs."""
+        parsed = parse(command='size="$(stat -f %z README.md)"')
+        self.assertEqual(len(check_build_flags(parsed=parsed, read_build=lambda _tool: "GNU")), 1)
+
+    def test_names_installed_build(self) -> None:
+        """Ensure check_build_flags names the tool and both builds in its reason."""
+        parsed = parse(command="xargs --max-args=1 echo")
+        decision = check_build_flags(parsed=parsed, read_build=lambda _tool: "BSD")[0]
+        self.assertIn("The xargs on this machine is the BSD build, not the GNU one", decision.reason)
 
 
 if __name__ == "__main__":

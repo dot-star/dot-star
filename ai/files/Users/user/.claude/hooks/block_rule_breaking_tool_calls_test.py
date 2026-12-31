@@ -16,6 +16,7 @@ import tempfile
 import unittest
 from dataclasses import replace
 from typing import Any
+from unittest.mock import patch
 
 from block_rule_breaking_tool_calls_parse import Redirect
 from block_rule_breaking_tool_calls_parse import parse_command
@@ -769,6 +770,29 @@ class HookContractTest(unittest.TestCase):
                         "tool_name": "Bash",
                     }
                 )
+                self.assertEqual('"permissionDecision":"deny"' in output, denied)
+
+    def test_reads_build_from_version_banner(self) -> None:
+        """Ensure the hook denies a GNU flag only when the tool's banner doesn't name GNU."""
+        directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, directory)
+        sed_path = os.path.join(directory, "sed")
+        payload = {
+            "cwd": REPO,
+            "session_id": SESSION_ID,
+            "tool_input": {"command": "sed --quiet 5p notes.txt"},
+            "tool_name": "Bash",
+        }
+        path_with_fake_sed = directory + os.pathsep + os.environ["PATH"]
+        for banner, denied in (("sed (GNU sed) 4.9", False), ("sed: illegal option", True)):
+            with self.subTest(banner):
+                with open(sed_path, "w", encoding="utf-8") as fake_sed:
+                    fake_sed.write(f"#!/bin/sh\necho '{banner}'\n")
+                os.chmod(sed_path, 0o755)
+
+                with patch.dict(os.environ, {"PATH": path_with_fake_sed}):
+                    output = self.run_hook(payload=payload)
+
                 self.assertEqual('"permissionDecision":"deny"' in output, denied)
 
     def test_reminds_without_permission_decision(self) -> None:

@@ -44,6 +44,7 @@ from block_rule_breaking_tool_calls_rules import repo_name
 from block_rule_breaking_tool_calls_rules import strongest
 from block_rule_breaking_tool_calls_rules import touched_paths_from_tool_calls
 from block_rule_breaking_tool_calls_shell_rules import check_background_trim
+from block_rule_breaking_tool_calls_shell_rules import check_build_flags
 from block_rule_breaking_tool_calls_shell_rules import check_native_flag_pipes
 from record_pending_paths_when_commit_all_requested_rules import handed_over_paths_file
 from transcript_entries import entry_prompts
@@ -452,6 +453,39 @@ def build_output(decision: Decision) -> dict[str, Any]:
     }
 
 
+def installed_build(tool: str) -> str:
+    """
+    Returns which build of a tool is on PATH, read off its own version banner.
+
+    The GNU ones name themselves; the BSD ones answer `--version` with their own
+    text or reject the flag outright.
+
+    :param tool: Program name (e.g. `sed`).
+    :return: "GNU" or "BSD".
+    """
+    try:
+        result = subprocess.run(
+            [
+                tool,
+                "--version",
+            ],
+            # Read a rejected flag as an answer: only the BSD builds reject it.
+            check=False,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return "BSD"
+
+    if "GNU" in result.stdout:
+        return "GNU"
+    else:
+        return "BSD"
+
+
 def decide_shell(
     command: str,
     run_in_background: bool,
@@ -469,6 +503,7 @@ def decide_shell(
 
     decisions: list[Decision] = []
     decisions.extend(check_background_trim(parsed=parsed, run_in_background=run_in_background))
+    decisions.extend(check_build_flags(parsed=parsed, read_build=installed_build))
     decisions.extend(check_native_flag_pipes(parsed=parsed))
     return decisions
 

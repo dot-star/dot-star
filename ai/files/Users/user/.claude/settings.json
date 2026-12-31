@@ -181,10 +181,6 @@
             "type": "command"
           },
           {
-            "command": "${HOME}/.claude/hooks/block_wrong_build_flags.sh",
-            "type": "command"
-          },
-          {
             "command": "${HOME}/.claude/hooks/ask_before_each_github_comment.py",
             "type": "command"
           },
