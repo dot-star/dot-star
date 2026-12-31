@@ -62,19 +62,19 @@ jobs:
 
       - name: Create or update pull request
         id: cpr
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
-        with:
-          commit-message: Update pre-commit dependencies
-          title: ⬆ Update pre-commit dependencies
-          body: |
+        run: bash scripts/create_or_update_pull_request.sh "."
+        env:
+          BODY: |
             ```diff
             ${{ steps.gather-changes.outputs.changes }}
             ```
-          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
-          branch: create-pull-request/pre-commit
-          committer: GitHub <noreply@github.com>
-          delete-branch: true
-          token: ${{ secrets.DOT_STAR_TOKEN }}
+          BRANCH: create-pull-request/pre-commit
+          COMMIT_MESSAGE: Update pre-commit dependencies
+          # Push and open as a collaborator so Lint starts; GITHUB_TOKEN pushes don't trigger workflows.
+          GITHUB_TOKEN: ${{ secrets.DOT_STAR_TOKEN }}
+          HEAD_REPOSITORY: ${{ github.repository }}
+          LABELS: ''
+          TITLE: ⬆ Update pre-commit dependencies
 
       - name: Pull request created or updated
         if: ${{ steps.cpr.outputs.pull-request-number }}
