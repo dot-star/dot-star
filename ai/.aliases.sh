@@ -1166,7 +1166,7 @@ EOF
     done
 
     # Mark the throwaway chat for prune; its transcript opens like a real session, so prune can't tell.
-    mkdir --parents -- "/tmp/claude/prune_marks"
+    mkdir -p -- "/tmp/claude/prune_marks"
     : >"/tmp/claude/prune_marks/${session_id}"
 
     if [[ -z "${subject}" ]]; then

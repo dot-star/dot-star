@@ -12,9 +12,9 @@ run_test() {
     fn="${1}"
     echo "================================================================================" &&
         echo "fn: ${fn}" &&
-        mkdir --parents "testdir/" &&
-        mkdir --parents "testdir/Some Folder/" &&
-        mkdir --parents "testdir/somedir/" &&
+        mkdir -p "testdir/" &&
+        mkdir -p "testdir/Some Folder/" &&
+        mkdir -p "testdir/somedir/" &&
         touch "testdir/Some Folder/file inside folder.txt" &&
         touch "testdir/anotherfile.txt" &&
         touch "testdir/file.txt" &&
@@ -74,7 +74,7 @@ test_all() {
         return 1
     fi
 
-    run_test 'rm --verbose notes*.txt file.txt table\ of\ contents.txt'
+    run_test 'rm -v notes*.txt file.txt table\ of\ contents.txt'
     if [[ "$?" != 0 ]]; then
         return 1
     fi

@@ -80,8 +80,9 @@ docker_image_prune() {
 
     # Use `docker image prune --all' for removing dangling and ununsed images
     # (images not referenced by any container).
-    until="$(date --rfc-3339="date" --date="3 months ago")"
-    docker image prune --all --filter="until=${until}"
+    #
+    # Keep images from about the last three months.
+    docker image prune --all --filter="until=2160h"
 }
 
 alias_docker() {

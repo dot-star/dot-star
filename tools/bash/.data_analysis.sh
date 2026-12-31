@@ -73,7 +73,7 @@ count_lines() {
             gwc --lines
     else
         awk 'NF' |
-            wc --lines
+            wc -l
     fi
 }
 alias lines_count="count_lines"
@@ -393,7 +393,7 @@ sort_json() {
             mv "${tmp_file}" "${file}"
             echo "✅ Sorted ${file}"
         else
-            rm --force "${tmp_file}"
+            rm -f "${tmp_file}"
             echo "Error: failed to sort ${file}"
             return 1
         fi
