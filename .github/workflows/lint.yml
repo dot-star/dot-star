@@ -38,6 +38,15 @@ jobs:
         with:
           python-version-file: .python-version
 
+      # Provide the `lua` and `luac` the Hammerspoon checks run.
+      - name: Install Lua
+        run: |
+          sudo apt-get update
+          sudo apt-get install \
+              --no-install-recommends \
+              --yes \
+              lua5.4
+
       - name: Cache pre-commit
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
