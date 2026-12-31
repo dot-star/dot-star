@@ -1252,5 +1252,16 @@ claude_display_commit_message_options() {
     echo "${options}"
 }
 
+blocked_chime_experiment() {
+    # Pick when the chime for a prompt blocking Claude plays; open sessions follow on their next prompt.
+    # Usage:
+    #   $ blocked_chime_experiment              # show the timing in use
+    #   $ blocked_chime_experiment immediate
+    #   $ blocked_chime_experiment once
+    #   $ blocked_chime_experiment repeat
+    ~/.claude/hooks/set_blocked_chime_timing.py "$@"
+}
+alias bcx="blocked_chime_experiment"
+
 alias clp="~/.dot-star/ai/claude/prune.sh"
 alias prune="~/.dot-star/ai/claude/prune.sh"

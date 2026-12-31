@@ -113,6 +113,67 @@ def close_prompt(
     prompt_file(session=session, agent=agent, prompt=prompt).unlink(missing_ok=True)
 
 
+def claim_prompt_chimes(
+    session: Session,
+    event: dict[str, Any],
+    claim: str,
+) -> None:
+    """
+    Files the event's prompt as open with its chimes claimed, so its later notification stays quiet.
+
+    Files the prompt rather than counting on `record_waiting_tool`, which a
+    parallel hook runs and may not have reached yet. A newer request for the
+    same tool takes the claim over, so one prompt never chimes for two requests.
+
+    :param session: Claude session the prompt is filed under.
+    :param event: PermissionRequest payload naming the tool.
+    :param claim: Id unique to this request.
+    """
+    agent = agent_of(event=event)
+    prompt = event.get("tool_name") or "-"
+
+    with session_lock(session=session):
+        open_prompt(session=session, agent=agent, prompt=prompt)
+        prompt_file(session=session, agent=agent, prompt=prompt).write_text(claim)
+        refresh_session_state(session=session)
+
+
+def holds_prompt_chimes(
+    session: Session,
+    event: dict[str, Any],
+    claim: str,
+) -> bool:
+    """
+    Returns whether the request's prompt still waits on the user.
+
+    :param session: Claude session the prompt is filed under.
+    :param event: PermissionRequest payload naming the tool.
+    :param claim: Id the request passed to `claim_prompt_chimes`.
+    :return: False once the prompt was answered or a newer request took it over.
+    """
+    path = prompt_file(session=session, agent=agent_of(event=event), prompt=event.get("tool_name") or "-")
+
+    try:
+        return path.read_text() == claim
+    except OSError:
+        return False
+
+
+def has_claimed_prompt(session: Session) -> bool:
+    """
+    Returns whether a request hook is already chiming for one of the session's open prompts.
+
+    :param session: Claude session whose prompts to check.
+    :return: True when a notification's chime would repeat the request's.
+    """
+    with session_lock(session=session):
+        for path in open_prompts(session=session):
+            if path.read_text():
+                return True
+
+    return False
+
+
 def close_agent_prompts(
     session: Session,
     agent: str,

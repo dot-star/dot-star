@@ -46,6 +46,11 @@
           {
             "command": "${HOME}/.claude/hooks/announce_window_state.py PermissionRequest",
             "type": "command"
+          },
+          {
+            "async": true,
+            "command": "${HOME}/.claude/hooks/chime_when_permission_request_unanswered.py",
+            "type": "command"
           }
         ]
       }
