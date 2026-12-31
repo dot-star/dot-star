@@ -265,7 +265,7 @@ elif [[ "${OSTYPE}" == "linux-gnu"* ]]; then
     done
 
     if [[ ${#missing_apt[@]} -gt 0 ]]; then
-        sudo apt-get install "${missing_apt[@]}"
+        sudo apt-get "install" --yes "${missing_apt[@]}"
     fi
     bt_pop # linux section
 fi
