@@ -409,7 +409,7 @@ git config --global delta.keep-plus-minus-markers true
 git config --global delta.line-numbers false
 git config --global delta.navigate true
 
-# Show the file path in every hunk header box, so git_pager.sh can pin the file being read while a long diff scrolls.
+# Show the file path in every hunk header, so git_pager.sh can pin the file being read while a long diff scrolls.
 git config --global delta.hunk-header-style "file line-number syntax"
 
 # Install a Monokai variant with lighter dim grays (comments, list markers, diff headers) into bat's cache, where delta reads themes; stock Monokai's grays vanish on the bright diff backgrounds. Ubuntu names the binary `batcat`.
