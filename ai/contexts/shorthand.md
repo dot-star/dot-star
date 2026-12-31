@@ -77,6 +77,59 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
   - Mark the top row with `❯` (the recommended-pick rule in Output).
 - `bank`, `bt` mean "bank todo" (or "bank task"): bank the loose ends the conversation just named as todos, per the banking rule in Output and `~/.dot-star/ai/contexts/todo-banking.md`.
 - `cbank` means "bank a consideration": bank the point the conversation just raised as a todo whose task is to consider it, not to carry it out, per `bank`. Lead the entry with `Consider` (`Consider moving the cache into the loader`), so whoever picks it up weighs the idea and decides rather than implementing it.
+- `sbank`, `bank session`, `bank this session` mean "bank this session": offer two readings of its objective, get my pick, then save an entry to `~/.dot-star/ai/contexts/private-resume-unfinished-sessions.md`, so a new session can pick the work up after this one is gone. It's a handoff, so don't start new work or finish what's open.
+  - Write for someone with none of this session's context: lead with the objective and keep the work done so far to a few short bullets.
+  - Make the entry stand alone: never point at this conversation, a `/tmp` path, a worktree or an unpushed branch, since each gets deleted.
+  - Draft one entry in this shape, dropping any label with nothing to say:
+
+    ```
+    ## <Verb-first title>
+
+    - **Objective:** <what we're trying to get done and why>
+    - **Done when:** <how to tell it's finished>
+    - **Stands at:**
+      - <one short bullet per fact>
+    - **Next step:** <the first thing to do on resume>
+    - **Decided:**
+      - <a choice already made, with its reason>
+    - **Open question:**
+      - <a decision that's mine to make>
+    - **Notes:**
+      - <anything else the next session needs that's written down nowhere else>
+    - **Where:**
+      - <repo, PR or ticket, one per bullet>
+    - **Created:** <YYYY-MM-DD>
+    - **Last updated:** <YYYY-MM-DD>
+    ```
+
+    - Break a label drawn with a nested bullet onto nested bullets even when it holds one fact.
+    - Start both dates on the same day. A re-bank moves `Last updated` and leaves `Created` alone.
+    - Describe pending edits under `Stands at`: what they built, what's still wrong and that they'll need redoing.
+    - Open `Next step` by asking me what's happened since, when this conversation doesn't say.
+    - Keep advice under `Notes` to one bullet: what it concluded, never its steps, checks or cautions.
+  - Give a session its own file instead when it holds a plan we worked out together (choices I made or research that's slow to redo): `private-resume-unfinished-session-<thing>.md` beside the shared one, `<thing>` naming the objective in a few words.
+    - Count one next step as no plan, so it stays a shared entry.
+    - Count advice you could write again from the objective as no plan, however many steps it lists, so it stays a note in the shared entry.
+    - Write the same entry, then a `## Plan` section holding the plan in full: its steps, the reasons behind them and what got ruled out.
+    - Open the section on `**Status:** agreed` or `**Status:** draft`, by whether I signed off on the plan.
+    - Show the filename and the plan in the draft, so I can send it to the shared file instead.
+    - Create the file beside the shared one's real path (`readlink -f`), then link it into `~/.dot-star/ai/contexts/` under the same name.
+  - Show two readings of what I'm after, numbered `1` and `2`, likeliest first. Give each its own title, objective, done when and next step, then show the remaining labels once beneath both.
+    - Make the readings differ in the goal itself (the literal ask against the larger aim behind it), never only in wording.
+  - Ask `Bank which one?` with **`[1]`** and **`[2]`** stacked beneath it, each followed by its title, and stop there. Write nothing until I answer.
+    - On `y` or `1`, append the entry with reading 1.
+    - On `2`, append the entry with reading 2.
+    - On `n`, write nothing and ask what I'm after.
+    - On a correction, redraft and ask again.
+  - Update the existing entry when this session resumed one or an entry matches its title and objective, never a second copy. Ask me when the match is unclear.
+  - Read `git status --porcelain` for the pending edits and leave the worktree, branch and edits exactly as they are.
+    - Warn me in one line above the question when those edits would be slow to redo, so I can commit them first.
+  - Edit the file at its real path (`readlink -f`), touching only this session's entry, since other sessions bank into the same file.
+  - Once it's saved, name the file and say that a bare `z` closes the session and keeps its worktree. Never render `z` as a bracket option.
+- `banked` means "list the banked sessions": render the entries in `~/.dot-star/ai/contexts/private-resume-unfinished-sessions.md` plus every `private-resume-unfinished-session-*.md` beside it, one numbered row each with the title, repo and `Last updated` date, oldest first. A bare-number reply resumes that entry in this session.
+  - On resume, work from the entry alone, never hunting for the old worktree: check whether its PR is still open, restate the objective and next step, then start on the next step.
+    - Check a plan against the code as it stands first and tell me where it no longer fits.
+  - Keep the entry until its objective is done, then delete it. For a session with its own file, delete the file and `unlink` its link.
 - `ae` means "anything else?": list what's still open before we wrap (loose ends, unverified claims, follow-ups the work implies), one numbered item each, ending on the loose-end menu from Output. With nothing open, say so in one line. It's a read, so don't start new work.
 - `le` means "loose ends": list only the work this session surfaced but didn't do (a figure still unsourced, a file still to write, a decision that's mine to make), one numbered item each, ending on the loose-end menu from Output. With none, say so in one line. It's a read, so don't start new work.
 - `eg`, `egs`, `examples` mean "show me examples"

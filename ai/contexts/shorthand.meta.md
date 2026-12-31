@@ -77,6 +77,59 @@ Generated from this file, so the index can't drift from it; one parse per sessio
   -
 -
 -
+- Closing a stalled session used to cost its objective: `cleanupPeriodDays` deletes the transcript within days, so a resumable session is only resumable for a short while. The entry is the durable copy.
+  - The objective is what gets lost and can't be rebuilt; the work itself sits in git.
+  - A pointer to a transcript, a session temp file or a swept worktree leads nowhere by the time anyone resumes.
+  -
+
+    ```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    ```
+
+    - A new fact then diffs as one added line.
+    - Entries can outlive the year, so the dates carry it.
+    - A file list means nothing once the worktree is gone; what the edits taught still saves the next session from the same problem.
+    - A step written as if nothing happened sends the next session over ground already covered.
+    - Steps can be written again from the objective, so they only bury the finding.
+  - A plan sits in no commit, so it goes for good with the transcript. In the shared file it would bury the short entries around it.
+    -
+    - Generic steps saved as a plan get followed in order on resume, when the first move should be asking what has changed since.
+    - A plan cut down to its steps gets its rejected paths retried.
+    - An unlabeled draft reads as a decision and gets followed as one.
+    -
+    - The session-start check flags a personal doc that has no link.
+  - The session guesses its own objective, and a wrong guess is easier to spot beside a second one than alone.
+    - Two wordings of one goal leave nothing to pick between.
+  - A wrong objective gets corrected only while the conversation that corrects it still exists.
+    -
+    -
+    -
+    -
+  - Two entries for one objective drift apart and both read as open.
+  - Banking is a pause, so it never decides what happens to pending work.
+    - The entry keeps a description of the edits, never the edits themselves.
+  -
+  - `z` keeps the worktree where `x` lands it. A bracketed `z` reaches the model instead of the hook that closes the session, costing an extra turn.
+-
+  - The worktree has likely been swept by then and the PR may have merged while the entry sat.
+    - The code moves on while a plan sits.
+  - An entry deleted at resume is lost if that session stalls too.
 - Asking whether anything is left is a common close-out question, so two letters save typing it; the menu at the end lets the answer turn straight into action.
 - Narrower than the wrap-up question above it: that one also sweeps in unverified claims and implied follow-ups, where this one asks only for the undone work, so it fits mid-session too.
 -
