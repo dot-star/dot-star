@@ -754,6 +754,23 @@ class HookContractTest(unittest.TestCase):
         )
         self.assertEqual(json.loads(output)["hookSpecificOutput"]["permissionDecision"], "deny")
 
+    def test_reads_background_flag_from_payload(self) -> None:
+        """Ensure the hook denies a trimmed command only when the call runs in the background."""
+        for run_in_background, denied in ((True, True), (False, False)):
+            with self.subTest(run_in_background=run_in_background):
+                output = self.run_hook(
+                    payload={
+                        "cwd": REPO,
+                        "session_id": SESSION_ID,
+                        "tool_input": {
+                            "command": "make build | tail -40",
+                            "run_in_background": run_in_background,
+                        },
+                        "tool_name": "Bash",
+                    }
+                )
+                self.assertEqual('"permissionDecision":"deny"' in output, denied)
+
     def test_reminds_without_permission_decision(self) -> None:
         """Ensure the hook passes a leading-`cd` reminder as context alone, leaving any prompt in place."""
         output = self.run_hook(

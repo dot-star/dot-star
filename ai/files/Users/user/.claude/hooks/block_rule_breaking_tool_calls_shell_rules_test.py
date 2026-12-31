@@ -10,6 +10,7 @@ import unittest
 
 from block_rule_breaking_tool_calls_parse import ParsedCommand
 from block_rule_breaking_tool_calls_parse import parse_command
+from block_rule_breaking_tool_calls_shell_rules import check_background_trim
 from block_rule_breaking_tool_calls_shell_rules import check_native_flag_pipes
 
 NATIVE_FLAG_PIPES_DENIED = [
@@ -50,6 +51,30 @@ NATIVE_FLAG_PIPES_ALLOWED = [
         "head truncating a downstream stage is not the same cap",
         "git log --oneline | grep --invert-match Merge | head -20",
     ),
+]
+
+BACKGROUND_TRIM_DENIED = [
+    ("background command piped into tail", 'php generate_report.php --from="January 2027" 2>&1 | tail -40', True),
+    ("background command piped into the long-flag form of tail", "npm test | tail --lines=20", True),
+    ("background command piped into bare tail", "make build | tail", True),
+    ("background command piped into head", "make build | head -n 50", True),
+    (
+        "background command trimmed after another stage, with trailing spaces",
+        "make build 2>&1 | grep --invert-match warning | tail -20  ",
+        True,
+    ),
+    ("background trim followed by another command after ;", "make build | tail -40; echo done", True),
+    ("background trim followed by another command after &&", "make build | tail -40 && echo done", True),
+    ("background trim followed by another command after ||", "make build | head -n 5 || echo failed", True),
+    ("background trim followed by another command on the next line", "make build | tail -40\nls | grep build", True),
+]
+
+BACKGROUND_TRIM_ALLOWED = [
+    ("foreground command piped into tail", "make build 2>&1 | tail -40", False),
+    ("background command with no trim", "make build 2>&1", True),
+    ("background command whose trim feeds a later stage", "make build | tail -40 | grep error", True),
+    ("background tail of a file, not a trim", "tail -f server.log", True),
+    ("background chain with no trim", "make build || make clean", True),
 ]
 
 
@@ -93,6 +118,40 @@ class NativeFlagPipesTest(unittest.TestCase):
         """Ensure check_native_flag_pipes reads the pipeline a `$( ... )` runs."""
         command = 'login="$(gh api user | jq .login)"'
         self.assertEqual(len(check_native_flag_pipes(parsed=parse(command=command))), 1)
+
+
+class BackgroundTrimTest(unittest.TestCase):
+    """Test the `check_background_trim` function."""
+
+    def test_denies_trimmed_background_command(self) -> None:
+        """Ensure check_background_trim denies each background command a trim ends."""
+        for label, command, run_in_background in BACKGROUND_TRIM_DENIED:
+            with self.subTest(label):
+                decisions = check_background_trim(
+                    parsed=parse(command=command),
+                    run_in_background=run_in_background,
+                )
+                self.assertEqual(len(decisions), 1)
+
+    def test_allows_other_commands(self) -> None:
+        """Ensure check_background_trim allows a foreground trim and an untrimmed background command."""
+        for label, command, run_in_background in BACKGROUND_TRIM_ALLOWED:
+            with self.subTest(label):
+                decisions = check_background_trim(
+                    parsed=parse(command=command),
+                    run_in_background=run_in_background,
+                )
+                self.assertEqual(decisions, [])
+
+    def test_allows_mention_in_text(self) -> None:
+        """Ensure check_background_trim allows a quoted mention of a trim."""
+        parsed = parse(command="echo 'make build | tail -40'")
+        self.assertEqual(check_background_trim(parsed=parsed, run_in_background=True), [])
+
+    def test_denies_trim_after_subshell(self) -> None:
+        """Ensure check_background_trim denies a trim fed by a whole `( ... )`."""
+        parsed = parse(command="(make clean; make build) | tail -40")
+        self.assertEqual(len(check_background_trim(parsed=parsed, run_in_background=True)), 1)
 
 
 if __name__ == "__main__":

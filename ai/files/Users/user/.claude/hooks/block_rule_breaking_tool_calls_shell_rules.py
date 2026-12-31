@@ -9,6 +9,7 @@ Each rule reads commands and their words, never raw text, so a command quoted in
 argument or written into a heredoc stays quiet.
 
 - A pipeline never redoes work the upstream command does through a flag of its own.
+- A background command never ends in a trim, which hides its progress.
 """
 
 from collections.abc import Iterator
@@ -18,6 +19,21 @@ from block_rule_breaking_tool_calls_parse import SimpleCommand
 from block_rule_breaking_tool_calls_rules import Decision
 from block_rule_breaking_tool_calls_rules import Invocation
 from block_rule_breaking_tool_calls_rules import split_program
+
+BACKGROUND_TAIL_GUIDANCE = (
+    "tail can't know which lines are the last ones until the command exits, so the output file stays empty for the"
+    " whole run."
+)
+
+BACKGROUND_HEAD_GUIDANCE = (
+    "head ends the run early: once it has its lines and exits, the command dies on its next write."
+)
+
+BACKGROUND_TRIM_REASON = """Drop the trailing trim from this background command, so its output file fills as it runs.
+
+{guidance}
+
+Read the output file partway through (or watch it with Monitor) to report progress, then trim the finished file with tail if the log runs long."""
 
 FOLD_BASE64_GUIDANCE = """Fold the decode into the jq expression gh runs itself:
 
@@ -89,6 +105,38 @@ def bare_program(simple: SimpleCommand) -> str:
         return ""
     else:
         return invocation.program
+
+
+def check_background_trim(
+    parsed: ParsedCommand,
+    run_in_background: bool,
+) -> list[Decision]:
+    """
+    Returns a deny when a background command ends any of its pipelines in `tail` or `head`.
+
+    Reading the task's output file mid-run is the only progress report a
+    background command gives, and the trim hides it.
+
+    :param parsed: Whole parsed command.
+    :param run_in_background: Whether the tool call runs in the background.
+    :return: The deny, or an empty list.
+    """
+    if not run_in_background:
+        return []
+
+    last_programs: list[str] = []
+    for stages in pipelines(parsed=parsed):
+        if len(stages) > 1:
+            last_programs.append(bare_program(simple=stages[-1]))
+
+    if "tail" in last_programs:
+        guidance = BACKGROUND_TAIL_GUIDANCE
+    elif "head" in last_programs:
+        guidance = BACKGROUND_HEAD_GUIDANCE
+    else:
+        return []
+
+    return [Decision(verdict="deny", reason=BACKGROUND_TRIM_REASON.format(guidance=guidance))]
 
 
 def check_native_flag_pipes(parsed: ParsedCommand) -> list[Decision]:

@@ -43,6 +43,7 @@ from block_rule_breaking_tool_calls_rules import paths_filled_by_command
 from block_rule_breaking_tool_calls_rules import repo_name
 from block_rule_breaking_tool_calls_rules import strongest
 from block_rule_breaking_tool_calls_rules import touched_paths_from_tool_calls
+from block_rule_breaking_tool_calls_shell_rules import check_background_trim
 from block_rule_breaking_tool_calls_shell_rules import check_native_flag_pipes
 from record_pending_paths_when_commit_all_requested_rules import handed_over_paths_file
 from transcript_entries import entry_prompts
@@ -451,11 +452,15 @@ def build_output(decision: Decision) -> dict[str, Any]:
     }
 
 
-def decide_shell(command: str) -> list[Decision]:
+def decide_shell(
+    command: str,
+    run_in_background: bool,
+) -> list[Decision]:
     """
     Returns every verdict the shell rules reach for a Bash command.
 
     :param command: Command as submitted by the Bash tool call.
+    :param run_in_background: Whether the call runs in the background.
     :return: Verdicts, empty when none fires or the command can't be parsed.
     """
     parsed = parse_command(command=command)
@@ -463,6 +468,7 @@ def decide_shell(command: str) -> list[Decision]:
         return []
 
     decisions: list[Decision] = []
+    decisions.extend(check_background_trim(parsed=parsed, run_in_background=run_in_background))
     decisions.extend(check_native_flag_pipes(parsed=parsed))
     return decisions
 
@@ -494,7 +500,10 @@ def decide(payload: dict[str, Any]) -> Decision | None:
             needs_transcript=needs_transcript,
             needs_branches=needs_branches,
         )
-        decisions = decide_shell(command=command)
+        decisions = decide_shell(
+            command=command,
+            run_in_background=tool_input.get("run_in_background") is True,
+        )
         session_decision = decide_bash(command=command, context=context)
         if session_decision is not None:
             decisions.append(session_decision)
