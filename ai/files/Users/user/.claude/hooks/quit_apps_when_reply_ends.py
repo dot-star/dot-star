@@ -10,7 +10,8 @@ Claude opens (a browser on a pull request) are opened for the user to look at.
 
 Keeps an app open, and listed for the next stop, while one of the session's
 background commands runs or the app's own check says it is in use. Runs at
-session end as well, since an interrupted reply never stops.
+session end as well, since an interrupted reply never stops. No later stop
+follows that one, so it skips the wait for background commands.
 
 Usage:
     Wired in settings.json as a Stop and a SessionEnd hook.
@@ -118,6 +119,19 @@ def is_in_use(app_name: str) -> bool:
     return check()
 
 
+def has_background_command(transcript_path: object) -> bool:
+    """
+    Returns whether one of the session's background commands still runs.
+
+    :param transcript_path: Session transcript, or anything else a payload may carry.
+    :return: True when one does, False without a transcript to read.
+    """
+    if not isinstance(transcript_path, str):
+        return False
+
+    return bool(running_commands(load_entries(transcript_path)))
+
+
 def quit_app(app_name: str) -> bool:
     """
     Asks an app to quit, without waiting for it to finish.
@@ -178,8 +192,7 @@ def quit_apps_opened_here() -> None:
     elif not opened_apps_path.exists():
         return
 
-    transcript_path = payload.get("transcript_path")
-    if isinstance(transcript_path, str) and running_commands(load_entries(transcript_path)):
+    if payload.get("hook_event_name") != "SessionEnd" and has_background_command(payload.get("transcript_path")):
         return
 
     still_open: list[str] = []

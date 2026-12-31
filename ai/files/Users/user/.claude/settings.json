@@ -267,6 +267,7 @@
           },
           {
             "command": "${HOME}/.claude/hooks/quit_apps_when_reply_ends.py",
+            "timeout": 30,
             "type": "command"
           }
         ]

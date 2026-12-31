@@ -124,8 +124,20 @@ class QuitAppsTest(unittest.TestCase):
 
         :return: Every app told to quit so far, in order.
         """
+        return self.run_hook("Stop")
+
+    def run_hook(
+        self,
+        event: str,
+    ) -> list[str]:
+        """
+        Run the hook for one event.
+
+        :param event: Hook event name (e.g. "Stop", "SessionEnd").
+        :return: Every app told to quit so far, in order.
+        """
         payload = {
-            "hook_event_name": "Stop",
+            "hook_event_name": event,
             "session_id": self.session_id,
             "transcript_path": str(self.transcript),
         }
@@ -181,7 +193,7 @@ class QuitAppsTest(unittest.TestCase):
         self.assertEqual(self.end_reply(), [DOCKER_QUIT])
 
     def test_waits_for_a_background_command(self) -> None:
-        """Ensure the hook holds off while one of the session's background commands runs."""
+        """Ensure the hook holds off for a background command, until the session itself ends."""
         self.run_docker_command()
         tool_use = {
             "type": "tool_use",
@@ -209,6 +221,7 @@ class QuitAppsTest(unittest.TestCase):
                 transcript.write(json.dumps(entry) + "\n")
 
         self.assertEqual(self.end_reply(), [])
+        self.assertEqual(self.run_hook("SessionEnd"), [DOCKER_QUIT])
 
 
 if __name__ == "__main__":
