@@ -42,7 +42,7 @@ assert_recorded() {
     local cmd="$2"
     local expected="$3"
 
-    rm --force -- "${MARKER}"
+    rm -f -- "${MARKER}"
     jq --null-input --compact-output \
         --arg cmd "${cmd}" \
         --arg sid "${SESSION_ID}" \
@@ -70,7 +70,7 @@ assert_last_repo() {
     local file_path="$2"
     local expected="$3"
 
-    rm --force -- "${LAST_REPO_MARKER}"
+    rm -f -- "${LAST_REPO_MARKER}"
     jq --null-input --compact-output \
         --arg path "${file_path}" \
         --arg sid "${SESSION_ID}" \
@@ -99,7 +99,7 @@ assert_enter_worktree() {
     local tool_response="$3"
     local expected="$4"
 
-    rm --force -- "${MARKER}"
+    rm -f -- "${MARKER}"
     jq --null-input --compact-output \
         --argjson tool_input "${tool_input}" \
         --argjson tool_response "${tool_response}" \
@@ -161,7 +161,7 @@ assert_bash_last_repo() {
     local cmd="$2"
     local expected="$3"
 
-    rm --force -- "${LAST_REPO_MARKER}"
+    rm -f -- "${LAST_REPO_MARKER}"
     jq --null-input --compact-output \
         --arg cmd "${cmd}" \
         --arg sid "${SESSION_ID}" \
@@ -209,7 +209,7 @@ assert_marker_rewrite() {
     # Backdate the marker, so a rewrite shows as a newer change time.
     touch -t 202001010000 -- "${MARKER}"
     local before
-    before="$(stat --format='%Y' -- "${MARKER}")"
+    before="$(date -r "${MARKER}" "+%s")"
     jq --null-input --compact-output \
         --arg cmd "${cmd}" \
         --arg sid "${SESSION_ID}" \
@@ -217,7 +217,7 @@ assert_marker_rewrite() {
         bash "${HOOK}"
 
     local actual="kept"
-    if [[ "$(stat --format='%Y' -- "${MARKER}")" != "${before}" ]]; then
+    if [[ "$(date -r "${MARKER}" "+%s")" != "${before}" ]]; then
         actual="rewritten"
     fi
 

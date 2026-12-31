@@ -14,7 +14,7 @@ SESSION_ID="test-leave-space-$$"
 # arguments instead of moving the real screen.
 HOP_RECORD="${SANDBOX}/hopped"
 export HOME="${SANDBOX}/home"
-mkdir --parents "${HOME}/.dot-star/ai/claude"
+mkdir -p "${HOME}/.dot-star/ai/claude"
 printf '#!/usr/bin/env bash\necho "$*" >"%s"\n' "${HOP_RECORD}" >"${HOME}/.dot-star/ai/claude/follow_closed_full_screen_space.sh"
 chmod +x "${HOME}/.dot-star/ai/claude/follow_closed_full_screen_space.sh"
 
@@ -26,7 +26,7 @@ assert_hop() {
     local file_path="$2"
     local expected="$3"
 
-    rm --force -- "${HOP_RECORD}"
+    rm -f -- "${HOP_RECORD}"
 
     jq \
         --null-input \

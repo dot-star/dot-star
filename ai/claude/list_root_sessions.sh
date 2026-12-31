@@ -82,10 +82,10 @@ for session_file in "${session_files[@]+"${session_files[@]}"}"; do
 
     # Drop the file of a session that has ended: no registry, or a dead pid.
     if [[ -z "${pid}" ]]; then
-        rm --force -- "${session_file}"
+        rm -f -- "${session_file}"
         continue
     elif ! kill -0 "${pid}" 2>/dev/null; then
-        rm --force -- "${session_file}"
+        rm -f -- "${session_file}"
         continue
     fi
 
@@ -95,7 +95,7 @@ for session_file in "${session_files[@]+"${session_files[@]}"}"; do
         objective="$(head --lines=1 -- "${objective_file}")"
     fi
 
-    edited_at="$(stat --format="%Y" -- "${session_file}")"
+    edited_at="$(date -r "${session_file}" "+%s")"
     age="$(format_age "$((now - edited_at))")"
     rows+="${edited_at}"$'\t'"${name}"$'\t'"edited ${age} ago"$'\t'"${objective}"$'\n'
 done
@@ -109,7 +109,7 @@ printf '%s' "${rows}" |
     sort \
         --numeric-sort \
         --reverse |
-    cut --fields="2-" |
+    cut -f "2-" |
     column \
         -s $'\t' \
         -t

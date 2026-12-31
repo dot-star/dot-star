@@ -345,7 +345,7 @@ JQ
     )
 
     # Stream the transcript through stdin, since its tail outgrows an argument.
-    mkdir --parents -- "$(dirname -- "${close_log}")"
+    mkdir -p -- "$(dirname -- "${close_log}")"
     print_transcript_tail "${transcript_path}" |
         command jq \
             --raw-input \

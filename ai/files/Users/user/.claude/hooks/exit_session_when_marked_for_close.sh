@@ -47,7 +47,7 @@ fi
 # Stop hook blocking it in parallel still reads as a running turn.
 turn_before=$(describe_turn "${session_id}")
 fingerprint=$(stop_fingerprint "${last_message}")
-mkdir --parents -- "${open_turns_dir}"
+mkdir -p -- "${open_turns_dir}"
 echo "${fingerprint}" >"${open_turns_dir}/${session_id}"
 
 close_mark="${close_marks_dir}/${session_id}"
@@ -75,7 +75,7 @@ if [[ "${trigger}" == "stop hook" ]]; then
     fi
 
     if [[ -n "${unshipped}" ]]; then
-        rm --force -- "${prune_marks_dir}/${session_id}"
+        rm -f -- "${prune_marks_dir}/${session_id}"
         reason=$'Kept the session open: closing would strand commits GitHub only takes through a pull request.\n'
         reason+=$'\n'
         reason+="${unshipped}"$'\n'
@@ -119,7 +119,7 @@ close_session() {
 
     # Leave the Space here for a close mark, since no hook left it when the mark landed.
     if [[ -e "${close_mark}" ]]; then
-        rm --force -- "${close_mark}"
+        rm -f -- "${close_mark}"
         leave_full_screen_space "${session_id}" "${claude_pid}"
     fi
 

@@ -26,13 +26,13 @@ unset CLAUDE_FORKED_TRANSCRIPT
 # arguments instead of moving the real screen.
 HOP_RECORD="${SANDBOX}/hopped"
 export HOME="${SANDBOX}/home"
-mkdir --parents "${HOME}/.dot-star/ai/claude"
+mkdir -p "${HOME}/.dot-star/ai/claude"
 printf '#!/usr/bin/env bash\necho "$*" >"%s"\n' "${HOP_RECORD}" >"${HOME}/.dot-star/ai/claude/follow_closed_full_screen_space.sh"
 chmod +x "${HOME}/.dot-star/ai/claude/follow_closed_full_screen_space.sh"
 
 # Read the state folder after HOME moves to the sandbox, the same way the hooks do.
 source "$(dirname -- "${BASH_SOURCE[0]}")/claude_state_dir.inc.sh"
-mkdir --parents "${claude_state_dir}"
+mkdir -p "${claude_state_dir}"
 STOP_BLOCKED="${claude_state_dir}/${SESSION_ID}.stop_blocked"
 
 # Stand in for claude with a bash reached through a link named after it, so
@@ -54,7 +54,7 @@ fi
 REPO="${SANDBOX}/repo"
 WORKTREE="${SANDBOX}/worktree"
 PLAIN_DIR="${SANDBOX}/plain"
-mkdir --parents "${PLAIN_DIR}"
+mkdir -p "${PLAIN_DIR}"
 git init --quiet "${REPO}"
 git -C "${REPO}" \
     -c user.name="test" \
@@ -68,7 +68,7 @@ git -C "${REPO}" worktree add --quiet "${WORKTREE}"
 # Build transcripts whose tool calls touched a worktree under another repo,
 # one still on disk and one already torn down.
 HELD_WORKTREE="${SANDBOX}/other/.claude/worktrees/held"
-mkdir --parents "${HELD_WORKTREE}"
+mkdir -p "${HELD_WORKTREE}"
 NO_TRANSCRIPT=""
 HELD_TRANSCRIPT="${SANDBOX}/held.jsonl"
 GONE_TRANSCRIPT="${SANDBOX}/gone.jsonl"
@@ -153,7 +153,7 @@ for message in "shipped" "unshipped"; do
     fi
 done
 
-mkdir --parents "${SANDBOX}/bin"
+mkdir -p "${SANDBOX}/bin"
 printf '#!/usr/bin/env bash\nif [[ "$2" == "repos/owner/name/rules/branches/"* ]]; then\n    echo "${GH_STUB_REQUIRES_PR}"\nelse\n    exit 1\nfi\n' >"${SANDBOX}/bin/gh"
 chmod +x "${SANDBOX}/bin/gh"
 export PATH="${SANDBOX}/bin:${PATH}"
@@ -172,8 +172,8 @@ assert_close() {
     local transcript="$5"
     local expected="$6"
 
-    rm --force -- "${CLAUDE_RUN_CLOSE_REQUESTED_MARKER}" "${HOP_RECORD}" "${MARK}" "${OPEN_TURN}" "${STOP_BLOCKED}"
-    mkdir --parents -- "$(dirname -- "${OPEN_TURN}")" "$(dirname -- "${STOP_BLOCKED}")"
+    rm -f -- "${CLAUDE_RUN_CLOSE_REQUESTED_MARKER}" "${HOP_RECORD}" "${MARK}" "${OPEN_TURN}" "${STOP_BLOCKED}"
+    mkdir -p -- "$(dirname -- "${OPEN_TURN}")" "$(dirname -- "${STOP_BLOCKED}")"
 
     # Record a stop the way the close Stop hook does, and a block the way announce_window_state.py does.
     if [[ "${turn}" == "mid-turn" ]]; then
@@ -322,7 +322,7 @@ else
     failures=$((failures + 1))
 fi
 
-rm --force -- "${MARK}" "${CLOSE_MARK}" "${OPEN_TURN}" "${STOP_BLOCKED}"
+rm -f -- "${MARK}" "${CLOSE_MARK}" "${OPEN_TURN}" "${STOP_BLOCKED}"
 rm -r -- "${SANDBOX}"
 
 if [[ "${failures}" -eq 0 ]]; then

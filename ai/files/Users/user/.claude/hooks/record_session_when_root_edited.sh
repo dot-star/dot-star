@@ -29,7 +29,7 @@ elif [[ -z "${file_path}" ]]; then
 fi
 
 # Resolve symlinks first: a file reached through ~/.claude/ lives in dot-star.
-real_dir="$(dirname -- "$(readlink --canonicalize -- "${file_path}")")"
+real_dir="$(dirname -- "$(readlink -f -- "${file_path}")")"
 if [[ ! -d "${real_dir}" ]]; then
     exit 0
 fi

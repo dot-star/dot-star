@@ -28,13 +28,13 @@ export EXIT_SESSION_CLOSE_DELAY_SECONDS=0
 # of moving the real screen.
 HOP_RECORD="${SANDBOX}/hopped"
 export HOME="${SANDBOX}/home"
-mkdir --parents "${HOME}/.dot-star/ai/claude"
+mkdir -p "${HOME}/.dot-star/ai/claude"
 printf '#!/usr/bin/env bash\ntouch -- "%s"\n' "${HOP_RECORD}" >"${HOME}/.dot-star/ai/claude/follow_closed_full_screen_space.sh"
 chmod +x "${HOME}/.dot-star/ai/claude/follow_closed_full_screen_space.sh"
 
 # Read the state folder after HOME moves to the sandbox, the same way the hooks do.
 source "$(dirname -- "${BASH_SOURCE[0]}")/claude_state_dir.inc.sh"
-mkdir --parents "${claude_state_dir}"
+mkdir -p "${claude_state_dir}"
 STATE="${claude_state_dir}/${SESSION_ID}.state"
 STOP_BLOCKED="${claude_state_dir}/${SESSION_ID}.stop_blocked"
 
@@ -96,7 +96,7 @@ assert_exit() {
     local label="$1"
     local expected="$2"
 
-    rm --force -- "${CLAUDE_RUN_CLOSE_REQUESTED_MARKER}" "${HOP_RECORD}"
+    rm -f -- "${CLAUDE_RUN_CLOSE_REQUESTED_MARKER}" "${HOP_RECORD}"
 
     local input
     input="$(jq \
@@ -155,8 +155,8 @@ assert_turn() {
     fi
 }
 
-rm --force -- "${MARK}" "${STOP_BLOCKED}"
-mkdir --parents -- "$(dirname -- "${OPEN_TURN}")"
+rm -f -- "${MARK}" "${STOP_BLOCKED}"
+mkdir -p -- "$(dirname -- "${OPEN_TURN}")"
 touch -- "${OPEN_TURN}"
 assert_exit "unmarked session keeps running" \
     "exit 0, close not requested, stayed"
@@ -172,7 +172,7 @@ print(stop_fingerprint({"last_assistant_message": sys.argv[2]}), end="")
 printf '%s' "${python_fingerprint}" >"${STOP_BLOCKED}"
 assert_turn "stop a sibling hook blocked keeps the turn running" "blocked"
 
-mkdir --parents "$(dirname -- "${MARK}")"
+mkdir -p "$(dirname -- "${MARK}")"
 touch -- "${MARK}"
 assert_exit "marked session a sibling hook blocked keeps running" \
     "exit 0, close not requested, stayed"
@@ -184,9 +184,9 @@ else
     failures=$((failures + 1))
 fi
 
-rm --force -- "${STOP_BLOCKED}"
+rm -f -- "${STOP_BLOCKED}"
 : >"${OPEN_TURN}"
-mkdir --parents -- "$(dirname -- "${STATE}")"
+mkdir -p -- "$(dirname -- "${STATE}")"
 printf '%s' "busy" >"${STATE}"
 assert_exit "marked session gets SIGTERM after asking claude_run to close" \
     "exit 143, close requested, stayed"
@@ -208,8 +208,8 @@ else
     failures=$((failures + 1))
 fi
 
-rm --force -- "${MARK}" "${STOP_BLOCKED}"
-mkdir --parents "$(dirname -- "${CLOSE_MARK}")"
+rm -f -- "${MARK}" "${STOP_BLOCKED}"
+mkdir -p "$(dirname -- "${CLOSE_MARK}")"
 touch -- "${CLOSE_MARK}"
 : >"${OPEN_TURN}"
 assert_exit "close-marked session leaves its Space and gets SIGTERM" \
@@ -241,7 +241,7 @@ for message in "shipped" "unshipped"; do
     fi
 done
 
-mkdir --parents "${SANDBOX}/bin"
+mkdir -p "${SANDBOX}/bin"
 printf '#!/usr/bin/env bash\nif [[ "$2" == "repos/owner/name/rules/branches/"* ]]; then\n    echo "${GH_STUB_REQUIRES_PR}"\nelse\n    exit 1\nfi\n' >"${SANDBOX}/bin/gh"
 chmod +x "${SANDBOX}/bin/gh"
 export PATH="${SANDBOX}/bin:${PATH}"
@@ -255,7 +255,7 @@ assert_ship_check() {
     local requires_pr="$3"
     local expected="$4"
 
-    rm --force -- "${STOP_BLOCKED}"
+    rm -f -- "${STOP_BLOCKED}"
     : >"${OPEN_TURN}"
     printf '%s' "${mark_content}" >"${MARK}"
 
@@ -306,7 +306,7 @@ git -C "${SHIP_REPO}" push --quiet "origin" "HEAD:refs/heads/pr" 2>/dev/null
 assert_ship_check "close after the commits reach a remote branch goes through" \
     "" "true" "exit 143, none, marked"
 
-rm --force -- "${MARK}" "${CLOSE_MARK}" "${OPEN_TURN}" "${STATE}" "${STOP_BLOCKED}"
+rm -f -- "${MARK}" "${CLOSE_MARK}" "${OPEN_TURN}" "${STATE}" "${STOP_BLOCKED}"
 rm -r -- "${SANDBOX}"
 
 if [[ "${failures}" -eq 0 ]]; then

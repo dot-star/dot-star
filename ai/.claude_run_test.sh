@@ -56,7 +56,7 @@ rc_status() {
 # workers on the way out.
 HOME="$(mktemp -d)"
 export HOME
-mkdir --parents "${HOME}/.dot-star/ai/claude"
+mkdir -p "${HOME}/.dot-star/ai/claude"
 for cleanup_script in follow_closed_full_screen_space.sh minimize_own_window.sh prune.sh reap_stale_workers.sh; do
     echo '#!/usr/bin/env bash' >"${HOME}/.dot-star/ai/claude/${cleanup_script}"
     chmod +x "${HOME}/.dot-star/ai/claude/${cleanup_script}"
@@ -125,7 +125,7 @@ assert_dispatch "worktree, other flags start a fresh session" \
 # worktree, standing in for one that ran EnterWorktree.
 moved_in_uuid="55555555-6666-7777-8888-999999999999"
 main_project_dir="$(claude_project_dir "${MAIN_CHECKOUT}")"
-mkdir --parents "${main_project_dir}"
+mkdir -p "${main_project_dir}"
 echo "{\"cwd\":\"${WORKTREE_DIR}\"}" >"${main_project_dir}/${moved_in_uuid}.jsonl"
 echo "{\"cwd\":\"${MAIN_CHECKOUT}\"}" >"${main_project_dir}/${uuid}.jsonl"
 assert_dispatch "worktree, bare cl resumes a moved-in session from the main checkout" \
@@ -135,12 +135,12 @@ assert_dispatch "worktree, clr resumes a moved-in session from the main checkout
 
 # Backdate the moved-in session behind one launched in the worktree itself.
 worktree_project_dir="$(claude_project_dir "${WORKTREE_DIR}")"
-mkdir --parents "${worktree_project_dir}"
+mkdir -p "${worktree_project_dir}"
 echo "{\"cwd\":\"${WORKTREE_DIR}\"}" >"${worktree_project_dir}/${uuid}.jsonl"
 touch -t 202001010000 "${main_project_dir}/${moved_in_uuid}.jsonl"
 assert_dispatch "worktree, clr continues an own session newer than a moved-in one" \
     "${WORKTREE_DIR}" "${WORKTREE_DIR}|--continue|" --resume
-rm --force --recursive -- "${main_project_dir}" "${worktree_project_dir}"
+rm -rf -- "${main_project_dir}" "${worktree_project_dir}"
 assert_dispatch "main checkout, bare cl starts a fresh session" \
     "${MAIN_CHECKOUT}" "${MAIN_CHECKOUT}||"
 assert_dispatch "main checkout, clr opens the picker" \
@@ -195,7 +195,7 @@ assert_cleanup() {
     local label="$1"
     local expected="$2"
 
-    rm --force -- "${HOME}/minimized" "${HOME}/status_shown"
+    rm -f -- "${HOME}/minimized" "${HOME}/status_shown"
 
     # Print "kept" only when claude_run returns rather than exiting the shell.
     local shell_state

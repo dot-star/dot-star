@@ -36,7 +36,7 @@ run_claude_cleanup_step() {
             "${task}"
     fi
 
-    rm --force --recursive -- "${log_dir}"
+    rm -rf -- "${log_dir}"
 }
 
 claude_project_dir() {
@@ -556,17 +556,17 @@ claude_run() {
     # cleanup can tell a started session from a picker that exited 0 without one,
     # and hand the follow its window.
     local started_marker="${TMPDIR:-/tmp}/claude_run_started.$$"
-    rm --force -- "${started_marker}"
+    rm -f -- "${started_marker}"
 
     # Name a marker the prune-mark Stop hook touches before it signals claude
     # to quit, so the cleanup below counts that kill as a clean finish.
     local close_requested_marker="${TMPDIR:-/tmp}/claude_run_close_requested.$$"
-    rm --force -- "${close_requested_marker}"
+    rm -f -- "${close_requested_marker}"
 
     # Name a file the PostToolUse hook appends each repo the session commits in
     # to, so the cleanup below can check them all for unpushed commits.
     local committed_repos_file="${TMPDIR:-/tmp}/claude_run_committed_repos.$$"
-    rm --force -- "${committed_repos_file}"
+    rm -f -- "${committed_repos_file}"
 
     local uuid_pattern='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 
@@ -648,7 +648,7 @@ claude_run() {
         session_id="$(<"${started_marker}")"
     fi
 
-    rm --force -- "${started_marker}" "${close_requested_marker}"
+    rm -f -- "${started_marker}" "${close_requested_marker}"
 
     # Collect the repos holding commits no remote has, launch repo first, one
     # per line. Skip a repo with no remote, since there is nowhere to push.
@@ -670,7 +670,7 @@ claude_run() {
             awk 'NF && !seen[$0]++'
     )
 
-    rm --force -- "${committed_repos_file}"
+    rm -f -- "${committed_repos_file}"
 
     # Minimize the window during cleanup when the session finished with nothing
     # to push, since the shell closes it anyway. Skip after a requested close:

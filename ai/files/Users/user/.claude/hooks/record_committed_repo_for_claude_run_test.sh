@@ -34,7 +34,7 @@ assert_recorded() {
     local cmd="$3"
     local expected="$4"
 
-    rm --force -- "${CLAUDE_RUN_COMMITTED_REPOS}"
+    rm -f -- "${CLAUDE_RUN_COMMITTED_REPOS}"
     jq --null-input --compact-output \
         --arg cmd "${cmd}" \
         --arg cwd "${cwd}" \

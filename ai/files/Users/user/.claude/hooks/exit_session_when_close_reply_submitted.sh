@@ -115,13 +115,13 @@ reply="${reply%"${reply##*[![:space:]]}"}"
 # hook closes it. Any prompt arriving mid-turn joins that turn.
 turn_before=$(describe_turn "${session_id}")
 
-mkdir --parents -- "${open_turns_dir}"
+mkdir -p -- "${open_turns_dir}"
 : >"${open_turns_dir}/${session_id}"
 
 # Clear any close mark first, so a later prompt cancels a mid-turn `z` and a
 # resumed session never inherits one.
 close_mark="${close_marks_dir}/${session_id}"
-rm --force -- "${close_mark}"
+rm -f -- "${close_mark}"
 
 # Leave a `z` to the model when it picks an offered option. Skip the check
 # mid-turn, when the prompt that opened the turn already answered the offer.
@@ -134,7 +134,7 @@ fi
 # Defer a mid-turn `z` to the turn's end, since closing now would cut its work short.
 if [[ "${reply}" == "z" ]]; then
     if [[ "${turn_before}" == "open" || "${turn_before}" == "blocked" ]]; then
-        mkdir --parents -- "${close_marks_dir}"
+        mkdir -p -- "${close_marks_dir}"
         : >"${close_mark}"
         exit 0
     fi
@@ -153,7 +153,7 @@ fi
 
 # Skip the prune mark for `z`, which keeps the session for a later resume.
 if [[ "${reply}" != "z" ]]; then
-    mkdir --parents -- "${prune_marks_dir}"
+    mkdir -p -- "${prune_marks_dir}"
     : >"${prune_marks_dir}/${session_id}"
 fi
 
@@ -167,5 +167,5 @@ command jq \
     --null-input \
     --compact-output \
     '{continue: false, stopReason: "Closing session."}'
-rm --force -- "${open_turns_dir}/${session_id}"
+rm -f -- "${open_turns_dir}/${session_id}"
 kill -TERM "${claude_pid}"
