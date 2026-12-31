@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tests for inject_switch_debug_recipe_when_switch_mentioned: which prompts report a window or Space switch.
+Tests for inject_hint_when_prompt_matches_window_switch: which prompts report a window or Space switch.
 """
 
 import json
@@ -9,11 +9,9 @@ import subprocess
 import sys
 import unittest
 
-from inject_switch_debug_recipe_when_switch_mentioned_rules import mentions_switch
+from inject_hint_when_prompt_matches_window_switch import mentions_switch
 
-HOOK_PATH = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "inject_switch_debug_recipe_when_switch_mentioned.py"
-)
+HOOK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "inject_hint_when_prompt_matches.py")
 
 
 class MentionsSwitchTest(unittest.TestCase):

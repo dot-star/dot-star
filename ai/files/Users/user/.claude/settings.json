@@ -429,10 +429,6 @@
             "type": "command"
           },
           {
-            "command": "${HOME}/.claude/hooks/inject_ci_run_meaning.sh",
-            "type": "command"
-          },
-          {
             "command": "${HOME}/.claude/hooks/inject_peer_sessions_when_mentioned.sh",
             "type": "command"
           },
@@ -453,7 +449,7 @@
             "type": "command"
           },
           {
-            "command": "${HOME}/.claude/hooks/inject_switch_debug_recipe_when_switch_mentioned.py",
+            "command": "${HOME}/.claude/hooks/inject_hint_when_prompt_matches.py",
             "type": "command"
           },
           {

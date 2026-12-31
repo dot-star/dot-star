@@ -1,8 +1,8 @@
 """
 Decide whether a prompt reports a window or Space switch, and build the debug recipe for it.
 
-Import-only (no shebang, not executable): `inject_switch_debug_recipe_when_switch_mentioned.py`
-is the hook that reads the prompt and prints the context.
+Import-only (no shebang, not executable): `inject_hint_when_prompt_matches.py`
+is the hook that calls `window_switch_hint`.
 
 A switch report arrives as a short complaint (it switched again, jumped away,
 fix the switching), so the match wants both a switch word and something that
@@ -85,3 +85,16 @@ def mentions_switch(prompt: str) -> bool:
         return not BARE_REPORT_WORDS.isdisjoint(words)
     else:
         return False
+
+
+def window_switch_hint(prompt: str) -> str | None:
+    """
+    Returns the debug recipe for a prompt that reports a window or Space switch.
+
+    :param prompt: The prompt the user submitted.
+    :return: The recipe, or None for any other prompt.
+    """
+    if mentions_switch(prompt):
+        return RECIPE
+    else:
+        return None
