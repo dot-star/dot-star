@@ -40,7 +40,7 @@ jobs:
         run: |
           set -x
           uv pip install --system pre-commit packaging
-          python scripts/pre_commit_stable.py autoupdate
+          python scripts/pre_commit_stable.py autoupdate --freeze
 
       - name: Run pre-commit
         run: |

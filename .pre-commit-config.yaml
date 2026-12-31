@@ -111,24 +111,24 @@ repos:
         exclude: version_control/git-completion\.bash
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.8
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # frozen: v0.17.8
     hooks:
       - id: ruff-check
         args: ["--fix"]
 
   - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v1.5.0
+    rev: f9a43c7988c5e69c3889462b567eafc3524a8f23  # frozen: v1.5.0
     hooks:
       - id: ty
         args: ["--isolated"]
 
   - repo: https://github.com/psf/black
-    rev: 26.12.0
+    rev: d90b523343f036139c25bec90a5f3cc13945b33f  # frozen: 26.12.0
     hooks:
       - id: black
 
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: v1.33.1
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
     hooks:
       - id: zizmor
         entry: bash script/run_zizmor_like_ci.sh
