@@ -366,6 +366,8 @@ Press a side or corner hotkey again to cycle the window through 1/2, 2/3 and 1/3
 - A clock showing Eastern and Pacific time.
 - Bars on the screen edges and dots in the title bar show where the current full-screen Space sits in the swipe order.
 - Closing a full-screen window takes you to the next full-screen app instead of the desktop.
+- The laptop screen turns off while an external monitor is connected, then comes back when the monitor is unplugged.
+  - To react to one monitor only, name it in `~/.hammerspoon/dim_laptop_monitor_while_external_monitor_connected_config.lua`: `return { external_monitor_name = 'Example Monitor' }`.
 
 ## Update
 
