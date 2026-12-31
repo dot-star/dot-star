@@ -1496,7 +1496,11 @@ run_watchman() {
     cmd_to_run="${3}"
     quiet="${4:-false}"
     run_once_first="${5}"
-    dir_to_watch="${6}"
+
+    # Resolve symlinks, since watchman refuses a directory reached through one.
+    if ! dir_to_watch="$(realpath "${6}")"; then
+        return 1
+    fi
 
     if ! ${quiet}; then
         echo "run_watchman"
