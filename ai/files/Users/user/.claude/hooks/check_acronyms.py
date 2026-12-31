@@ -101,6 +101,7 @@ WHITELIST = {
     "QA",
     "QR",
     "RAM",
+    "RSS",
     "RSVP",
     "SCSS",
     "SDK",
