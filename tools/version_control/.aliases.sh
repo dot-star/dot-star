@@ -830,6 +830,10 @@ git_diff_paged_with_banner() {
         local -x LESS="${LESS:+${LESS} }--header=${banner_lines}"
     fi
 
+    # Pin the banner in git_pager.sh's ov too, which never reads LESS.
+    local -x GIT_PAGER_BANNER_LINES
+    GIT_PAGER_BANNER_LINES="$(printf '%s\n' "${banner}" | wc -l | tr -d ' ')"
+
     {
         echo "${banner}"
         echo
@@ -986,9 +990,14 @@ git_diff_switching_to_words() {
         diff_style="words"
         banner+="${banner:+${newline}}$(git_diff_banner "word diff" "${word_diff_reason}")"
 
-        # Page with less: delta reads a word diff's "-" lines as removed and paints over their colors.
-        # Keep the alternate screen (no --no-init) so the trackpad scrolls less.
-        local -x GIT_PAGER="less --quit-if-one-screen --RAW-CONTROL-CHARS"
+        # Skip delta, which reads a word diff's "-" lines as removed and paints over their colors.
+        # Name less itself when ov is missing, so the lines get wrapped for it.
+        if command -v ov >/dev/null; then
+            local -x GIT_PAGER="${HOME}/.dot-star/tools/version_control/git_pager.sh words"
+        else
+            # Keep the alternate screen (no --no-init) so the trackpad scrolls less.
+            local -x GIT_PAGER="less --quit-if-one-screen --RAW-CONTROL-CHARS"
+        fi
     fi
 
     # Announce the command with its final arguments, so the line names the
