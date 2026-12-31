@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Exercise pretty_cat and pretty_head end to end: run each under a pseudo-terminal
-# with a stub `bat' on PATH and assert which command each call reaches with which
+# with stub `bat' and `glow' on PATH and assert which command each call reaches with which
 # arguments, plus the plain fallback when output goes into a pipe.
 # Usage:
 #   $ bash tools/bat/.aliases_pretty_print_test.sh [<checkout to test>]
@@ -22,6 +22,18 @@ echo "bat ${*}"
 EOF
 chmod +x "${work_dir}/bin/bat"
 
+# Stand in for `glow' too, plus `tput' so the width it gets is fixed.
+cat >"${work_dir}/bin/glow" <<'EOF'
+#!/usr/bin/env bash
+echo "glow ${*}"
+EOF
+chmod +x "${work_dir}/bin/glow"
+cat >"${work_dir}/bin/tput" <<'EOF'
+#!/usr/bin/env bash
+echo "100"
+EOF
+chmod +x "${work_dir}/bin/tput"
+
 # End the session on end of output by raising: the pty module in macOS's own Python otherwise waits forever.
 cat >"${work_dir}/run_in_pty.py" <<'EOF'
 import os
@@ -41,6 +53,7 @@ EOF
 
 printf 'one\ntwo\nthree\n' >"${work_dir}/a.txt"
 printf 'four\nfive\n' >"${work_dir}/b.txt"
+printf '# six\n' >"${work_dir}/c.md"
 
 # Run a command under a pseudo-terminal, so `[[ -t 1 ]]' holds inside the wrapper.
 run_in_tty() {
@@ -113,6 +126,11 @@ for shell in "${shells[@]}"; do
     check "${shell}" "run_in_tty" "pretty_cat -n a.txt" "bat --style=plain -n a.txt"
     check "${shell}" "run_in_tty" "pretty_cat -v a.txt" $'one\ntwo\nthree'
     check "${shell}" "run_in_pipe" "pretty_cat a.txt" $'one\ntwo\nthree'
+
+    check "${shell}" "run_in_tty" "pretty_cat c.md" "glow --width=100 c.md"
+    check "${shell}" "run_in_tty" "pretty_cat -n c.md" "bat --style=plain -n c.md"
+    check "${shell}" "run_in_tty" "pretty_cat a.txt c.md" "bat --style=plain a.txt c.md"
+    check "${shell}" "run_in_pipe" "pretty_cat c.md" "# six"
 
     check "${shell}" "run_in_tty" "pretty_head a.txt" "bat --line-range=:10 --paging=never --style=plain a.txt"
     check "${shell}" "run_in_tty" "pretty_head -n 2 a.txt" "bat --line-range=:2 --paging=never --style=plain a.txt"

@@ -8,8 +8,27 @@ find_bat_command() {
     fi
 }
 
-# Wrap `cat' with `bat' for syntax-highlighted interactive output.
+# Check that the arguments are one markdown file and `glow' is there to render it.
+can_render_markdown() {
+    if [[ "${#}" -ne 1 ]]; then
+        return 1
+    elif [[ "${1}" != *".md" ]]; then
+        return 1
+    elif [[ ! -f "${1}" ]]; then
+        return 1
+    fi
+
+    command -v "glow" &>/dev/null
+}
+
+# Wrap `cat' with `glow' for rendered markdown and `bat' for syntax-highlighted interactive output.
 pretty_cat() {
+    # Usage:
+    #   $ cat notes.md          (rendered)
+    #   $ cat script.sh         (highlighted)
+    #   $ cat -n notes.md       (highlighted source, numbered)
+    #   $ command cat notes.md  (raw source)
+
     local bat_cmd
     local arg
 
@@ -32,7 +51,12 @@ pretty_cat() {
     done
 
     # Pretty-print interactively; pass through plain cat for pipes and scripts.
-    if [[ -t 1 ]] && [[ -n "${bat_cmd}" ]]; then
+    if [[ ! -t 1 ]]; then
+        command cat "${@}"
+    elif can_render_markdown "${@}"; then
+        # Pin the width to the terminal; glow otherwise wraps at its own narrower default.
+        glow --width="$(tput cols)" "${1}"
+    elif [[ -n "${bat_cmd}" ]]; then
         "${bat_cmd}" --style=plain "${@}"
     else
         command cat "${@}"
