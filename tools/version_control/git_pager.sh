@@ -22,6 +22,7 @@ fi
 
 # Leave the mouse to the terminal, so dragging still selects text.
 ov_command=(
+    "${script_dir}/page_diff_with_file_positions.py"
     ov
     --config "${script_dir}/git_pager_ov.yaml"
     --disable-mouse
