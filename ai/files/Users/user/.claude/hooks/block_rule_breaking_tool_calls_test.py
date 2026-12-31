@@ -124,6 +124,27 @@ class ParseCommandTest(unittest.TestCase):
         self.assertEqual(len(parsed.commands), 1)
         self.assertEqual(parsed.heredoc_bodies, ('Add "quoted" bit )\n',))
 
+    def test_marks_commands_feeding_a_pipe(self) -> None:
+        """Ensure parse_command marks only a command whose output a `|` hands on."""
+        parsed = parse_command(command="a | b || c && d; (e; f) | g")
+        assert parsed is not None
+        piped: list[str] = []
+        for simple in parsed.commands:
+            if simple.pipes_into_next:
+                piped.append(simple.words[0])
+
+        self.assertEqual(piped, ["a", "f"])
+
+    def test_parses_substitution_bodies(self) -> None:
+        """Ensure parse_command parses each `$( ... )` and backtick body, nested ones inside their parent."""
+        parsed = parse_command(command='x="$(a | b $(c))"; echo `d`')
+        assert parsed is not None
+        first, second = parsed.substitutions
+        self.assertEqual(first.commands[0].words, ("a",))
+        self.assertEqual(first.commands[1].words, ("b", "$(c)"))
+        self.assertEqual(first.substitutions[0].commands[0].words, ("c",))
+        self.assertEqual(second.commands[0].words, ("d",))
+
     def test_returns_none_for_unclosed_quote(self) -> None:
         """Ensure parse_command returns None when a quote never closes."""
         self.assertIsNone(parse_command(command="echo 'open"))

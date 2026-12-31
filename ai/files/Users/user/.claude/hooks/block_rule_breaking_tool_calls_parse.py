@@ -19,6 +19,7 @@ it falls through to the normal permission flow instead of guessing.
 
 import re
 from dataclasses import dataclass
+from dataclasses import replace
 
 # Mark where a heredoc sat inside a word, so the word's reader can swap the body back in.
 HEREDOC_MARKER_PATTERN = re.compile("\x00heredoc:(\\d+)\x00")
@@ -37,21 +38,32 @@ class Redirect:
 
 @dataclass(frozen=True)
 class SimpleCommand:
-    """Represents one simple command: its words, redirections, the heredocs feeding it and how deep in `( ... )` it runs."""
+    """
+    Represents one simple command of a command line.
+
+    Holds its words, redirections, the heredocs feeding it, how deep in
+    `( ... )` it runs and whether a `|` hands its output to the next command.
+    """
 
     words: tuple[str, ...]
     raw_words: tuple[str, ...]
     redirects: tuple[Redirect, ...]
     heredoc_indexes: tuple[int, ...]
     subshell_depth: int
+    pipes_into_next: bool
 
 
 @dataclass(frozen=True)
 class ParsedCommand:
-    """Represents a whole Bash command line split into its simple commands."""
+    """
+    Represents a whole Bash command line split into its simple commands.
+
+    `substitutions` holds each `$( ... )` and backtick body, parsed the same way.
+    """
 
     commands: tuple[SimpleCommand, ...]
     heredoc_bodies: tuple[str, ...]
+    substitutions: tuple["ParsedCommand", ...]
 
     def expand_heredocs(
         self,
@@ -124,11 +136,23 @@ def parse_command(command: str) -> ParsedCommand | None:
         subshell_depth=0,
     )
 
+    substitutions: list[ParsedCommand] = []
+    substitution_start: int | None = None
     while state.position < len(state.text):
         if state.contexts:
             _scan_nested(state=state)
         else:
             _scan_top(state=state)
+
+        # Parse a substitution's body once its outermost level closes; the nested ones come out of that parse.
+        is_inside = _inside_substitution(state=state)
+        if is_inside and substitution_start is None:
+            substitution_start = state.position
+        elif not is_inside and substitution_start is not None:
+            body = parse_command(command=state.text[substitution_start : state.position - 1])
+            substitution_start = None
+            if body is not None:
+                substitutions.append(body)
 
     if state.contexts:
         return None
@@ -137,6 +161,7 @@ def parse_command(command: str) -> ParsedCommand | None:
     return ParsedCommand(
         commands=tuple(state.commands),
         heredoc_bodies=tuple(state.bodies),
+        substitutions=tuple(substitutions),
     )
 
 
@@ -210,6 +235,7 @@ def _end_command(state: _ScanState) -> None:
                 redirects=tuple(state.redirects),
                 heredoc_indexes=tuple(state.heredoc_indexes),
                 subshell_depth=state.subshell_depth,
+                pipes_into_next=False,
             )
         )
 
@@ -218,6 +244,20 @@ def _end_command(state: _ScanState) -> None:
     state.redirects = []
     state.heredoc_indexes = []
     state.redirect_operator = None
+
+
+def _end_piped_command(state: _ScanState) -> None:
+    """
+    Closes the current simple command at a `|` and marks it as feeding the next one.
+
+    Marks the last command filed, so a pipe after `( ... )` marks the subshell's last command.
+
+    :param state: Scanner state.
+    """
+    _end_command(state=state)
+
+    if state.commands:
+        state.commands[-1] = replace(state.commands[-1], pipes_into_next=True)
 
 
 def _consume_heredoc_bodies(state: _ScanState) -> None:
@@ -459,7 +499,13 @@ def _scan_top(state: _ScanState) -> None:
         _end_command(state=state)
         state.subshell_depth = max(state.subshell_depth - 1, 0)
         state.position += 1
-    elif character in ";&|":
+    elif character == "|" and following == "|":
+        _end_command(state=state)
+        state.position += 2
+    elif character == "|":
+        _end_piped_command(state=state)
+        state.position += 1
+    elif character in ";&":
         _end_command(state=state)
         state.position += 1
     elif character in "<>":
