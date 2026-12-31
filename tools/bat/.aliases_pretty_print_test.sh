@@ -130,8 +130,8 @@ for shell in "${shells[@]}"; do
     check "${shell}" "run_in_tty" "pretty_cat -v a.txt" $'one\ntwo\nthree'
     check "${shell}" "run_in_pipe" "pretty_cat a.txt" $'one\ntwo\nthree'
 
-    check "${shell}" "run_in_tty" "pretty_cat c.md" "PAGER=less --RAW-CONTROL-CHARS --quit-if-one-screen glow --pager --width=100 c.md"
-    check "${shell}" "run_in_tty" "echo x | pretty_cat c.md" "PAGER=less --RAW-CONTROL-CHARS --quit-if-one-screen glow --pager --width=100 c.md"
+    check "${shell}" "run_in_tty" "pretty_cat c.md" "PAGER=less --RAW-CONTROL-CHARS --quit-if-one-screen glow --pager --style=${checkout}/tools/glow/style.json --width=100 c.md"
+    check "${shell}" "run_in_tty" "echo x | pretty_cat c.md" "PAGER=less --RAW-CONTROL-CHARS --quit-if-one-screen glow --pager --style=${checkout}/tools/glow/style.json --width=100 c.md"
     check "${shell}" "run_in_tty" "pretty_cat -n c.md" "bat --style=plain -n c.md"
     check "${shell}" "run_in_tty" "pretty_cat a.txt c.md" "bat --style=plain a.txt c.md"
     check "${shell}" "run_in_pipe" "pretty_cat c.md" "# six"

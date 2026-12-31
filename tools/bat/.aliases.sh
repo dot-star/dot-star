@@ -8,6 +8,9 @@ find_bat_command() {
     fi
 }
 
+# Find the style relative to this file, so a worktree loads its own copy (zsh names the sourced file in $0).
+markdown_style_file="$(builtin cd "$(dirname "${BASH_SOURCE[0]:-${0}}")/../glow" >/dev/null && pwd)/style.json"
+
 # Check that the arguments are one markdown file and `glow' is there to render it.
 can_render_markdown() {
     if [[ "${#}" -ne 1 ]]; then
@@ -59,6 +62,7 @@ pretty_cat() {
         # Close off stdin; glow otherwise reads it over the file.
         PAGER="less --RAW-CONTROL-CHARS --quit-if-one-screen" glow \
             --pager \
+            --style="${markdown_style_file}" \
             --width="$(tput cols)" \
             "${1}" \
             <"/dev/null"
