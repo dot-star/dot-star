@@ -54,9 +54,15 @@ if [[ "${OSTYPE}" == "darwin"* ]]; then
                 --show-error \
                 --silent \
                 --user-agent "" \
-                "https://raw.githubusercontent.com/Homebrew/install/master/install"
+                "https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
         )"
-        /usr/bin/ruby -e "${brew_installer}"
+        /bin/bash -c "${brew_installer}"
+
+        # Put brew on PATH for the steps below; on Apple Silicon it installs outside the default PATH.
+        apple_silicon_brew="/opt/homebrew/bin/brew"
+        if [[ -x "${apple_silicon_brew}" ]]; then
+            eval "$("${apple_silicon_brew}" shellenv "bash")"
+        fi
     fi
 
     bt_push "xcode license"
