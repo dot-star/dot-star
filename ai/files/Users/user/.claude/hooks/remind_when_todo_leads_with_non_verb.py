@@ -10,10 +10,11 @@ Usage:
     Wired in settings.json as a PostToolUse hook with a Write|Edit matcher.
 """
 
-import json
-import sys
 from typing import Any
 
+from hook_payload import original_file
+from hook_payload import print_context
+from hook_payload import read_payload
 from remind_when_todo_leads_with_non_verb_rules import build_reminder
 from remind_when_todo_leads_with_non_verb_rules import flagged_todos
 
@@ -49,21 +50,15 @@ def edit_texts(payload: dict[str, Any]) -> tuple[str, str, str] | None:
         if not isinstance(content, str):
             return None
 
-        tool_response = payload.get("tool_response")
-        original = tool_response.get("originalFile") if isinstance(tool_response, dict) else None
-        return file_path, original if isinstance(original, str) else "", content
+        return file_path, original_file(payload=payload), content
     else:
         return None
 
 
 def main() -> None:
     """Read the hook payload on stdin and print a reminder when an added TODO leads with a non-verb."""
-    try:
-        payload = json.load(sys.stdin)
-    except (json.JSONDecodeError, ValueError):
-        return
-
-    if not isinstance(payload, dict):
+    payload = read_payload()
+    if payload is None:
         return
 
     texts = edit_texts(payload)
@@ -75,16 +70,7 @@ def main() -> None:
     if not flagged:
         return
 
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PostToolUse",
-                "additionalContext": build_reminder(file_path=file_path, flagged=flagged),
-            }
-        },
-        sys.stdout,
-        separators=(",", ":"),
-    )
+    print_context(event_name="PostToolUse", context=build_reminder(file_path=file_path, flagged=flagged))
 
 
 if __name__ == "__main__":

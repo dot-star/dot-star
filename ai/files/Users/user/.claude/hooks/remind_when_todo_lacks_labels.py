@@ -13,12 +13,13 @@ Usage:
     Wired in settings.json as a PostToolUse hook with a Write|Edit matcher.
 """
 
-import json
 import os
-import sys
 from collections.abc import Iterable
 from typing import Any
 
+from hook_payload import original_file
+from hook_payload import print_context
+from hook_payload import read_payload
 from inject_open_todos import TODO_FILE_NAME
 from inject_open_todos import Entry
 from inject_open_todos import find_unlabeled_entries
@@ -41,9 +42,7 @@ def text_before_edit(
     """
     tool_input = payload["tool_input"]
     if payload.get("tool_name") == "Write":
-        tool_response = payload.get("tool_response")
-        original = tool_response.get("originalFile") if isinstance(tool_response, dict) else None
-        return original if isinstance(original, str) else ""
+        return original_file(payload=payload)
     elif payload.get("tool_name") != "Edit":
         return None
 
@@ -110,9 +109,8 @@ def build_reminder(
 
 def main() -> None:
     """Reads the hook payload and prints a reminder when the edit left a todo unlabeled."""
-    try:
-        payload: dict[str, Any] = json.load(sys.stdin)
-    except json.JSONDecodeError:
+    payload = read_payload()
+    if payload is None:
         return
     tool_input = payload.get("tool_input")
     if not isinstance(tool_input, dict):
@@ -133,14 +131,7 @@ def main() -> None:
     entries = newly_unlabeled(path=path, before=before, after=after)
     if not entries:
         return
-    reminder = build_reminder(path=path, entries=entries)
-    output = {
-        "hookSpecificOutput": {
-            "hookEventName": "PostToolUse",
-            "additionalContext": reminder,
-        },
-    }
-    print(json.dumps(output))
+    print_context(event_name="PostToolUse", context=build_reminder(path=path, entries=entries))
 
 
 if __name__ == "__main__":
