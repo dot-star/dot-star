@@ -186,8 +186,9 @@ clear_stale_claude_marker() {
         return 0
     fi
 
-    # Log the holders without printing them; this shell is clean once the variables go, so there's nothing to act on.
-    claude_stale_marker_log "cleared at shell start" >/dev/null
+    # Log the holders without printing them; this shell is clean once the variables go.
+    # Run in the background; the scan of every process would hold up the first prompt.
+    claude_stale_marker_log "cleared at shell start" &>/dev/null &|
     unset -m 'CLAUDE*'
 }
 clear_stale_claude_marker
