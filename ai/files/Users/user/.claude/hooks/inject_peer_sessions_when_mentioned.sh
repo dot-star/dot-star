@@ -22,7 +22,7 @@ source "${script_dir}/claude_session_dir.inc.sh"
         '.prompt // "", .session_id // ""'
 )
 
-# Echo one line per id-shaped prompt token that names a live session, or the resolver's reason when it can't pick one.
+# Echo one line per terminal name or id-shaped prompt token that names a live session, or the resolver's reason when it can't pick one.
 resolve_sessions_in_prompt() {
     local lowered
     local token
@@ -32,7 +32,7 @@ resolve_sessions_in_prompt() {
     # Lowercase with tr: macOS ships bash 3.2, which lacks ${var,,}.
     lowered="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
 
-    # Read each run of characters an id can hold as one token; BSD tr has no long flags.
+    # Read each terminal name, and each run of characters an id can hold, as one token.
     while IFS= read -r token; do
         if [[ "${#token}" -lt 7 ]]; then
             continue
@@ -48,11 +48,18 @@ resolve_sessions_in_prompt() {
         if [[ "${exit_code}" -eq 2 ]]; then
             continue
         elif [[ "${exit_code}" -eq 0 ]]; then
-            printf '%s\n' "- id ${token} is session \"${resolution}\""
+            printf '%s\n' "- ${token} is session \"${resolution}\""
         else
-            printf '%s\n' "- id ${token} didn't resolve: ${resolution}"
+            printf '%s\n' "- ${token} didn't resolve: ${resolution}"
         fi
-    done < <(printf '%s\n' "${lowered}" | tr -cs '0-9a-f-' '\n')
+    done < <(
+        printf '%s\n' "${lowered}" |
+            grep \
+                --only-matching \
+                --extended-regexp \
+                --regexp="ttys[0-9]+" \
+                --regexp="[0-9a-f-]+"
+    )
 }
 
 # Return success when the prompt points at a session other than this one.
@@ -182,7 +189,7 @@ else
 fi
 
 if [[ -n "${session_resolutions}" ]]; then
-    context+=$'\nSession ids in the prompt:'
+    context+=$'\nSessions named in the prompt:'
     context+=$'\n'"${session_resolutions}"
 fi
 

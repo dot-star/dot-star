@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 #
 # statusLine hook: prints adjacent bracketed segments of the form
-#   [<context-size>][<supplemental-size>][<worktree-name> or NWT][<title> • <objective>][<short-session-id>]
+#   [<context-size>][<supplemental-size>][<worktree-name> or NWT][<title> • <objective>][<tty> <short-session-id>]
 # Each bracket is optional. The title/objective bracket renders whichever of
 # title / objective is present; both together are joined with " • ". The bullet
 # never appears in a title or summary, so it can't be misread as their content
 # the way a hyphen can.
 #
 # Sources:
+#   - tty:       terminal the session runs on (e.g. ttys003), the handle to say or
+#                paste; macOS reuses it once the tab closes, so the id rides along
 #   - short-session-id: name of the session-scoped dir /tmp/claude/<sid>, so the bar
 #                matches a Finder window open on that dir
 #   - context:   prompt tokens of the last main-chain assistant turn in the
@@ -30,7 +32,9 @@
 set -euo pipefail
 
 source "$(dirname -- "${BASH_SOURCE[0]}")/claude_session_dir.inc.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/exit_session.inc.sh"
 source "$(dirname -- "${BASH_SOURCE[0]}")/load_claude_md_supplementals.inc.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/print_process_tty.inc.sh"
 
 cyan=$'\033[36m'
 yellow=$'\033[33m'
@@ -319,11 +323,22 @@ if [ "${supplemental_bytes}" -gt "${CLAUDE_SUPPLEMENTAL_WARN_BYTES}" ]; then
     fi
 fi
 
+# Lead with the terminal name, the part copied most.
+session_label=""
+claude_pid=$(find_claude_pid || true)
+if [ -n "${claude_pid}" ]; then
+    session_label=$(print_process_tty "${claude_pid}")
+fi
+
 # Show the session dir's own name rather than re-abbreviating the id, so the bar
 # always matches the folder claude_session_dir created.
-session_segment=""
 if [ -n "${sid_dir}" ]; then
-    session_segment="[${sid_dir##*/}]"
+    session_label="${session_label:+${session_label} }${sid_dir##*/}"
+fi
+
+session_segment=""
+if [ -n "${session_label}" ]; then
+    session_segment="[${session_label}]"
 fi
 
 out="${context_segment}${supplemental_segment}"
@@ -343,7 +358,7 @@ elif [ -n "${objective}" ]; then
     out+="[${objective}]"
 fi
 
-# Trail with the session id: it's looked up least often of the segments.
+# Trail with the session's handles: they're looked up least often of the segments.
 out+="${session_segment}"
 
 if [ -n "${out}" ]; then

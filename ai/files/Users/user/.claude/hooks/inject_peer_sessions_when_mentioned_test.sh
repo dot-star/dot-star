@@ -35,11 +35,24 @@ command jq \
 # Leave out the name, as a Claude Code upgrade renaming the field would.
 command jq \
     --null-input \
-    --arg pid "$$" \
+    --arg pid "${PPID}" \
     '{pid: ($pid | tonumber), sessionId: "bcdef123-4567-890a-bcde-f1234567890a", cwd: "/tmp/bar", status: "idle"}' \
     >"${fixture_home}/.claude/sessions/2.json"
 
 export HOME="${fixture_home}"
+
+# Stand in for ps, since the suite runs with no terminal of its own.
+mkdir "${fixture_home}/bin"
+cat >"${fixture_home}/bin/ps" <<PS
+#!/usr/bin/env bash
+if [[ "\$*" == "-o tty= -p $$" ]]; then
+    echo "ttys003 "
+else
+    exit 1
+fi
+PS
+chmod +x "${fixture_home}/bin/ps"
+export PATH="${fixture_home}/bin:${PATH}"
 
 passes=0
 fails=0
@@ -142,11 +155,13 @@ check_context "lists the peer's id" "  id: abcdef12-3456-7890-abcd-ef1234567890"
 check_context "flags a registry file missing its name" "2.json lacks a name or sessionId field" "${context}"
 
 echo ""
-echo "== Should RESOLVE session ids in the prompt =="
+echo "== Should RESOLVE sessions named in the prompt =="
 context="$(injected_context "tell abcdef1")"
-check_context "names the session an id prefix points at" "- id abcdef1 is session \"foo-12\"" "${context}"
+check_context "names the session an id prefix points at" "- abcdef1 is session \"foo-12\"" "${context}"
+context="$(injected_context "tell /dev/ttys003 to rebase")"
+check_context "names the session a terminal points at" "- ttys003 is session \"foo-12\"" "${context}"
 context="$(injected_context "tell bcdef12")"
-check_context "reports an id that resolves to no name" "- id bcdef12 didn't resolve: " "${context}"
+check_context "reports an id that resolves to no name" "- bcdef12 didn't resolve: " "${context}"
 
 echo ""
 echo "== Summary: ${passes} passed, ${fails} failed =="

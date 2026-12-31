@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 #
-# Print the name of the one live Claude session whose id starts with the given
-# id or id prefix (the short hash the statusline shows), so SendMessage can
-# address it: ListAgents lists sessions by name, never by id.
+# Print the name of the one live Claude session on the given terminal, or whose
+# id starts with the given id or id prefix (the statusline shows both), so
+# SendMessage can address it: ListAgents lists sessions by name alone.
 #
 # Usage:
+#   resolve_session_to_name.sh ttys003
 #   resolve_session_to_name.sh 1234567
 #
 # Exits nonzero with a reason on stderr:
@@ -15,8 +16,10 @@
 
 set -euo pipefail
 
+source "$(dirname -- "${BASH_SOURCE[0]}")/print_process_tty.inc.sh"
+
 if [[ "$#" -ne 1 ]]; then
-    echo "Usage: $(basename "$0") <session id or id prefix>" >&2
+    echo "Usage: $(basename "$0") <terminal name, session id or id prefix>" >&2
     exit 1
 fi
 
@@ -24,9 +27,21 @@ fi
 reference="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
 
 if [[ -z "${reference}" ]]; then
-    echo "Empty session id" >&2
+    echo "Empty session reference" >&2
     exit 1
 fi
+
+# Succeed when the reference names this session, by terminal or by id prefix.
+is_referenced_session() {
+    local pid="$1"
+    local session_id="$2"
+
+    if [[ "${reference}" == "ttys"* ]]; then
+        [[ "$(print_process_tty "${pid}")" == "${reference}" ]]
+    else
+        [[ "${session_id}" == "${reference}"* ]]
+    fi
+}
 
 matches=()
 names=()
@@ -46,9 +61,9 @@ for registry in "${HOME}/.claude/sessions/"*".json"; do
             "${registry}"
     )
 
-    if [[ "${session_id}" != "${reference}"* ]]; then
+    if ! kill -0 "${pid}" 2>/dev/null; then
         continue
-    elif ! kill -0 "${pid}" 2>/dev/null; then
+    elif ! is_referenced_session "${pid}" "${session_id}"; then
         continue
     fi
 
@@ -57,10 +72,10 @@ for registry in "${HOME}/.claude/sessions/"*".json"; do
 done
 
 if [[ "${#matches[@]}" -eq 0 ]]; then
-    echo "No live session id starts with \"${reference}\"" >&2
+    echo "No live session matches \"${reference}\"" >&2
     exit 2
 elif [[ "${#matches[@]}" -gt 1 ]]; then
-    echo "Several live session ids start with \"${reference}\"; give more of the id:" >&2
+    echo "Several live sessions match \"${reference}\"; give the full id:" >&2
     for index in "${!matches[@]}"; do
         echo "- \"${names[${index}]}\" (${matches[${index}]})" >&2
     done

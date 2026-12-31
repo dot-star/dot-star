@@ -46,6 +46,16 @@
   },
   {
     "expected": "inject",
+    "name": "terminal name the statusline shows",
+    "prompt": "tell ttys003"
+  },
+  {
+    "expected": "inject",
+    "name": "terminal name, capitalized by dictation",
+    "prompt": "tell TTYS003"
+  },
+  {
+    "expected": "inject",
     "name": "id of a live session missing its name",
     "prompt": "tell bcdef12"
   },
@@ -63,6 +73,11 @@
     "expected": "pass-through",
     "name": "no session mentioned",
     "prompt": "fix the chart label"
+  },
+  {
+    "expected": "pass-through",
+    "name": "terminal no session runs on",
+    "prompt": "what is running on ttys099"
   },
   {
     "expected": "pass-through",
