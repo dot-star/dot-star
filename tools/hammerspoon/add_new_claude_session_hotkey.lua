@@ -31,12 +31,16 @@ local function newGhosttyWindow(existingIds)
     return nil
 end
 
+-- Hold each timer until it fires, since Hammerspoon can garbage-collect a waiting one nothing refers to.
+local waitingTimers = {}
+
 -- Put the new window in full screen once it exists. Ghostty's AppleScript has no full-screen setting, and its config one would cover every window.
 local function makeNewGhosttyWindowFullScreen(existingIds)
     -- Give up after a few seconds so a failed launch doesn't leave the timer polling forever.
     local deadline = hs.timer.secondsSinceEpoch() + 5
     local newWindow = nil
-    hs.timer.waitUntil(
+    local timer = nil
+    timer = hs.timer.waitUntil(
         function()
             newWindow = newGhosttyWindow(existingIds)
             if newWindow ~= nil then
@@ -48,6 +52,7 @@ local function makeNewGhosttyWindowFullScreen(existingIds)
             end
         end,
         function()
+            waitingTimers[timer] = nil
             if newWindow == nil then
                 print('newClaudeSession: no new Ghostty window appeared')
             else
@@ -56,6 +61,7 @@ local function makeNewGhosttyWindowFullScreen(existingIds)
         end,
         0.05
     )
+    waitingTimers[timer] = true
 end
 
 -- Put the next Ghostty window to open in full screen when the parent window is, for a caller that opens the window itself (fork_session_window.inc.sh, through `hs -c`).
