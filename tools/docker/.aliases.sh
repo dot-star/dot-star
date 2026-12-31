@@ -99,8 +99,16 @@ alias_docker() {
             open "/Applications/Docker.app"
 
             # Wait until docker daemon is running and has completed initialization.
+            # Give up once a slow start is no longer the likely cause, since a crashed Docker never gets ready.
+            local deadline=$((SECONDS + 120))
             echo -n "Waiting for docker."
             while (! command docker stats --no-stream &>/dev/null); do
+                if [[ "${SECONDS}" -ge "${deadline}" ]]; then
+                    echo ""
+                    echo "Docker never became ready. Try restarting it: command docker desktop restart" >&2
+                    return 1
+                fi
+
                 echo -n "."
                 sleep 1
             done
