@@ -2095,13 +2095,22 @@ shell_double_quote() {
 realpath_copy_to_clipboard() {
     # Copy the real path to the clipboard and echo what was copied.
     # Double-quote each path so one with spaces pastes into a shell as a single word.
+    # Leave the clipboard alone when any path is missing.
     local resolved_path
-    resolved_path="$(real_path "${@}")"
+    if ! resolved_path="$(real_path "${@}")"; then
+        return 1
+    fi
 
     local single_path
     local quoted_paths=""
 
     while IFS= read -r single_path; do
+        # Check existence here, since GNU realpath accepts a missing last component.
+        if [[ ! -e "${single_path}" ]]; then
+            echo "not copied, path does not exist: \"${single_path}\"" >&2
+            return 1
+        fi
+
         if [[ -n "${quoted_paths}" ]]; then
             quoted_paths+=$'\n'
         fi
