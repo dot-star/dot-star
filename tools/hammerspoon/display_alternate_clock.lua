@@ -6,9 +6,6 @@ print('display alternate clock')
 EST_time_command = "TZ='America/New_York'    date '+%a %b %e %H:%M' | perl -pe 's/  / /'"
 PST_time_command = "TZ='America/Los_Angeles' date '+%a %b %e %H:%M' | perl -pe 's/  / /'"
 
--- Keep the main screen's width private to this file, so another file's global of the same name can't move the clock.
-local full_screen_width
-
 -- Size each of the clock's two rows.
 local ROW_HEIGHT = 19
 local ROW_WIDTH = 220
@@ -19,32 +16,34 @@ local DESKTOP_CLOCK_TOP = 24
 -- Hold the watchers and the tick timer in the table this module returns, which require() keeps, so garbage collection can't stop them.
 local alternateClock = {}
 
+-- Return the screen `space` is on, or the main one while macOS is still moving the Space between screens.
+local function screenHoldingSpace(space)
+    return hs.screen.find(hs.spaces.spaceDisplay(space)) or hs.screen.mainScreen()
+end
+
+-- Move `pair`'s rows to the corner of the screen its Space is on now, since unplugging a screen moves its Spaces to another.
+local function placeClockPair(pair)
+    pair.screen = screenHoldingSpace(pair.space)
+    local left = clockLeft(pair)
+    local top = clockTop(pair)
+    pair.a:frame({
+        x = left,
+        y = top,
+        h = ROW_HEIGHT,
+        w = ROW_WIDTH,
+    })
+    pair.b:frame({
+        x = left,
+        y = top + ROW_HEIGHT,
+        h = ROW_HEIGHT,
+        w = ROW_WIDTH,
+    })
+end
+
+-- Re-place every Space's clock.
 function update_clock_position()
-    -- print('update_clock_position')
-
-    -- Find the screen without a window, since none has focus while Hammerspoon starts up.
-    local main_screen = hs.screen.mainScreen()
-
-    local local_main_screen_coords = main_screen:absoluteToLocal(main_screen:frame())
-    -- print(string.format('local_main_screen_coords: %s', local_main_screen_coords))
-
-    full_screen_width = local_main_screen_coords.w
-    -- print(string.format('full_screen_width: %s', full_screen_width))
-
-    eachClockPair(function(a, b, pair)
-        a:frame({
-            x = clockLeft(pair),
-            y = clockTop(pair),
-            h = ROW_HEIGHT,
-            w = ROW_WIDTH,
-        })
-
-        b:frame({
-            x = clockLeft(pair),
-            y = clockTop(pair) + ROW_HEIGHT,
-            h = ROW_HEIGHT,
-            w = ROW_WIDTH,
-        })
+    eachClockPair(function(_, _, pair)
+        placeClockPair(pair)
     end)
 end
 
@@ -133,13 +132,14 @@ end
 
 -- Return the top of `pair`'s first row: at the screen's top where the page dots make room there, else under the menu bar on a desktop or the title bar on a full-screen Space.
 function clockTop(pair)
+    local screenTop = pair.screen:fullFrame().y
     if titleBarClockInset(pair) ~= nil then
         -- Center both rows in the title bar's height, level with the dots.
-        return (TITLE_BAR_HEIGHT - 2 * ROW_HEIGHT) / 2
+        return screenTop + (TITLE_BAR_HEIGHT - 2 * ROW_HEIGHT) / 2
     elseif not pair.fullScreen then
-        return DESKTOP_CLOCK_TOP
+        return screenTop + DESKTOP_CLOCK_TOP
     end
-    return FULL_SCREEN_CLOCK_TOP
+    return screenTop + FULL_SCREEN_CLOCK_TOP
 end
 
 -- Return the clock's width, so show_space_position can make room for it beside the dots.
@@ -149,11 +149,13 @@ end
 
 -- Return the left edge of `pair`'s rows: flush right, or left of what the page dots keep in the title bar.
 function clockLeft(pair)
+    local screenFrame = pair.screen:frame()
+    local screenRight = screenFrame.x + screenFrame.w
     local inset = titleBarClockInset(pair)
     if inset == nil then
-        return full_screen_width - ROW_WIDTH
+        return screenRight - ROW_WIDTH
     end
-    return full_screen_width - inset - ROW_WIDTH
+    return screenRight - inset - ROW_WIDTH
 end
 
 clockHovered = false
@@ -291,10 +293,14 @@ function showClockOnFocusedSpace()
     local focused = hs.spaces.focusedSpace()
     clockFocusedSpace = focused
     if clocksBySpace[focused] ~= nil then
+        -- Follow a Space that changed screens since its last visit.
+        placeClockPair(clocksBySpace[focused])
         return
     end
     local pair = {
         fullScreen = hs.spaces.spaceType(focused) == 'fullscreen',
+        screen = screenHoldingSpace(focused),
+        space = focused,
     }
     pair.a = newClockRow(clockLeft(pair), clockTop(pair))
     pair.b = newClockRow(clockLeft(pair), clockTop(pair) + ROW_HEIGHT)
@@ -305,7 +311,6 @@ function showClockOnFocusedSpace()
     clocksBySpace[focused] = pair
 end
 
-update_clock_position()
 update_clock_time()
 showClockOnFocusedSpace()
 
