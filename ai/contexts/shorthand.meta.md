@@ -75,6 +75,10 @@ Generated from this file, so the index can't drift from it; one parse per sessio
   -
   -
   -
+  - A banked session is unfinished work on the repo too, so a list of what's open that skips it reads as complete when it isn't. Other repos' sessions stay out, since `banked` already lists them all.
+    - Sessions carry no priority or severity, so the todo sort has nothing to place them by.
+    -
+    -
 -
 -
 - Closing a stalled session used to cost its objective: `cleanupPeriodDays` deletes the transcript within days, so a resumable session is only resumable for a short while. The entry is the durable copy.

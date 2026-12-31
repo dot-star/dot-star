@@ -75,6 +75,10 @@ Interpret a bare one-token reply or a short fixed phrase as shorthand. Fires onl
   - Render one row per entry in a fenced block: a row number, then labels (`P2 S3`), then the entry's first line trimmed to a subject.
   - Number the rows `1`, `2`, `3` in rendered order, so a bare-number reply picks that entry without describing it. Numbers are positional and hold only for this render, since banking or closing an entry shifts them.
   - Mark the top row with `❯` (the recommended-pick rule in Output).
+  - List this repo's banked sessions in their own group below the todos: every entry `banked` reads whose `Where` label names this repo in any form (its path, a symlink to it, its URL or its bare name). Leave the group out when none match.
+    - Render one row per session: a row number, then the title, then its `Last updated` date, oldest first.
+    - Continue the row numbers from the todos, so a bare-number reply names one row across both groups.
+    - Resume a picked session the way `banked` does.
 - `bank`, `bt` mean "bank todo" (or "bank task"): bank the loose ends the conversation just named as todos, per the banking rule in Output and `~/.dot-star/ai/contexts/todo-banking.md`.
 - `cbank` means "bank a consideration": bank the point the conversation just raised as a todo whose task is to consider it, not to carry it out, per `bank`. Lead the entry with `Consider` (`Consider moving the cache into the loader`), so whoever picks it up weighs the idea and decides rather than implementing it.
 - `sbank`, `bank session`, `bank this session` mean "bank this session": offer two readings of its objective, get my pick, then save an entry to `~/.dot-star/ai/contexts/private-resume-unfinished-sessions.md`, so a new session can pick the work up after this one is gone. It's a handoff, so don't start new work or finish what's open.
