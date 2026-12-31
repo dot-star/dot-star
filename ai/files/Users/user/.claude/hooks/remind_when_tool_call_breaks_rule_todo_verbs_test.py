@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tests for remind_when_todo_leads_with_non_verb: which added TODOs lead with something other than a verb.
+Tests for remind_when_tool_call_breaks_rule_todo_verbs: which added TODOs lead with something other than a verb.
 
 Covers the first-word judgment, the TODO detection per file type and the
 stdin/stdout reminder contract the hook exposes to Claude Code.
@@ -13,12 +13,12 @@ import sys
 import unittest
 from typing import Any
 
-from remind_when_todo_leads_with_non_verb_rules import added_lines
-from remind_when_todo_leads_with_non_verb_rules import flagged_todos
-from remind_when_todo_leads_with_non_verb_rules import non_verb_reason
-from remind_when_todo_leads_with_non_verb_rules import todo_text
+from remind_when_tool_call_breaks_rule_todo_verbs import added_lines
+from remind_when_tool_call_breaks_rule_todo_verbs import flagged_todos
+from remind_when_tool_call_breaks_rule_todo_verbs import non_verb_reason
+from remind_when_tool_call_breaks_rule_todo_verbs import todo_text
 
-HOOK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "remind_when_todo_leads_with_non_verb.py")
+HOOK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "remind_when_tool_call_breaks_rule.py")
 
 
 def run_hook(payload: dict[str, Any]) -> str:

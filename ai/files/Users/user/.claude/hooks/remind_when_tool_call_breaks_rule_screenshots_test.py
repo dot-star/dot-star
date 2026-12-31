@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tests for remind_when_screenshot_skips_retina: which screenshot scripts capture at less than full quality.
+Tests for remind_when_tool_call_breaks_rule_screenshots: which screenshot scripts capture at less than full quality.
 """
 
 import json
@@ -11,10 +11,10 @@ import tempfile
 import unittest
 from typing import Any
 
-from remind_when_screenshot_skips_retina_rules import screenshot_issues
-from remind_when_screenshot_skips_retina_rules import touches_capture
+from remind_when_tool_call_breaks_rule_screenshots import screenshot_issues
+from remind_when_tool_call_breaks_rule_screenshots import touches_capture
 
-HOOK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "remind_when_screenshot_skips_retina.py")
+HOOK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "remind_when_tool_call_breaks_rule.py")
 
 GOOD_PUPPETEER = """const puppeteer = require("puppeteer");
 const browser = await puppeteer.launch();

@@ -72,14 +72,6 @@
           {
             "command": "${HOME}/.claude/hooks/remind_when_personal_context_edited_to_bank_it.sh",
             "type": "command"
-          },
-          {
-            "command": "${HOME}/.claude/hooks/remind_when_todo_lacks_labels.py",
-            "type": "command"
-          },
-          {
-            "command": "${HOME}/.claude/hooks/remind_when_todo_leads_with_non_verb.py",
-            "type": "command"
           }
         ],
         "matcher": "Write|Edit"
@@ -152,7 +144,7 @@
       {
         "hooks": [
           {
-            "command": "${HOME}/.claude/hooks/remind_when_screenshot_skips_retina.py",
+            "command": "${HOME}/.claude/hooks/remind_when_tool_call_breaks_rule.py",
             "type": "command"
           }
         ],

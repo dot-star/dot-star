@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Tests for remind_when_todo_lacks_labels: which edits leave a todo without its labels.
+Tests for remind_when_tool_call_breaks_rule_todo_labels: which edits leave a todo without its labels.
 
     Usage:
-        python ai/files/Users/user/.claude/hooks/remind_when_todo_lacks_labels_test.py
+        python ai/files/Users/user/.claude/hooks/remind_when_tool_call_breaks_rule_todo_labels_test.py
 """
 
 import json
@@ -14,7 +14,7 @@ import unittest
 from typing import Any
 
 HOOKS_DIR = os.path.dirname(os.path.abspath(__file__))
-HOOK_PATH = os.path.join(HOOKS_DIR, "remind_when_todo_lacks_labels.py")
+HOOK_PATH = os.path.join(HOOKS_DIR, "remind_when_tool_call_breaks_rule.py")
 
 LABELED = "- [ ] Fix the foo\n  P2\n  S3\n"
 UNLABELED = "- [ ] Fix the bar\n"

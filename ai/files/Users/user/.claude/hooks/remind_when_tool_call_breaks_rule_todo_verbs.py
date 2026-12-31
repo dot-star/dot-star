@@ -1,9 +1,8 @@
 """
 Decide which TODO lines an edit added lead with something other than a verb.
 
-Import-only (no shebang, not executable): `remind_when_todo_leads_with_non_verb.py`
-is the hook that reads the payload and prints the reminder. Keeping the decision
-here lets the tests and the transcript replay call it without a hook payload.
+Import-only (no shebang, not executable): `remind_when_tool_call_breaks_rule.py`
+is the hook that calls `todo_verb_reminder`.
 
 A TODO is an action, so its first word should read as an instruction at a glance.
 The check is a denylist, never an allowlist of verbs: it flags the openers that
@@ -14,6 +13,9 @@ opener, a past or third-person form) and stays quiet on anything it can't judge.
 import os
 import re
 from difflib import SequenceMatcher
+from typing import Any
+
+from hook_payload import original_file
 
 # Flag these leaders: each is a valid verb that reads as a noun first.
 NOUN_FIRST_LEADERS = frozenset(
@@ -273,3 +275,58 @@ def build_reminder(
         "and move timing, symptoms and baselines into a trailing parenthetical."
     )
     return "\n".join(lines)
+
+
+def edit_texts(payload: dict[str, Any]) -> tuple[str, str, str] | None:
+    """
+    Returns the edited path and its text before and after, as far as the edit shows them.
+
+    An Edit compares its old and new strings, so only the lines it touched count.
+    A Write compares the file it overwrote, or nothing for a new file.
+
+    :param payload: Hook payload.
+    :return: Path, text before and text after, or None for any other tool.
+    """
+    tool_input = payload.get("tool_input")
+    if not isinstance(tool_input, dict):
+        return None
+
+    file_path = tool_input.get("file_path")
+    if not isinstance(file_path, str):
+        return None
+
+    tool_name = payload.get("tool_name")
+    if tool_name == "Edit":
+        old_string = tool_input.get("old_string")
+        new_string = tool_input.get("new_string")
+        if not isinstance(old_string, str) or not isinstance(new_string, str):
+            return None
+
+        return file_path, old_string, new_string
+    elif tool_name == "Write":
+        content = tool_input.get("content")
+        if not isinstance(content, str):
+            return None
+
+        return file_path, original_file(payload=payload), content
+    else:
+        return None
+
+
+def todo_verb_reminder(payload: dict[str, Any]) -> str | None:
+    """
+    Returns a reminder when an edit added a TODO that leads with a non-verb.
+
+    :param payload: Hook payload.
+    :return: Context text for Claude, or None to stay silent.
+    """
+    texts = edit_texts(payload)
+    if texts is None:
+        return None
+
+    file_path, before, after = texts
+    flagged = flagged_todos(file_path=file_path, before=before, after=after)
+    if not flagged:
+        return None
+
+    return build_reminder(file_path=file_path, flagged=flagged)

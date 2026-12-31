@@ -1,6 +1,8 @@
-#!/usr/bin/env python3
 """
-PostToolUse hook: remind Claude when an edit leaves a todo without its labels.
+Find the todos an edit left without their labels.
+
+Import-only (no shebang, not executable): `remind_when_tool_call_breaks_rule.py`
+is the hook that calls `todo_label_reminder`.
 
 Every `- [ ]` entry in a `todo.md` carries a priority (`P#`) and a severity
 (`S#`), per `ai/contexts/todo-banking.md`. Flag an entry the edit added or
@@ -8,9 +10,6 @@ stripped of a label while its context is still fresh. Stay silent on one that
 was already unlabeled; `inject_open_todos.py` counts those at session start.
 
 `find_unlabeled_entries` in that hook decides what counts, so both agree.
-
-Usage:
-    Wired in settings.json as a PostToolUse hook with a Write|Edit matcher.
 """
 
 import os
@@ -18,8 +17,6 @@ from collections.abc import Iterable
 from typing import Any
 
 from hook_payload import original_file
-from hook_payload import print_context
-from hook_payload import read_payload
 from inject_open_todos import TODO_FILE_NAME
 from inject_open_todos import Entry
 from inject_open_todos import find_unlabeled_entries
@@ -107,32 +104,34 @@ def build_reminder(
     return "\n".join(lines)
 
 
-def main() -> None:
-    """Reads the hook payload and prints a reminder when the edit left a todo unlabeled."""
-    payload = read_payload()
-    if payload is None:
-        return
+def todo_label_reminder(payload: dict[str, Any]) -> str | None:
+    """
+    Returns a reminder when an edit left a todo unlabeled.
+
+    :param payload: Hook payload.
+    :return: Context text for Claude, or None to stay silent.
+    """
     tool_input = payload.get("tool_input")
     if not isinstance(tool_input, dict):
-        return
+        return None
+
     path = tool_input.get("file_path")
     if not isinstance(path, str):
-        return
+        return None
     elif os.path.basename(path) != TODO_FILE_NAME:
-        return
+        return None
     elif not os.path.isfile(path):
-        return
+        return None
 
     with open(path, encoding="utf-8") as todo_file:
         after = todo_file.read()
+
     before = text_before_edit(payload=payload, after=after)
     if before is None:
-        return
+        return None
+
     entries = newly_unlabeled(path=path, before=before, after=after)
     if not entries:
-        return
-    print_context(event_name="PostToolUse", context=build_reminder(path=path, entries=entries))
+        return None
 
-
-if __name__ == "__main__":
-    main()
+    return build_reminder(path=path, entries=entries)
