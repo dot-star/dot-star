@@ -260,6 +260,10 @@
           {
             "command": "${HOME}/.claude/hooks/open_status_on_commit_menu.py SessionEnd",
             "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/open_worktree_tab_when_agent_finishes.py SessionEnd",
+            "type": "command"
           }
         ]
       }
@@ -415,6 +419,10 @@
           {
             "command": "${HOME}/.claude/hooks/announce_window_state.py SubagentStop",
             "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/open_worktree_tab_when_agent_finishes.py SubagentStop",
+            "type": "command"
           }
         ]
       }
@@ -456,6 +464,10 @@
           },
           {
             "command": "${HOME}/.claude/hooks/record_pending_paths_when_commit_all_requested.py",
+            "type": "command"
+          },
+          {
+            "command": "${HOME}/.claude/hooks/open_worktree_tab_when_agent_finishes.py UserPromptSubmit",
             "type": "command"
           }
         ]
