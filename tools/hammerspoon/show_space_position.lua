@@ -29,6 +29,7 @@
 --   Link each fork to its parent with a bracket beneath the row or a straight line between the rings (lineage_style, needs session_lineage).
 -- Hand follow_closed_full_screen_space the ranked Spaces with hopOrder, so a closing session hops to the one most in need of you.
 -- Toggle from the shell with `space_position_experiment`; each flag persists across reloads.
+-- Create nothing the dots need while page_dots is off (canvases, helper process, timers, session reads), so CPU use can be compared with and without them; toggling it reloads Hammerspoon.
 -- Pick the session dots' decision style, pending style, focus marker, lineage style and ready fade the same way; each style persists too.
 -- Set how long you must be idle before follow_ready switches Spaces the same way, with follow_idle_seconds.
 -- Hold Option alone with the pointer on the dots to lift them to the screen's middle until you let go, so a click reaches the window they cover.
@@ -537,6 +538,9 @@ local function isEnabled(name)
     end
     return value
 end
+
+-- Read page_dots once per load, so a toggle never leaves half the dots created while it waits on the reload.
+showSpacePosition.pageDotsCreated = isEnabled('page_dots')
 
 local function isStyleChoice(name, value)
     for _, choice in ipairs(SETTINGS.STYLE_CHOICES[name]) do
@@ -3232,6 +3236,9 @@ local function deleteEdgeBarPair(pair)
     pair.top:delete()
     pair.bottom:delete()
     pair.swipeHint:delete()
+    if not showSpacePosition.pageDotsCreated then
+        return
+    end
     pair.dots:delete()
     pair.dotsMotion:delete()
     pair.dotsHover:delete()
@@ -3558,6 +3565,13 @@ local function placeEdgeBars(
         w = swipeHintWidth,
         h = SWIPE_HINT.HEIGHT,
     })
+
+    -- Run the top band the screen's full width with no dots to stop at.
+    if not showSpacePosition.pageDotsCreated then
+        pair.top:frame({ x = frame.x, y = frame.y, w = frame.w, h = EDGE_BAR.BAND_HEIGHT })
+        return
+    end
+
     -- Redraw the dots only when the Space moved, the count changed or the pill or column was toggled, the same as the bars' height check.
     local pillVisible = isEnabled('page_dots_pill')
     local vertical = isEnabled('vertical_dots')
@@ -3681,9 +3695,7 @@ local function placeEdgeBars(
     -- Stop the top band where the dots' canvas starts, so it doesn't run across the dots.
     local topBandX = frame.x
     local topBandWidth = frame.w
-    if not isEnabled('page_dots') then
-        topBandWidth = frame.w
-    elseif dotsSide(pair) == 'left' then
+    if dotsSide(pair) == 'left' then
         -- Run the band from the dots' right end to the clock, which keeps the upper-right corner.
         topBandX = dotsX + scale * dotsSize.w
         topBandWidth = frame.x + frame.w - cornerClockWidth(pair) - topBandX
@@ -3997,19 +4009,25 @@ local function renderEdgeBars(
             helperShows = false,
             fullScreen = spaceTypes.of(focused) == 'fullscreen',
         }
-        SESSION_DOT.createCanvases(pair)
+        if showSpacePosition.pageDotsCreated then
+            SESSION_DOT.createCanvases(pair)
+        end
         edgeBarsBySpace[focused] = pair
     end
 
     placeEdgeBars(pair, index, count, screen, screenSpaces)
-    -- Frame whatever dot the pointer rests on as you land, which no mouse event reports when the Space switched under a still pointer.
-    hoverPageDot(pair, pointerPageDotSlot(pair))
     local rightVisible = showsRightBar(focused, index, count)
     setEdgeBarVisible(pair.left, startsFullScreenRun(screenSpaces, index))
     setEdgeBarVisible(pair.right, rightVisible)
     setEdgeBarVisible(pair.top, showsTopBar(focused))
     setEdgeBarVisible(pair.bottom, showsBottomBar(focused))
     setEdgeBarVisible(pair.swipeHint, showsSwipeHint(focused, index, count))
+    if not showSpacePosition.pageDotsCreated then
+        return
+    end
+
+    -- Frame whatever dot the pointer rests on as you land, which no mouse event reports when the Space switched under a still pointer.
+    hoverPageDot(pair, pointerPageDotSlot(pair))
     setEdgeBarVisible(pair.dots, showsPageDots(focused))
     setEdgeBarVisible(pair.dotsMotion, showsPageDots(focused))
     setEdgeBarVisible(pair.dotsHover, showsPageDots(focused))
@@ -4508,7 +4526,9 @@ function COUNTDOWN.updateTimer()
 end
 
 local function render()
-    if isEnabled('session_state') then
+    if not showSpacePosition.pageDotsCreated then
+        -- Skip reading the sessions, which only the dots show.
+    elseif isEnabled('session_state') then
         refreshSessionStates()
     end
     local index, count, screen, focused, screenSpaces = focusedPosition()
@@ -4520,6 +4540,9 @@ local function render()
         end
     end
     renderEdgeBars(index, count, screen, focused, screenSpaces)
+    if not showSpacePosition.pageDotsCreated then
+        return
+    end
     updateAnimation()
     scheduleStateAgeRedraw()
     COUNTDOWN.updateTimer()
@@ -4672,6 +4695,13 @@ function showSpacePosition.set(name, value)
     end
 
     writeSetting(name, value)
+    if name == 'page_dots' and value ~= showSpacePosition.pageDotsCreated then
+        -- Reload once this reply has reached the shell, which a reload would cut off; hold the timer so garbage collection can't stop it.
+        showSpacePosition.reloadTimer = hs.timer.doAfter(0.5, function()
+            hs.reload()
+        end)
+        return name .. ' ' .. (value and 'on' or 'off') .. ' (reloading Hammerspoon)'
+    end
     render()
     -- Re-place the alternate clock, whose spot follows clockRightInset.
     update_clock_position()
@@ -4882,9 +4912,6 @@ function SESSION_DOT.startStateWatcher()
     showSpacePosition.sessionStateWatcher:start()
 end
 
-WINDOW_DOT.startFocusTimer()
-SESSION_DOT.startStateWatcher()
-
 -- Group the Option lift's helpers in one table, keeping the chunk under Lua's limit of 200 locals.
 local DOTS_LIFT = {}
 
@@ -4950,11 +4977,17 @@ function DOTS_LIFT.handleFlags(event)
     return false
 end
 
--- Hold the tap in the global table so garbage collection can't stop it.
-showSpacePosition.liftTap = hs.eventtap.new({ hs.eventtap.event.types.flagsChanged }, DOTS_LIFT.handleFlags)
-showSpacePosition.liftTap:start()
--- Start the helper ahead of the first render; the canvases draw every ring until it's up.
-SESSION_DOT.helper = coreAnimation.new(SESSION_DOT.handleHelperShown, SESSION_DOT.handleHelperLost)
+if showSpacePosition.pageDotsCreated then
+    WINDOW_DOT.startFocusTimer()
+    SESSION_DOT.startStateWatcher()
+
+    -- Hold the tap in the global table so garbage collection can't stop it.
+    showSpacePosition.liftTap = hs.eventtap.new({ hs.eventtap.event.types.flagsChanged }, DOTS_LIFT.handleFlags)
+    showSpacePosition.liftTap:start()
+
+    -- Start the helper ahead of the first render; the canvases draw every ring until it's up.
+    SESSION_DOT.helper = coreAnimation.new(SESSION_DOT.handleHelperShown, SESSION_DOT.handleHelperLost)
+end
 recordSpaceSeen()
 render()
 -- Re-place the alternate clock now that clockRightInset exists; it loaded first and placed itself without it.
