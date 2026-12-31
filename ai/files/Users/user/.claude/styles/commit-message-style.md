@@ -17,6 +17,7 @@ Most commits are subject-only. ~92-94% of hand-written commits across this user'
 - Phrase a commit that only deletes finished todos as `Prune done todo` (`Prune done todos` for several), so every prune reads the same in the log.
   - Never name the todo: `Prune done login-redirect todo`.
   - Commit with it directly, before any menu renders: never offer drafts or ask for a pick.
+- Phrase a commit that deletes a todo whose problem stopped mattering as `Remove obsolete <todo> todo`, so the log never claims the work got done: `Remove obsolete login-redirect todo`.
 - Drop articles (`a`, `an`, `the`) by default: ``Add a search box to the toolbar`` → ``Add search box to toolbar``. Keep one only where the subject misreads without it, never merely because it reads more like prose.
 - Cut the precise value, token, or mechanism the diff already carries; the subject names *what* changed, not the exact figure/character/method it changed to.
   - ``Fix checklist tree-row indent to one U+3000 full-width space`` → ``Fix checklist tree-row indent``; ``Bump retry timeout from 5s to 30s`` → ``Bump retry timeout``.

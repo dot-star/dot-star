@@ -74,6 +74,11 @@ A file whose entries don't yet carry labels gets both tables added above its ent
 - `inject_open_todos.py` (a `SessionStart` hook) counts every unlabeled entry and offers 🏷️ **`[la]bel`**; on that pick, add the missing lines in place and leave each entry where it sits.
 - `remind_when_todo_lacks_labels.py` (a `PostToolUse` hook) flags an entry an `Edit` or `Write` just left unlabeled; label it before moving on.
 
+**Retire an entry by what happened to its problem:** a checked box claims the work got done, so ask first whether the problem got solved or just stopped mattering.
+
+- Solved, even in a different way than the entry described: mark it done, in the two commits below.
+- Stopped mattering (the feature was removed, the plan was dropped): never check it off; delete the line in a commit of its own, worded per the obsolete-todo rule in `~/.claude/styles/commit-message-style.md`.
+
 **Retire a finished entry in two commits, never one:** check it off where the work lands, then delete the line later in a commit of its own. A box that goes `[ ]` to `[x]` in the same diff as the work ties the work to the task it closes. A line that vanishes in that diff reads as a dropped task, and the record of what got done goes with it.
 
 1. `- [ ] Fix the thing` becomes `- [x] Fix the thing` in the commit that does the work.
