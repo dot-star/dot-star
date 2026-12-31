@@ -14,6 +14,9 @@ Most commits are subject-only. ~92-94% of hand-written commits across this user'
   - Skip `Refactor`, which reads as code that might now behave differently.
 - Phrase a commit that ticks finished todos as `Mark <todo> done`, so every todo-tick commit reads the same in the log: `Mark login-redirect todo done`, `Mark cache todos done and note deploy`.
   - Skip the drifting synonyms: `Tick login-redirect todo`, `Check off login-redirect todo`, `Mark off login-redirect todo`.
+- Phrase a commit that only deletes finished todos as `Prune done todo` (`Prune done todos` for several), so every prune reads the same in the log.
+  - Never name the todo: `Prune done login-redirect todo`.
+  - Offer it as the only draft, wherever a menu or skill asks for several.
 - Drop articles (`a`, `an`, `the`) by default: ``Add a search box to the toolbar`` → ``Add search box to toolbar``. Keep one only where the subject misreads without it, never merely because it reads more like prose.
 - Cut the precise value, token, or mechanism the diff already carries; the subject names *what* changed, not the exact figure/character/method it changed to.
   - ``Fix checklist tree-row indent to one U+3000 full-width space`` → ``Fix checklist tree-row indent``; ``Bump retry timeout from 5s to 30s`` → ``Bump retry timeout``.

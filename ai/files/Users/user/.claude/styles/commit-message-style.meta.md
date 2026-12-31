@@ -14,6 +14,9 @@
   -
 - You mark a todo done, and "done" is the satisfying word, where `Check off` or `Tick` names the checkbox mechanics instead. One fixed form also keeps these commits reading the same in the log.
   - Past todo-tick subjects drifted across `Check off`, `Mark ... done` and `Tick`; naming the rivals lets a reviewer catch the drift by sight. `Mark off` was the first candidate, set aside for `Mark ... done`.
+- The commit that did the work already names it, and so does the `Mark <todo> done` tick; the later deletion is housekeeping, so its subject only has to say which kind of housekeeping it is.
+  - The `commit` skill scores a self-contained, concrete subject highest, which ranks the version naming the todo above the plain one; showing the losing form catches that pull by sight.
+  - With the wording fixed there is nothing to choose between, so extra drafts only make the reader reject them. Stated here because the menu and the skill both read this guide before drafting.
 -
 -
   -
