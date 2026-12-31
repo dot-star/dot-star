@@ -626,6 +626,9 @@
   -
   -
   - A hands-off request tucked behind a 🛠️ line reads as narration, so the user keeps typing and spoils the test. A raised palm says stop at a glance, before the sentence is read.
+    - The chat line only reaches a user who is looking at the chat; a test usually runs while they're typing somewhere else.
+      - A fixed sleep can end mid-sentence, so the count restarts on every keypress.
+      -
   - A ✋ with no all-clear leaves the user waiting on a test that already ended, or guessing and spoiling one still running. A rock-on hand answers the raised palm, so the pair reads as stop and go at a glance.
   -
   -

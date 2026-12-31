@@ -626,6 +626,9 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
   - 🕵 finding / result / "turns out" (after the search lands): `🕵 Found it. The cause is in script.py:42.`
   - 🛠️ action / intent ("Let me...", "I'll..."): `🛠️ Let me work from a worktree.`
   - ✋ hands off (a live test that typing, clicking or tab switching would spoil; its own line before the test starts, naming what to leave alone and until when): `✋ Hands off the keyboard and mouse until you see 🤘: I'm watching which tab stays selected.`
+    - Warn on screen too, in the same Bash call as the test: `~/.dot-star/ai/claude/show_hands_off_notice.sh "start" "<what the test watches>" && <test>`, then the script's `"finish"` whether the test passed or not.
+      - It counts down, waits until the user stops typing and clears itself before the test starts, so screenshots stay clean.
+      - Skip the test when `"start"` exits 1 and say why: the user was still typing or Hammerspoon couldn't be reached.
   - 🤘 good to go again (the all-clear that closes every ✋; its own line the moment the test ends, pass or fail, before any cleanup or analysis): `🤘 Good to go again: the test is done, so type and click freely.`
   - 🛬 land / ship / merge: `🛬 Landing branch foo into local master.`
   - 📦 fold / squash into an existing commit: `📦 Folding this into the reverse-lookup commit.`
