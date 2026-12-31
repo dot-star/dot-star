@@ -3,9 +3,10 @@
 # Stop hook: enforce the bracket-prefix rule for inline-prose alternative
 # questions (per ~/.claude/CLAUDE.md, Output > bracket-prefix choice asks).
 # Block when the last assistant message contains a ?-terminated sentence
-# that offers alternatives (` or `) or pitches a commit/land/promote/push
-# follow-up but lacks any `[x]remainder` accept-prefix token, and feed the
-# violations back so Claude rewrites the question. Block too when an option
+# that offers alternatives (` or `), asks for a go-ahead or pitches a
+# commit/land/promote/push follow-up but lacks any `[x]remainder`
+# accept-prefix token, and feed the violations back so Claude rewrites the
+# question. Block too when an option
 # is bracketed but malformed: the remainder placed outside the inline-code
 # span renders the `**` literally instead of bolding the option.
 
@@ -71,6 +72,13 @@ bracket_re='\[[a-zA-Z]{1,3}\][a-zA-Z]'
 offer_re='want me to|should i|shall i'
 action_re='commit|land|promote|push'
 
+# Match a lead asking for a go-ahead, whatever the verb.
+go_ahead_re='(want me to|should i|shall i)([^a-z]|$)'
+
+# Match a lead that a question word turns into a pick ("Which one should I build").
+# Stop at a comma, so a leading clause ("When it passes, should I") stays a go-ahead.
+pick_re='(^|[^a-z])(which|what|how|where|when|who|why)[^a-z][^,]*(want me to|should i|shall i)([^a-z]|$)'
+
 violations=()
 
 # Match an inline-code span with the prose on either side of it, for stripping spans one at a time.
@@ -80,6 +88,29 @@ code_span_re='^([^`]*)`[^`]*`(.*)$'
 # someone's literal speech (a sample phrase, a cited message), never an ask.
 straight_quote_re='^([^"]*)"[^"]*"(.*)$'
 curly_quote_re='^(.*)“[^”]*”(.*)$'
+
+# Test whether any question in the text asks for a go-ahead. Expects nocasematch on.
+has_go_ahead_question() {
+    local rest="$1"
+    local question
+
+    while [[ "${rest}" == *"?"* ]]; do
+        question="${rest%%\?*}"
+        rest="${rest#*\?}"
+
+        # Drop the statements ahead of the question.
+        question="${question##*[.!] }"
+
+        # Skip a pick question; a numbered list can answer it.
+        if [[ "${question}" =~ ${pick_re} ]]; then
+            continue
+        elif [[ "${question}" =~ ${go_ahead_re} ]]; then
+            return 0
+        fi
+    done
+
+    return 1
+}
 
 # Flag uncovered alternative questions in one blank-line-delimited paragraph.
 # Judge brackets per paragraph, not per line: the stem sits above its options,
@@ -130,6 +161,8 @@ check_paragraph() {
         is_offer=false
         shopt -s nocasematch
         if [[ "${stripped}" =~ ${offer_re} ]] && [[ "${stripped}" =~ ${action_re} ]]; then
+            is_offer=true
+        elif has_go_ahead_question "${stripped}"; then
             is_offer=true
         fi
         shopt -u nocasematch

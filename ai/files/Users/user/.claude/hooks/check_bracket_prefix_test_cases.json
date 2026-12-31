@@ -49,6 +49,42 @@
   },
   {
     "expected": "block",
+    "msg": "👉 Should I build it this way?",
+    "name": "go-ahead question without 'or' or staging verb",
+    "stop": false
+  },
+  {
+    "expected": "block",
+    "msg": "Which step failed? Want me to rerun it?",
+    "name": "go-ahead question after a pick question on the same line",
+    "stop": false
+  },
+  {
+    "expected": "block",
+    "msg": "When the tests pass, shall I start the next step?",
+    "name": "go-ahead question behind a leading clause",
+    "stop": false
+  },
+  {
+    "expected": "pass",
+    "msg": "1. Cache in memory\n2. Cache on disk\n\n👉 Which one should I build?",
+    "name": "pick question over a numbered list",
+    "stop": false
+  },
+  {
+    "expected": "pass",
+    "msg": "What do you want me to name it?",
+    "name": "open question no option list could answer",
+    "stop": false
+  },
+  {
+    "expected": "pass",
+    "msg": "Should items sort by name?",
+    "name": "word starting with i after should is no offer",
+    "stop": false
+  },
+  {
+    "expected": "block",
     "msg": "  Should I keep it or drop it?  \n\nFine.\n\n\tWant me to PUSH this?",
     "name": "reason lists each uncovered question, trimmed, in order",
     "reason": "Your last message has question(s) offering alternatives without bracket-prefix accept tokens (per ~/.claude/CLAUDE.md Output > bracket-prefix choice asks):\n\n- Should I keep it or drop it?\n- Want me to PUSH this?\n\n┌─ 🤖 for Claude ───────────────────────────────────────────────────────\n│ Reply with only each ask as [x]remainder options, per CLAUDE.md.\n└───────────────────────────────────────────────────────────────────────",
