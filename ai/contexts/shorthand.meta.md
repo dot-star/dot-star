@@ -123,7 +123,7 @@ A lone word can't be asking about a token, since it names none.
     -
     - Generic steps saved as a plan get followed in order on resume, when the first move should be asking what has changed since.
     - The two change at different speeds: a design moves only when a decision does, where steps move every session. Mixed in one section, finished work gets recorded by rewording the plan.
-      - A plan cut down to its steps gets its rejected paths retried.
+      - A plan cut down to its steps gets its rejected paths retried. A `Decided` label beside the design would hold the same decisions twice.
         - An unlabeled draft reads as a decision and gets followed as one. A note after the word goes stale and needs rewording at the next re-bank.
       - Finishing a step then diffs as one ticked box.
         - A fact kept in two places costs two edits each time it changes and lets the copies drift apart.

@@ -122,8 +122,8 @@ Count a question word as opening a question only when more words follow it: a ba
   - Give a session its own file instead when it holds a plan we worked out together (choices I made or research that's slow to redo): `private-resume-unfinished-session-<thing>.md` beside the shared one, `<thing>` naming the objective in a few words.
     - Count one next step as no plan, so it stays a shared entry.
     - Count advice you could write again from the objective as no plan, however many steps it lists, so it stays a note in the shared entry.
-    - Write the same entry without `Next step`, then a `## Design` section and a `## Steps` section.
-      - Hold in `## Design` what we're building, the reasons behind it and what got ruled out.
+    - Write the same entry without `Decided` or `Next step`, then a `## Design` section and a `## Steps` section.
+      - Hold in `## Design` what we're building, each decision with its reason and what got ruled out.
         - Open it on `**Status:** agreed` or `**Status:** draft`, by whether I signed off on the plan. Add nothing after that word.
       - Hold in `## Steps` every step as a checkbox (`- [ ] <Verb-first step>`), grouped by repo when the work spans several.
         - Track progress only there: leave out of `Stands at` anything a box already shows.
