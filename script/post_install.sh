@@ -376,11 +376,12 @@ mkdir -p "${HOME}/.config/ghostty/"
 ensure_symlink "${DOT_STAR_ROOT}/tools/ghostty/config" "${HOME}/.config/ghostty/config"
 bt_pop # ghostty setup
 
-bt_push "hammerspoon setup"
+if [[ "${OSTYPE}" == "darwin"* ]]; then
+    bt_push "hammerspoon setup"
 
-# Splice the shipped Hammerspoon modules into the machine's own init.lua, as the rc files get their bootstrap block, rather than linking over it, so local modules survive.
-mkdir -p "${HOME}/.hammerspoon"
-setup_bootstrap "${HOME}/.hammerspoon/init.lua" "package.path = os.getenv('HOME') .. '/.dot-star/tools/hammerspoon/?.lua;' .. package.path
+    # Splice the shipped Hammerspoon modules into the machine's own init.lua, as the rc files get their bootstrap block, rather than linking over it, so local modules survive.
+    mkdir -p "${HOME}/.hammerspoon"
+    setup_bootstrap "${HOME}/.hammerspoon/init.lua" "package.path = os.getenv('HOME') .. '/.dot-star/tools/hammerspoon/?.lua;' .. package.path
 -- Open the port the hs command-line client talks to ahead of the modules, so one that errors on load can't keep the Claude window hooks from running Lua through it.
 require('hs.ipc')
 require('mirror_console_only_to_asking_cli_clients')
@@ -403,12 +404,13 @@ require('log_session_window_record_removals')
 require('log_window_focus_changes')
 require('notify_claude_session_windows')
 require('show_space_position')" '--'
-drop_requires_shadowing_block "${HOME}/.hammerspoon/init.lua" "bootstrap"
+    drop_requires_shadowing_block "${HOME}/.hammerspoon/init.lua" "bootstrap"
 
-# Put the hs client on PATH, the link `hs.ipc.cliInstall()` would make, without needing Hammerspoon running.
-hammerspoon_cli="/Applications/Hammerspoon.app/Contents/Frameworks/hs/hs"
-if [ -e "${hammerspoon_cli}" ]; then
-    ensure_symlink "${hammerspoon_cli}" "${HOMEBREW_PREFIX:-/usr/local}/bin/hs"
+    # Put the hs client on PATH, the link `hs.ipc.cliInstall()` would make, without needing Hammerspoon running.
+    hammerspoon_cli="/Applications/Hammerspoon.app/Contents/Frameworks/hs/hs"
+    if [ -e "${hammerspoon_cli}" ]; then
+        ensure_symlink "${hammerspoon_cli}" "${HOMEBREW_PREFIX:-/usr/local}/bin/hs"
+    fi
+
+    bt_pop # hammerspoon setup
 fi
-
-bt_pop # hammerspoon setup
