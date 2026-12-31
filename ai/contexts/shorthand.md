@@ -215,6 +215,12 @@ Count a question word as opening a question only when more words follow it: a ba
   - Pull a value hardcoded into code (a repo path, a name) out into a parameter the caller passes, and rename anything whose name still carries the one case.
 - `neu`, `neu <x>`, `neutral` mean "neutralize the examples": when an example carries my real pasted content (a commit message, path, value), swap it for a neutral placeholder showing the same pattern. A trailing `<x>` names which example to neutralize (`neu rendered example`).
 - `uns`, `uns <x>`, `unstale`, `unstale <x>` mean "unstale the prose": bring the prose we're working on (a doc, comment, commit subject, PR body, drafted message) back in line with the work it describes, rewriting only the claims that no longer hold (a renamed thing, a count, a moved step, a stale reason) and leaving the rest as it stands. A trailing `<x>` names which prose (`uns PR body`).
+- `rf`, `rf <x>`, `reframe`, `reframe <x>` mean "same point, new angle": keep what the thing under discussion (a wording, name, title, idea) has to get across and tell it from different angles. A trailing `<x>` names which part to reframe (`rf the title`).
+  - Open on the point being kept and the angle it's told from now.
+  - Number the options and lead each with its angle's name (outcome, reader, contrast, playful), then the rendered wording beneath it.
+  - Give every option its own angle: a synonym, a new emoji or a reordering at the same angle counts as the same option.
+  - Drop any part of the current version that only served the old angle (a metaphor, a matching emoji).
+  - It's a preview, so don't edit anything until I pick.
 - `u` means "you run it" / "you do it" (carry out the just-suggested command, script, or action yourself instead of expecting the user to)
 - `c`, `cm`, `commit` mean "commit" (invoke the `commit` skill).
 - `c<N>` (e.g. `c2`) means "commit with subject draft N": the worktree menu lists its drafted subjects under the commit row as `[c1]`, `[c2]`, `[c3]` (see the worktree menu rule in Output), and the number names one.

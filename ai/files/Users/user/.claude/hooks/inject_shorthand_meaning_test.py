@@ -107,6 +107,9 @@ class BuildContextTest(unittest.TestCase):
             "a vs b": "`<x> vs <y>` or",
             "exp 1": "`exp <x>` means",
             "gen rendered example": "`gen`, `gen <x>`,",
+            "reframe the title": "`rf`, `rf <x>`,",
+            "rf": "`rf`, `rf <x>`,",
+            "rf the title": "`rf`, `rf <x>`,",
             "show me the menu": "`show me <x>` means",
             "w 2 4": "`w`, `weigh` mean",
         }

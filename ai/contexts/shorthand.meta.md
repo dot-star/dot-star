@@ -215,6 +215,12 @@ A lone word can't be asking about a token, since it names none.
   -
 -
 - Prose drifts quietly: the work under it changes and the text keeps reading as true, so the refresh has to be asked for. Touching only the stale claims keeps the diff to what changed.
+- Asking for more options tends to return the same angle with the surface swapped, so the list grows without the idea moving; naming the angle is what forces a real change.
+  - The kept point is the test each option gets held to; without it a reframe drifts into a different message.
+  - Picking an angle is a quick call; polishing the wording comes after, through `<N> iter`.
+  -
+  - A leftover from the old angle quietly pins every new option to it.
+  -
 -
 -
 -
