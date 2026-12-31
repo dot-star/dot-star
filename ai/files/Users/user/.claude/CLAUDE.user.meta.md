@@ -530,7 +530,7 @@
     11. Mirrors item 9: the versions rule stood alone outside this list, so it got applied only when remembered and the row went missing from messages that laid out candidate edits.
     12. Mirrors item 11: a rule standing alone outside this list gets applied only when remembered.
     13. Mirrors item 12: a rule standing alone outside this list gets applied only when remembered.
--
+- An optional step is still a command the user runs; a trigger tied to a couple of phrasings lets a softer lead-in slip past every rule beneath it.
   -
   -
   - A `!` command's output lands in the conversation, so Claude can verify the result (a deploy landed, a test passed) without the user pasting it back; a new terminal hides the run and turns the check into a round trip. A `!` command runs with no keyboard attached, so a `read` prompt, password ask or full-screen program gets nothing and silently skips or hangs, and a command that never exits would pin the session's prompt.
@@ -544,7 +544,9 @@
     -
   -
     -
-  -
+  - Tying the destination to the clipboard notice leaves an uncopied command with none, so the reader has to ask whether a bare block belongs in a shell or at the Claude prompt.
+    -
+    -
     -
     -
     -

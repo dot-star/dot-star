@@ -525,12 +525,12 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
     6. An alternative that names a command, tool, slash-command, or keyword (e.g. "land with `worktree-done`") still needs its own bracketed letter; the keyword does not double as the accept token.
     7. If any alternative lacks `[` ... `]`, fix before sending.
     8. Does any option carry a second label (`A.`/`B.`, `1.`/`2.`) beside its bracket prefix? Strip it, the bracket letter is the only label.
-    9. Does the message hand the user a command to run themselves? It needs a 📎 **`[cb]`** row, per the clipboard rule below.
+    9. Does the message show a command the user might run themselves, even as an optional step? It needs a 📎 **`[cb]`** row and its destination named above the block, per the clipboard rule below.
     10. Do the stacked options carry parentheticals? Run the menu through `align_menu_parens.py` and send its output, per the alignment rule above. Padding typed by hand is the common miss: one space after every label, or an example's spacing sized for that example's labels.
     11. Does the message lay out two or more candidate versions of one change? It needs a 👯 **`[v]ersions`** row, per the versions rule below.
     12. Is this the second or later round of options for the same wording, name or idea? It needs a 🖼️ **`[r]eframe`** row, per the reframe rule below.
     13. Does the message offer two or more ways something could behave or look day to day? It needs a 🧪 **`[e]xperiments`** row, per the experiments rule below.
-- When a message hands the user a command to run themselves (a `! <command>` line, or a command paired with "run this"), offer 📎 **`[cb]`** to put it on the clipboard.
+- When a message shows a command the user might run themselves, however it's introduced (e.g. a `! <command>` line, "run this", "to check it yourself"), offer 📎 **`[cb]`** to put it on the clipboard.
   - Typing the command out by hand is the cost that offer removes, so the trigger is the user being the one who runs it.
   - Skip the row for a command Claude already ran, or one quoted while explaining something.
   - **Default to `!` so Claude sees the output:** hand the command as `! <command>` for this session's prompt. Send it to a new terminal only when it can't run at that prompt: it reads the keyboard (a `read` prompt, a password, a full-screen program like `vim`) or never exits (`wf`).
@@ -544,9 +544,11 @@ Codify a style rule language-agnostically (in `~/.dot-star/ai/contexts/code-styl
     - The script keeps the steps reviewable in one file; the paste stays one line.
   - **Flag the copy so it stands out:** once the command is on the clipboard, lead the line above its block with 📎 and bold the notice (`📎 **Copied to your clipboard:**`). A plain-prose notice blends into the reply, so the user retypes a command that was already waiting for them.
     - Close the copy block with a flush prose line before any indented block that follows (`Pick one of these:` above a numbered list). Without it the next block hangs under the 📎 too and reads as part of the copy.
-  - **Name where the paste goes:** a command pasted in the wrong place fails or hangs, so mark the destination with an emoji after the 📎 and in words; the `!` prefix alone is too easy to miss.
-    - `📎🖥️ **Copied to your clipboard; paste in a new terminal:**` for a command without `!`.
-    - `📎✳️ **Copied to your clipboard; paste at this Claude prompt:**` for a `! <command>`.
+  - **Name where the paste goes:** a command pasted in the wrong place fails or hangs, so always mark the destination in the line above the block, copied or not, with an emoji and in words; the `!` prefix alone is too easy to miss.
+    - `📎🖥️ **Copied to your clipboard; paste in a new terminal:**` for a copied command without `!`.
+    - `📎✳️ **Copied to your clipboard; paste at this Claude prompt:**` for a copied `! <command>`.
+    - `🖥️ **Run in a new terminal:**` for an uncopied command without `!`.
+    - `✳️ **Run at this Claude prompt:**` for an uncopied `! <command>`.
     - Name it in the 📎 **`[cb]`** row's parenthetical too (`(copy for a new terminal)`, `(copy for this prompt)`), so the user knows before accepting.
   - **Check before pointing back at an earlier copy:** run `pbpaste` before telling the user a command is still on the clipboard, and copy it again when the clipboard holds anything else.
   - **Wrap a script that may still change in `wf`:** hand it as `wf <script>` (`alias_watch_file` in `tools/bash/.aliases.sh`), so each save reruns it with no second paste; a script taking arguments uses `wf <script> "<command>"`. Copy it without `!`, since the watcher never exits and would hang the session's prompt.
