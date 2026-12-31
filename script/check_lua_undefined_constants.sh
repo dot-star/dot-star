@@ -11,12 +11,12 @@ set -u
 
 fails=0
 
-# Print each ALL_CAPS global the compiled chunk touches with the given opcode (GETTABUP reads, SETTABUP writes).
+# Print each ALL_CAPS global a luac listing touches with the given opcode (GETTABUP reads, SETTABUP writes).
 list_globals() {
     local opcode="$1"
-    local file="$2"
+    local listing="$2"
 
-    luac -l -p "${file}" |
+    printf '%s\n' "${listing}" |
         grep --only-matching --extended-regexp "${opcode}"'[^;]*; _ENV "[A-Z][A-Z0-9_]*"' |
         grep --only-matching --extended-regexp '"[A-Z][A-Z0-9_]*"' |
         tr -d '"' |
@@ -24,10 +24,17 @@ list_globals() {
 }
 
 for file in "$@"; do
+    # Fail a file luac can't list (no luac installed, a syntax error), since an empty listing reads as clean.
+    if ! listing="$(luac -l -p "${file}")"; then
+        fails=$((fails + 1))
+        echo "${file}: not checked, since luac failed"
+        continue
+    fi
+
     undefined="$(
         comm -23 \
-            <(list_globals "GETTABUP" "${file}") \
-            <(list_globals "SETTABUP" "${file}")
+            <(list_globals "GETTABUP" "${listing}") \
+            <(list_globals "SETTABUP" "${listing}")
     )"
     if [[ -n "${undefined}" ]]; then
         fails=$((fails + 1))
