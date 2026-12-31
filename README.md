@@ -372,7 +372,29 @@ Press a side or corner hotkey again to cycle the window through 1/2, 2/3 and 1/3
     $ dotstar
     $ ./update.sh
 
-The installation and update may be run repeatedly. Neither action will remove nor overwrite files outside the dotstar directory.
+The installation and update may be run repeatedly.
+
+`./install.sh` changes these files outside the dot-star directory:
+
+- `~/.bash_profile`, `~/.bashrc` and `~/.zshrc` get a marked dot-star block.
+  - Your other lines stay.
+- On macOS, `~/.hammerspoon/init.lua` gets a marked dot-star block too.
+  - Your other lines stay, except one that loads a module the block already loads.
+- The IPython config gets a marked dot-star block too.
+- The global git config gets dot-star's settings, replacing any value you had for the same setting.
+- Config files dot-star ships (such as `~/.vimrc` and `~/.inputrc`) become links into the dot-star directory.
+  - A file of yours that differs is moved into the dot-star directory with a warning, so `git diff` there shows what's yours.
+- Links inside an existing `skills`, `commands`, `hooks` or `styles` folder in `~/.claude/` are removed.
+- On macOS, fzf adds a line that loads it to `~/.bashrc` and `~/.zshrc`.
+- On macOS, a few system and Finder preferences are set.
+
+It leaves these alone and prints a warning:
+
+- A link you've pointed outside the dot-star directory.
+- A file that differs from dot-star's copy when that copy has uncommitted changes.
+- Your own files inside those `~/.claude/` folders.
+
+`./update.sh` pulls the latest dot-star and, on macOS, upgrades your Homebrew packages.
 
 ## Compatibility
 - Mac
