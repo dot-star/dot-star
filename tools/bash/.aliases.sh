@@ -2852,7 +2852,11 @@ git_worktree_prune_one() {
     elif ! git -C "${main_checkout}" worktree remove "${worktree_path}"; then
         echo "failed to remove worktree at \"${worktree_path}\""
         return
-    elif ! git -C "${main_checkout}" branch --delete "${branch}"; then
+    # Force the delete, since git's own check refuses a branch that landed under new hashes.
+    elif ! git -C "${main_checkout}" branch \
+        --delete \
+        --force \
+        "${branch}"; then
         echo "failed to delete branch \"${branch}\""
         return
     fi
@@ -2862,9 +2866,10 @@ git_worktree_prune_one() {
 
 branch_is_absorbed() {
     # Returns 0 iff <branch> contributes nothing new to <default_branch>:
-    # either branch is an ancestor of default_branch (fast-forward /
-    # merge commit), or merging branch into default_branch would yield
-    # default_branch's existing tree (squash / rebase / cherry-pick).
+    # branch is an ancestor of default_branch (fast-forward / merge
+    # commit), each of its commits has a copy there (rebase /
+    # cherry-pick), or merging branch into default_branch would yield
+    # default_branch's existing tree (squash).
     # Args:
     #   1: main_checkout    path of the main checkout
     #   2: branch           short branch name to test
@@ -2876,6 +2881,9 @@ branch_is_absorbed() {
 
     # Accept branches whose tip is already in default_branch's history.
     if git -C "${main_checkout}" merge-base --is-ancestor "${branch}" "${default_branch}" &>/dev/null; then
+        return 0
+    # Accept branches whose every commit was copied over, even when later edits make a merge conflict.
+    elif branch_commits_are_copied "${main_checkout}" "${branch}" "${default_branch}"; then
         return 0
     fi
 
@@ -2895,6 +2903,65 @@ branch_is_absorbed() {
 
     # Treat equal trees as evidence that the branch added nothing new to default_branch.
     [[ -n "${merged_tree}" && "${merged_tree}" == "${default_tree}" ]]
+}
+
+branch_commits_are_copied() {
+    # Returns 0 iff every commit <branch> has beyond <default_branch>
+    # has a copy there: the same patch under another hash.
+    # Args:
+    #   1: main_checkout    path of the main checkout
+    #   2: branch           short branch name to test
+    #   3: default_branch   branch to compare against (e.g. main / master)
+
+    local main_checkout="${1}"
+    local branch="${2}"
+    local default_branch="${3}"
+    local merge_commits
+
+    # Reject branches holding a merge commit, which can carry edits no patch below shows.
+    if ! merge_commits="$(git -C "${main_checkout}" rev-list --merges "${default_branch}..${branch}" 2>/dev/null)"; then
+        return 1
+    elif [[ -n "${merge_commits}" ]]; then
+        return 1
+    fi
+
+    local branch_patch_ids
+    branch_patch_ids="$(git_patch_ids "${main_checkout}" "${default_branch}..${branch}")"
+    if [[ -z "${branch_patch_ids}" ]]; then
+        return 1
+    fi
+
+    local default_patch_ids
+    default_patch_ids="$(git_patch_ids "${main_checkout}" "${branch}..${default_branch}")"
+
+    local patch_id
+    while IFS= read -r patch_id; do
+        if [[ $'\n'"${default_patch_ids}"$'\n' != *$'\n'"${patch_id}"$'\n'* ]]; then
+            return 1
+        fi
+    done <<<"${branch_patch_ids}"
+}
+
+git_patch_ids() {
+    # Print a patch id per non-merge commit in a range, equal for commits
+    # that make the same change.
+    # Args:
+    #   1: main_checkout    path of the main checkout
+    #   2: range            commits to read (e.g. master..topic)
+
+    local main_checkout="${1}"
+    local range="${2}"
+
+    # Compare whitespace and binary contents too, which `git cherry` and a plain diff leave out.
+    git -C "${main_checkout}" rev-list --no-merges "${range}" |
+        git -C "${main_checkout}" diff-tree \
+            --binary \
+            --no-ext-diff \
+            --no-textconv \
+            --patch \
+            --stdin |
+        git patch-id --verbatim |
+        cut -d " " -f 1
 }
 
 git_default_branch() {
